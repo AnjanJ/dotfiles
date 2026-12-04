@@ -46,7 +46,7 @@ There is no command table to maintain: every executable `bin/dotfiles-*` is a co
 ## What `dotfiles update` does
 
 1. Pull latest changes from git. A pulled change under `.config/aerospace`, `.config/sketchybar` or `.config/borders` marks that component for a restart in step 6.
-2. Take a local APFS snapshot with `tmutil localsnapshot` (`--no-snapshot` skips it), then `brew update`, trust the Brewfile's third-party taps (Homebrew 7 refuses packages from an untrusted tap, and one refusal fails `brew bundle` and `dotfiles cleanup`; `install.sh` does the same before its bundle), the personal tap steps below, `brew upgrade` + `brew cleanup`
+2. Take a local APFS snapshot with `tmutil localsnapshot` (`--no-snapshot` skips it), then `brew update`, trust the Brewfile's third-party taps (Homebrew 7 refuses packages from an untrusted tap, and one refusal fails `brew bundle` and `dotfiles cleanup`; `install.sh` does the same before its bundle), the personal tap steps below, `brew upgrade` + `brew cleanup`, and a rebuild of bat's theme cache when the upgraded bat refuses the one its predecessor built (until then every `bat`, and `cat`, which is aliased to it, prints an error instead of the file; `dotfiles health` reports it too)
 3. Snapshot installed packages and show diff against Brewfile (without overwriting the organized Brewfile)
 4. Refresh all symlinks (from `scripts/symlink-map.sh`) and run pending migrations
 5. Upgrade mise tools
@@ -150,7 +150,7 @@ The hub is what lets several Claude Code sessions use MemPalace at once. Without
 
 ## Testing
 
-Every push and PR runs 46 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
+Every push and PR runs 47 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
 
 - **Shellcheck** — lints all shell scripts
 <!-- SUITES_START -->
@@ -169,6 +169,7 @@ Every push and PR runs 46 test suites, an end-to-end install, shellcheck, `dotfi
 - **Font** (`font`) — `dotfiles font`: current/default, list via a fontconfig stub, set with verification, the state file, the re-render carrying `{{ font_family }}` into Ghostty, WezTerm, Zed and VS Code, the `font-set` hook, reset, `/bin/bash` 3.2
 - **Git signing** (`git-signing`) — `scripts/setup-git-signing.sh`: picks a 1Password SSH key by item name or prompt, writes ~/.gitconfig.local and allowed_signers, leaves unattended runs and machines without the agent alone, runs under bash 3.2
 - **GitHub remote helper** (`github-auto`) — `bin/git-remote-github-auto` (reached as `git-remote-git+https`): HTTPS while gh has a token, SSH through the connect protocol otherwise, forced routes, GIT_SSH_COMMAND, rejected URLs and services, an offline clone and push through real git, gh still finding the repository, bash 3.2
+- **Health check** (`health`) — `scripts/health-check.sh` in a fresh HOME with a stubbed bat: a theme cache built by another bat version fails the run with the command that repairs it, a cache the installed bat reads passes, and a bat that is broken for another reason fails without blaming the cache
 - **Hooks** (`hook`) — sample hooks per event, `--seed` never overwriting, samples inert, `--list`, `dotfiles hook install`, every fired event known and sampled, `/bin/bash` 3.2
 - **Idempotency** (`idempotency`) — install/setup can run repeatedly with identical results (sandboxed)
 - **Install answers** (`install-answers`) — `scripts/install-answers.sh`: every key, flag/env precedence, arrays and booleans, unknown-key warnings, missing and invalid files, install.sh's `--answers` / `DOTFILES_ANSWERS` / `~/.dotfiles-answers.json` handling
@@ -196,7 +197,7 @@ Every push and PR runs 46 test suites, an end-to-end install, shellcheck, `dotfi
 - **TUIs** (`tui`) — `dotfiles tui install/remove`: Ghostty launch line, default float, Ghostty icon fallback, rule lifecycle
 - **Uninstall** (`uninstall`) — removes every mapped symlink, leaves foreign links alone
 - **Update available** (`update-available`) — `dotfiles update available`: behind-origin count against a local bare origin, brew outdated via a stub, dropped packages and kept packages awaiting an answer, migrations and restart markers, the cache file, `--cached`, `--short`, `--quiet`, exit codes, a fetch that cannot reach origin
-- **Update flow** (`update`) — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
+- **Update flow** (`update`) — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
 - **Web apps** (`webapp`) — `dotfiles webapp install/remove`: bundle, plist, icon conversion, AeroSpace rule placement and removal, URL and name validation
 - **Work identity** (`work-nuke`) — setup, nuke and switch lifecycle
 - **Work status** (`work-status`) — status diagnostics for the work identity

@@ -67,3 +67,17 @@ backup_if_needed() {
     cp -R "$target" "$dest"
     print_warning "Backed up $target → $dest"
 }
+
+# ── bat cache ─────────────────────────────────
+# bat keeps a binary cache of the custom themes in ~/.config/bat/themes
+# (`dotfiles theme` builds it for a theme that ships a .tmTheme) and
+# refuses one built by another bat version. Every call then prints an
+# error instead of the file, `cat` included, which is aliased to bat,
+# while `bat --version` still works. True when bat fails with its custom
+# assets and runs without them, which is that case and no other failure.
+
+bat_cache_stale() {
+    command -v bat >/dev/null 2>&1 || return 1
+    bat --plain /dev/null >/dev/null 2>&1 && return 1
+    bat --no-custom-assets --plain /dev/null >/dev/null 2>&1
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
 # shellcheck disable=SC2034
 
 # ============================================
@@ -423,6 +423,41 @@ test_37j_stash_lock_and_self_update() {
     assert_not_contains "$out" "NEW-UPDATE-SH-RAN" "without running the pulled text mid-way"
 }
 
+test_37k_stale_bat_cache_is_rebuilt() {
+    echo ""
+    section "Test 37k: an upgraded bat gets its theme cache rebuilt"
+    setup_pipeline_sandbox
+    # bat as it is after an upgrade: it refuses the cache its predecessor
+    # built, so every call fails until `bat cache --build`, except with
+    # --no-custom-assets, which never reads the cache.
+    cat > "$STUB/bat" <<EOF
+#!/bin/bash
+echo "bat \$*" >> "$CALLS"
+if [[ "\$1 \${2:-}" == "cache --build" ]]; then
+    [[ -n "\${BAT_BUILD_FAIL:-}" ]] && exit 1
+    touch "$STATE/bat-cache-current"
+    exit 0
+fi
+[[ " \$* " == *" --no-custom-assets "* || -f "$STATE/bat-cache-current" ]]
+EOF
+    chmod +x "$STUB/bat"
+    local out
+    set +e; out=$(BAT_BUILD_FAIL=1 run_update --no-snapshot); rc=$?; set -e
+    assert_contains "$out" "could not be rebuilt (try: bat cache --build)" "a rebuild that fails warns with the command to run"
+    assert_eq "$rc" "0" "and does not fail the run"
+
+    : > "$CALLS"
+    out=$(run_update --no-snapshot)
+    assert_contains "$out" "bat cache rebuilt for the upgraded bat" "a stale cache is rebuilt and reported"
+    assert_eq "$(/usr/bin/grep -nE '^(brew upgrade|bat cache --build)$' "$CALLS" | cut -d: -f2 | tr '\n' ' ')" \
+        "brew upgrade bat cache --build " "after brew upgrade, which is what leaves it stale"
+
+    : > "$CALLS"
+    out=$(run_update --no-snapshot)
+    assert_file_not_contains "$CALLS" "^bat cache --build$" "a cache the installed bat reads is left alone"
+    assert_not_contains "$out" "bat cache" "and nothing is reported"
+}
+
 test_37d_snapshot_publishes_only_packages() {
     echo ""
     section "Test 37d: the snapshot publishes package files and nothing else"
@@ -564,4 +599,5 @@ test_37g_brewfile_change_rebuilds_catalog
 test_37h_pull_is_fast_forward_on_main_only
 test_37i_brew_failure_does_not_stop_the_run
 test_37j_stash_lock_and_self_update
+test_37k_stale_bat_cache_is_rebuilt
 test_38_transcript

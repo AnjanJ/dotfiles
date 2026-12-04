@@ -10,7 +10,8 @@
 #      when their configs changed)
 #   2. Take a local APFS snapshot, brew update, ask keep-or-remove for any
 #      package Homebrew dropped and install/update what homebrew-tap/ keeps
-#      (dotfiles tap check/install/update), then upgrade Homebrew packages &
+#      (dotfiles tap check/install/update), then upgrade Homebrew packages
+#      (rebuilding bat's theme cache when the new bat refuses the old one) &
 #      snapshot diff (preserves organized Brewfile)
 #   3. Refresh symlinks, run pending migrations
 #   4. Upgrade mise tools (config auto-syncs via symlink)
@@ -295,6 +296,17 @@ else
     FAILED_STEPS+=("brew upgrade")
 fi
 brew cleanup || print_warning "brew cleanup failed; continuing"
+
+# An upgraded bat refuses the theme cache its predecessor built and prints
+# an error instead of the file, for `cat` too (it is aliased to bat). Only
+# a theme apply builds that cache, so an upgrade has to rebuild it here.
+if bat_cache_stale; then
+    if bat cache --build >/dev/null 2>&1 && ! bat_cache_stale; then
+        print_success "bat cache rebuilt for the upgraded bat"
+    else
+        print_warning "bat's theme cache is stale and could not be rebuilt (try: bat cache --build)"
+    fi
+fi
 
 # Snapshot: dump current system state for comparison
 echo ""

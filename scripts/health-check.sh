@@ -398,6 +398,20 @@ check_command rg "ripgrep"
 check_command fd "fd"
 check_command fzf "fzf"
 check_command bat "bat"
+# `bat --version` above passes even when bat cannot print a file: a theme
+# cache built by another bat version is refused (see bat_cache_stale).
+if command -v bat &> /dev/null; then
+    if bat --plain /dev/null &> /dev/null; then
+        echo -e "${GREEN}✓${NC} bat cache: readable by the installed bat"
+        PASSED=$((PASSED + 1))
+    elif bat_cache_stale; then
+        echo -e "${RED}✗${NC} bat cache: ${RED}built by another bat version${NC}, so bat and the cat alias print an error (run: bat cache --build)"
+        FAILED=$((FAILED + 1))
+    else
+        echo -e "${RED}✗${NC} bat: ${RED}cannot print a file${NC} (see why: bat --plain /dev/null)"
+        FAILED=$((FAILED + 1))
+    fi
+fi
 check_command eza "eza"
 check_command tree "tree"
 check_command lazygit "lazygit"
