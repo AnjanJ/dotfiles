@@ -26,7 +26,7 @@ setup_sync_sandbox() {
     export HOME="$TEST_HOME"
 
     # Copy scripts needed by dotfiles-sync
-    cp -r "$REAL_DOTFILES_DIR/scripts" "$MOCK_DOTFILES/scripts/"
+    cp -R "$REAL_DOTFILES_DIR/scripts" "$MOCK_DOTFILES/scripts/"
 
     # Create mock dotfiles source files
     echo "zshrc" > "$MOCK_DOTFILES/.zshrc"

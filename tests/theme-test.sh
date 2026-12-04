@@ -32,7 +32,7 @@ setup_theme_sandbox() {
     export HOME="$TEST_HOME"
     unset DOTFILES_STATE_DIR
 
-    cp -r "$REAL_DOTFILES_DIR/themes" "$MOCK_DOTFILES/themes"
+    cp -R "$REAL_DOTFILES_DIR/themes" "$MOCK_DOTFILES/themes"
     mkdir -p "$MOCK_DOTFILES/scripts" "$MOCK_DOTFILES/bin"
     cp "$REAL_DOTFILES_DIR/scripts/theme-utils.sh" "$MOCK_DOTFILES/scripts/"
     cp "$REAL_DOTFILES_DIR/scripts/theme-render.sh" "$MOCK_DOTFILES/scripts/"
@@ -263,7 +263,7 @@ cp "$MOCK_DOTFILES/themes/tokyo-night/theme.conf" "$MOCK_DOTFILES/themes/broken-
 mkdir -p "$MOCK_DOTFILES/themes/broken-theme/nvim"
 cp "$MOCK_DOTFILES/themes/tokyo-night/nvim/tokyo-night-theme.lua" "$MOCK_DOTFILES/themes/broken-theme/nvim/"
 set +e; output=$(apply_theme "broken-theme" "true" 2>&1); rc=$?; set -e
-if [[ $rc -ne 0 ]] && echo "$output" | /usr/bin/grep -q "colors.toml"; then
+if [[ $rc -ne 0 && "$output" == *"colors.toml"* ]]; then
     pass "Missing colors.toml is named in the pre-flight error"
 else
     fail "Missing colors.toml should fail pre-flight naming the file"

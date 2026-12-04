@@ -354,7 +354,9 @@ setup_ssh() {
     # Back up existing ~/.ssh/ (idempotent — only if not already backed up)
     if [[ -d ~/.ssh && ! -d "$BACKUP_DIR/ssh" ]]; then
         mkdir -p "$BACKUP_DIR"
-        cp -r ~/.ssh "$BACKUP_DIR/ssh"
+        # -L: a backup holds what a link points to, not a link that may
+        # dangle once the original is replaced.
+        cp -RL ~/.ssh "$BACKUP_DIR/ssh"
         print_success "Backed up ~/.ssh/ → $BACKUP_DIR/ssh/"
     fi
 

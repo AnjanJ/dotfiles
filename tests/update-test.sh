@@ -519,6 +519,15 @@ test_37d_snapshot_publishes_only_packages() {
     before=$(git -C "$MOCK" rev-parse HEAD)
     run_update --no-snapshot >/dev/null
     assert_eq "$(git -C "$MOCK" rev-parse HEAD)" "$before" "a comment-only Brewfile edit is not committed"
+
+    # A diff several times the pipe buffer. The check for a real change
+    # once ended in `| grep -q .`, and under pipefail the broken pipe that
+    # follows a diff this size read as "no change".
+    setup_pipeline_sandbox
+    local i
+    for i in $(seq 1 1500); do echo "brew \"package-number-$i\""; done >> "$MOCK/Brewfile"
+    run_update --no-snapshot >/dev/null
+    assert_eq "$(git -C "$MOCK" log -1 --format=%s)" "snapshot: system state" "a package change larger than the pipe buffer is committed too"
 }
 
 test_37e_personal_tap() {

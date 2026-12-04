@@ -21,7 +21,7 @@ require_command sips
 
 MOCK="$TEST_TMP/dotfiles"
 mkdir -p "$MOCK/scripts" "$MOCK/bin"
-cp -r "$ROOT/themes" "$MOCK/themes"
+cp -R "$ROOT/themes" "$MOCK/themes"
 for f in theme-utils.sh theme-render.sh theme-background.sh apply-theme.sh _helpers.sh; do
     cp "$ROOT/scripts/$f" "$MOCK/scripts/"
 done

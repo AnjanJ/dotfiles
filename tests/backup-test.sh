@@ -26,7 +26,7 @@ setup_backup_sandbox() {
     export HOME="$TEST_HOME"
 
     # Copy scripts needed by dotfiles-backup
-    cp -r "$REAL_DOTFILES_DIR/scripts" "$MOCK_DOTFILES/scripts/"
+    cp -R "$REAL_DOTFILES_DIR/scripts" "$MOCK_DOTFILES/scripts/"
     mkdir -p "$MOCK_DOTFILES/bin"
     cp "$REAL_DOTFILES_DIR/bin/dotfiles-backup" "$MOCK_DOTFILES/bin/dotfiles-backup"
 

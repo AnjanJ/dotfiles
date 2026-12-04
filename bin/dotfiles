@@ -208,7 +208,7 @@ done
 
 if [[ -z "$resolved" ]]; then
     echo "dotfiles: unknown command '$1'" >&2
-    suggestion="$(all_commands | while IFS= read -r f; do route_of "$f"; echo; done | grep -m1 "^${1}" || true)"
+    suggestion="$(grep -m1 "^${1}" < <(all_commands | while IFS= read -r f; do route_of "$f"; echo; done) || true)"
     [[ -n "$suggestion" ]] && echo "Did you mean: dotfiles $suggestion" >&2
     echo "Run 'dotfiles commands' to list every command." >&2
     exit 127

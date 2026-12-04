@@ -126,7 +126,7 @@ out=$("$D")
 assert_contains "$out" "add theme" "bare dotfiles lists routes"
 assert_contains "$out" "Snapshot state" "listing shows summaries"
 assert_contains "$out" "work setup" "listing includes non-prefixed routes"
-if echo "$out" | /usr/bin/grep -q "secret"; then fail "hidden command shown in listing"; else pass "hidden command not listed"; fi
+assert_not_contains "$out" "secret" "hidden command not listed"
 out=$("$D" commands --all)
 assert_contains "$out" "secret" "--all includes hidden commands"
 out=$("$D" commands --plain)

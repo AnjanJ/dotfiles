@@ -87,7 +87,7 @@ while IFS=$'\t' read -r route _; do
     verb="${route#* }"
     [[ "$verb" == "$route" ]] && verb=""
     if [[ -n "$verb" ]]; then
-        /usr/bin/grep -E "dotfiles $group" agents/skills/dotfiles/commands.md | /usr/bin/grep -q -- "$verb" || missing+="$route"$'\n'
+        /usr/bin/grep -q -- "$verb" <<< "$(/usr/bin/grep -E "dotfiles $group" agents/skills/dotfiles/commands.md)" || missing+="$route"$'\n'
     else
         /usr/bin/grep -qE '`dotfiles '"$group"'( |`|\\)' agents/skills/dotfiles/commands.md || missing+="$route"$'\n'
     fi

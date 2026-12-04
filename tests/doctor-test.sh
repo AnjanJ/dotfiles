@@ -27,7 +27,7 @@ setup_doctor_sandbox() {
     export HOME="$TEST_HOME"
 
     # Copy real dotfiles structure needed by doctor
-    cp -r "$REAL_DOTFILES_DIR/scripts" "$MOCK_DOTFILES/scripts/"
+    cp -R "$REAL_DOTFILES_DIR/scripts" "$MOCK_DOTFILES/scripts/"
     cp "$REAL_DOTFILES_DIR/bin/dotfiles-doctor" "$MOCK_DOTFILES/bin_doctor"
 
     # Create mock source files that doctor checks for symlinks

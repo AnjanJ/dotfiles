@@ -48,12 +48,12 @@ echo ""
 
 section "Test 3: --list"
 out=$("$T" --list)
-if echo "$out" | /usr/bin/grep -q "borders *off"; then pass "--list shows borders off"; else fail "--list missing borders off"; fi
-if echo "$out" | /usr/bin/grep -q "startup-apps *on"; then pass "--list shows startup-apps on"; else fail "--list missing startup-apps"; fi
-if echo "$out" | /usr/bin/grep -q "auto-commit *on"; then pass "--list shows auto-commit on"; else fail "--list missing auto-commit"; fi
+assert_matches "$out" "borders *off" "--list shows borders off"
+assert_matches "$out" "startup-apps *on" "--list shows startup-apps on"
+assert_matches "$out" "auto-commit *on" "--list shows auto-commit on"
 "$T" custom-thing off --custom >/dev/null
 out=$("$T" --list)
-if echo "$out" | /usr/bin/grep -q "custom-thing *off"; then pass "--list includes ad-hoc flags that are off"; else fail "--list missing custom-thing"; fi
+assert_matches "$out" "custom-thing *off" "--list includes ad-hoc flags that are off"
 echo ""
 
 section "Test 4: Validation and usage"

@@ -31,7 +31,7 @@ done
 
 command -v ollama >/dev/null 2>&1 || { echo "ollama is not installed" >&2; exit 1; }
 
-if [[ "$FORCE" -eq 0 ]] && ollama show --modelfile "$NAME" 2>/dev/null | grep -q '^RENDERER qwen3.5'; then
+if [[ "$FORCE" -eq 0 ]] && grep -q '^RENDERER qwen3.5' <<< "$(ollama show --modelfile "$NAME" 2>/dev/null)"; then
     echo "$NAME is already built"
     exit 0
 fi
@@ -62,7 +62,7 @@ EOF
 
 ollama create "$NAME" -f "$modelfile"
 
-if ! ollama show --modelfile "$NAME" | grep -q '^RENDERER qwen3.5'; then
+if ! grep -q '^RENDERER qwen3.5' <<< "$(ollama show --modelfile "$NAME")"; then
     echo "$NAME was created without the qwen3.5 renderer" >&2
     exit 1
 fi

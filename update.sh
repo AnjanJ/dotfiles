@@ -213,7 +213,7 @@ fi
 # step 5 restarts everything marked, once, after symlinks and migrations.
 _pulled=$(git diff --name-only "$_before_pull" HEAD -- .config/aerospace .config/sketchybar .config/borders 2>/dev/null || true)
 for _component in aerospace sketchybar borders; do
-    if echo "$_pulled" | grep -q "^\.config/$_component/"; then
+    if grep -q "^\.config/$_component/" <<< "$_pulled"; then
         bash "$DOTFILES_DIR/bin/dotfiles-restart" --later "$_component"
         print_success "$_component config changed — will restart in step 5"
     fi
@@ -471,7 +471,7 @@ print_success "mise tools updated"
 # `uv tool upgrade` keeps whatever version pin it was installed with. A
 # real upgrade marks the shared hub for Step 5, since a running hub keeps
 # the old code until it restarts. The hub's log is trimmed here too.
-if command -v uv >/dev/null 2>&1 && uv tool list 2>/dev/null | grep -q '^mempalace '; then
+if command -v uv >/dev/null 2>&1 && grep -q '^mempalace ' <<< "$(uv tool list 2>/dev/null)"; then
     mp_before=$(uv tool list 2>/dev/null | awk '$1 == "mempalace" { print $2 }')
     if uv tool upgrade mempalace >/dev/null 2>&1; then
         mp_after=$(uv tool list 2>/dev/null | awk '$1 == "mempalace" { print $2 }')
@@ -526,7 +526,12 @@ elif [[ -n $(git status -s) ]]; then
     # Comment-only or whitespace-only package edits are churn, not a snapshot.
     SNAPSHOT_FILES=()
     for f in Brewfile .config/mise/config.toml; do
-        if git diff HEAD -- "$f" | grep -E '^[+-][^+-]' | grep -vE '^[+-]\s*(#|$)' | grep -q .; then
+        # grep -q reads a process substitution, not the end of the pipe: it
+        # leaves at the first line, the greps before it die of a broken
+        # pipe once the diff outgrows the pipe buffer, and under pipefail
+        # that read as "no change", so a large package change was never
+        # committed.
+        if grep -q . < <(git diff HEAD -- "$f" | grep -E '^[+-][^+-]' | grep -vE '^[+-]\s*(#|$)'); then
             SNAPSHOT_FILES+=("$f")
         fi
     done

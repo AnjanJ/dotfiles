@@ -26,7 +26,7 @@ setup_uninstall_sandbox() {
     TEST_HOME=$(mktemp -d)
     export HOME="$TEST_HOME"
 
-    cp -r "$REAL_DOTFILES_DIR/scripts" "$MOCK_DOTFILES/scripts/"
+    cp -R "$REAL_DOTFILES_DIR/scripts" "$MOCK_DOTFILES/scripts/"
     mkdir -p "$MOCK_DOTFILES/bin"
     cp "$REAL_DOTFILES_DIR/bin/dotfiles-uninstall" "$MOCK_DOTFILES/bin/dotfiles-uninstall"
     sed -i '' "s|^DOTFILES_DIR=.*|DOTFILES_DIR=\"$MOCK_DOTFILES\"|" "$MOCK_DOTFILES/bin/dotfiles-uninstall"

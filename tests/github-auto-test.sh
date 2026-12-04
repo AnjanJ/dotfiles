@@ -51,7 +51,7 @@ chmod +x "$STUB"/*
 export PATH="$STUB:$PATH"
 unset GITHUB_AUTO_ROUTE GITHUB_AUTO_DEBUG GIT_SSH_COMMAND 2>/dev/null || true
 
-reset_logs() { rm -f "$LOG"/*; }
+reset_logs() { rm -f "${LOG:?}"/*; }
 run_helper() { # <stdin text> [helper args...]; output in $out, status in $rc
     local input="$1"
     shift

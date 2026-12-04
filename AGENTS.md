@@ -55,7 +55,7 @@ Colours belong in `themes/<name>/colors.toml`; app configs reference the rendere
 - `[[ ]]` for tests, `$(( ))` for arithmetic, `local` in functions, quote every expansion.
 - Increment with `VAR=$((VAR + 1))`, not `((VAR++))` (returns 1 at zero under `set -e`).
 - Prefer explaining *why* in a comment over restating *what* the code does.
-- shellcheck must pass with the CI flags: `-x -e SC2162,SC1091,SC2088,SC2317`. CI lints `bin/`, `scripts/`, `tests/`, `install.sh`, `update.sh` and the shell files under `.config/` (aerospace scripts, sketchybarrc and its plugins, bordersrc, the Claude statusline); the list is in `.github/workflows/test.yml`. Disable a rule inline only with a reason.
+- shellcheck must pass with the CI flags: `-x -e SC2162,SC1091,SC2088,SC2317`. CI pins the shellcheck release (version and checksum in `.github/workflows/test.yml`), so lint locally with that release or a newer one; when a newer one reports something CI does not, move the pin and fix the findings in one commit. CI lints `bin/`, `scripts/`, `tests/`, `install.sh`, `update.sh` and the shell files under `.config/` (aerospace scripts, sketchybarrc and its plugins, bordersrc, the Claude statusline); the list is in `.github/workflows/test.yml`. Disable a rule inline only with a reason.
 - Markdown docs: full lines, no hard wrap.
 
 ## Tests

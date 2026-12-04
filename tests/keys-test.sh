@@ -125,7 +125,7 @@ assert_contains "$doc" "Intro text stays." "text before markers kept"
 assert_contains "$doc" "Untouched." "text after markers kept"
 # shellcheck disable=SC2016
 assert_contains "$doc" '| `Ctrl+Shift+W` |' "generated table inserted"
-if echo "$doc" | /usr/bin/grep -q "old content"; then fail "old block not replaced"; else pass "old block replaced"; fi
+assert_not_contains "$doc" "old content" "old block replaced"
 set +e; "$K" --config "$WORK/aerospace.toml" --doc "$WORK/KEYBINDINGS.md" --check >/dev/null 2>&1; rc=$?; set -e
 assert_eq "$rc" "0" "--check passes after --update"
 "$K" --config "$WORK/aerospace.toml" --doc "$WORK/KEYBINDINGS.md" --update >/dev/null

@@ -460,7 +460,7 @@ fi
 # account is active.
 appstore_ready() {
     command -v mas &>/dev/null || return 1
-    mas config 2>/dev/null | grep -qE '^store [^ ]* [A-Z]{2}' && return 0
+    grep -qE '^store [^ ]* [A-Z]{2}' <<< "$(mas config 2>/dev/null)" && return 0
     mas account &>/dev/null && return 0   # mas 1.x fallback
     return 1
 }
@@ -785,7 +785,7 @@ echo ""
 print_step "Step 7b: Wiring llm <-> ollama..."
 
 if command -v llm &>/dev/null; then
-    if ! llm plugins 2>/dev/null | grep -q llm-ollama; then
+    if ! grep -q llm-ollama <<< "$(llm plugins 2>/dev/null)"; then
         print_step "Installing llm-ollama plugin..."
         llm install llm-ollama && print_success "llm-ollama plugin installed"
     else

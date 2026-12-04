@@ -248,7 +248,7 @@ echo ""
 print_step "Checking PATH..."
 echo ""
 
-if echo "$PATH" | tr ':' '\n' | grep -q "$HOME/bin"; then
+if grep -q "$HOME/bin" <<< "${PATH//:/$'\n'}"; then
     _ok "~/bin in PATH"
 else
     _skip "~/bin not in PATH (should be set by .zshrc)"
