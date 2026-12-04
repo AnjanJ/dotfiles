@@ -32,6 +32,7 @@ Search first when a task touches an earlier decision, a past bug, or anything al
 - Never run `osascript` against an application. It waits on a macOS permission dialog and hangs the session. `display notification` is fine.
 - Grep before repeating a universal claim such as "only X does Y", even when an agent said it.
 - Open a resource's page and confirm title, author and year before adding it to a list. Anything you can't open is marked "not verified".
+- Browser work (testing web apps, research, tasks I approve) happens in Chrome's `Claude` profile through Claude in Chrome; start the session with `claude --chrome`. That profile has no password manager and only the logins I add for a task. Use Ardia, and the `ardia` skill, only when I name one of its spaces, even though that skill says to prefer it.
 
 ## Replies
 
