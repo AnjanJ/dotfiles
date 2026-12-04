@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
 # shellcheck disable=SC2034
 
 # ============================================
@@ -458,6 +458,34 @@ EOF
     assert_not_contains "$out" "bat cache" "and nothing is reported"
 }
 
+test_37l_claude_settings_rendered() {
+    echo ""
+    section "Test 37l: a pulled Claude settings base reaches the live file"
+    require_command jq
+    setup_pipeline_sandbox
+    local base="$MOCK/.config/claude/settings.base.json" live="$MOCK/.config/claude/settings.json"
+    # The live file is generated and gitignored, as in the real repo.
+    push_to_origin ".gitignore" "Brewfile.backup"$'\n'".config/claude/settings.json"
+    push_to_origin ".config/claude/settings.base.json" '{"model":"opus"}'
+    run_update --no-snapshot >/dev/null
+    assert_eq "$(jq -r .model "$live")" "opus" "the first update generates the live file from the pulled base"
+
+    push_to_origin ".config/claude/settings.base.json" '{"model":"sonnet"}'
+    run_update --no-snapshot >/dev/null
+    assert_eq "$(jq -r .model "$live")" "sonnet" "a base pulled later reaches the live file in the same run"
+
+    # Claude Code rewrites the live file itself (/config, /permissions).
+    local edited
+    edited=$(jq '.theme = "dark"' "$live")
+    echo "$edited" > "$live"
+    local out
+    out=$(run_update --no-snapshot)
+    assert_contains "$out" "adopted into .config/claude/settings.base.json" "a setting changed in Claude Code is reported"
+    assert_eq "$(jq -r .theme "$base")" "dark" "and adopted into the base"
+    assert_eq "$(git -C "$MOCK" status --porcelain -- .config/claude/settings.base.json)" \
+        " M .config/claude/settings.base.json" "which the snapshot commit leaves for you to review"
+}
+
 test_37d_snapshot_publishes_only_packages() {
     echo ""
     section "Test 37d: the snapshot publishes package files and nothing else"
@@ -600,4 +628,5 @@ test_37h_pull_is_fast_forward_on_main_only
 test_37i_brew_failure_does_not_stop_the_run
 test_37j_stash_lock_and_self_update
 test_37k_stale_bat_cache_is_rebuilt
+test_37l_claude_settings_rendered
 test_38_transcript

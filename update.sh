@@ -13,7 +13,8 @@
 #      (dotfiles tap check/install/update), then upgrade Homebrew packages
 #      (rebuilding bat's theme cache when the new bat refuses the old one) &
 #      snapshot diff (preserves organized Brewfile)
-#   3. Refresh symlinks, run pending migrations
+#   3. Refresh symlinks, run pending migrations, render the Claude Code
+#      settings from the tracked base
 #   4. Upgrade mise tools (config auto-syncs via symlink)
 #   5. Restart only what was marked (dotfiles restart --pending), run hooks
 #   6. Commit & push package changes (Brewfile, mise config, homebrew-tap/)
@@ -436,6 +437,13 @@ dotfiles_for_each_link create_symlink
 
 # One-off repairs a relink cannot express (see bin/dotfiles-migrate)
 bash "$DOTFILES_DIR/bin/dotfiles-migrate" || print_warning "Some migrations failed; they will retry next update"
+
+# ~/.claude/settings.json is generated from the tracked base, so the base
+# pulled in step 1 reaches Claude Code only when it is rendered again, and
+# a setting changed in Claude Code is adopted into the base (left
+# uncommitted: step 6 publishes package files only). After the migrations,
+# since one of them sets this arrangement up on a machine that lacks it.
+bash "$DOTFILES_DIR/scripts/claude-settings.sh" || print_warning "Claude settings not rendered"
 
 print_success "Symlinks refreshed"
 
