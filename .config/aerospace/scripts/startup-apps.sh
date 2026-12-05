@@ -26,8 +26,15 @@
 set -uo pipefail
 
 # `dotfiles toggle startup-apps` turns the session restore off without
-# editing this file or aerospace.toml.
-if ! "$HOME/bin/dotfiles-toggle" --enabled startup-apps 2>/dev/null; then
+# editing this file or aerospace.toml. Without the toggle command there is
+# no telling which way the flag is set, so nothing is launched either, but
+# the message names the missing command instead of a flag nobody set.
+TOGGLE="$HOME/bin/dotfiles-toggle"
+if [[ ! -x "$TOGGLE" ]]; then
+  echo "startup-apps: $TOGGLE is missing, so nothing was launched (dotfiles sync links it)" >&2
+  exit 0
+fi
+if ! "$TOGGLE" --enabled startup-apps 2>/dev/null; then
   echo "startup-apps is toggled off (dotfiles toggle startup-apps)"
   exit 0
 fi
