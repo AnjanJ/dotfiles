@@ -159,7 +159,7 @@ automatically-unhide-macos-hidden-apps = false
     # shortcuts only need to launch -- no need to switch workspace first.
     #
     #   ws 1  Warp          ws 5  Proton Mail
-    #   ws 2  Zen           ws 6  Obsidian + Slack/Ente (floating)
+    #   ws 2  Firefox       ws 6  Obsidian + Slack/Ente (floating)
     #   ws 3  Chrome        ws 7  Claude + ChatGPT (floating)
     #   ws 4  Zed / VSCode  ws 8  (free)   ws 9  (free)
     #
@@ -168,8 +168,8 @@ automatically-unhide-macos-hidden-apps = false
 
     # desc: Launch Warp (workspace 1)
     ctrl-shift-w = '''exec-and-forget open -a "Warp"'''
-    # desc: Launch Zen browser (workspace 2)
-    ctrl-shift-x = '''exec-and-forget open -a "Zen"'''
+    # desc: Launch Firefox (workspace 2)
+    ctrl-shift-x = '''exec-and-forget open -a "Firefox"'''
     # desc: Launch Chrome, new window (workspace 3)
     ctrl-shift-c = '''exec-and-forget open -na "Google Chrome" --args --new-window'''
     # desc: Launch Zed (workspace 4)
@@ -232,11 +232,11 @@ automatically-unhide-macos-hidden-apps = false
     # desc: Previous Chrome window
     ctrl-shift-b = 'exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh chrome prev'
 
-    # Zen windows (cycle through all Zen windows across workspaces)
-    # desc: Next Zen window (across all workspaces)
-    alt-shift-n = 'exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh zen next'
-    # desc: Previous Zen window
-    alt-shift-b = 'exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh zen prev'
+    # Firefox windows (cycle through all Firefox windows across workspaces)
+    # desc: Next Firefox window (across all workspaces)
+    alt-shift-n = 'exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh firefox next'
+    # desc: Previous Firefox window
+    alt-shift-b = 'exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh firefox prev'
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#move
     # Using ctrl-alt for moving windows to avoid 3-key combo
@@ -361,7 +361,7 @@ run = 'move-node-to-workspace 1'
 
 # --- Workspace 2: Personal browser ---
 [[on-window-detected]]
-if.app-id = 'app.zen-browser.zen'
+if.app-id = 'org.mozilla.firefox'
 run = 'move-node-to-workspace 2'
 
 # --- Workspace 3: Work browser ---

@@ -32,7 +32,7 @@ sleep "${AEROSPACE_STARTUP_DELAY:-2}"
 # order purely so the screen fills in a predictable sequence.
 APPS=(
   "Warp"          # ws 1 — terminal
-  "Zen"           # ws 2 — personal browser
+  "Firefox"       # ws 2 — personal browser
   "Google Chrome" # ws 3 — work browser
   "Zed"           # ws 4 — editor
   "Proton Mail"   # ws 5 — mail

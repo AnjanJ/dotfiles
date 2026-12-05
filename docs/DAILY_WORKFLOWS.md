@@ -1,7 +1,7 @@
 # My Personal Aerospace Setup
 ## Work/Personal Split Organization
 
-**Last Updated**: 2026-11-25 (chords and workspace numbers follow the generated table in [KEYBINDINGS.md](KEYBINDINGS.md); `dotfiles keys` prints the live list)
+**Last Updated**: 2026-12-05 (chords and workspace numbers follow the generated table in [KEYBINDINGS.md](KEYBINDINGS.md); `dotfiles keys` prints the live list)
 
 ---
 
@@ -20,7 +20,7 @@
 
 ┌─────────────────────────────────────┐
 │ WORKSPACE 2: Personal Browser       │
-│ → Zen                               │
+│ → Firefox                           │
 │ → Personal browsing, research       │
 │ Shortcut: Ctrl+Shift+2              │
 │ Launch: Ctrl+Shift+X                │
@@ -111,7 +111,7 @@
 TERMINAL, BROWSERS, EDITOR
 --------------------------
 Ctrl+Shift+W  →  Warp (terminal, workspace 1)
-Ctrl+Shift+X  →  Zen (personal browser, workspace 2)
+Ctrl+Shift+X  →  Firefox (personal browser, workspace 2)
 Ctrl+Shift+C  →  Chrome (work browser, opens NEW window, workspace 3) 🆕
 Ctrl+Shift+Z  →  Zed (editor, workspace 4)
 Ctrl+Shift+V  →  VS Code (editor, workspace 4)
@@ -136,8 +136,8 @@ BROWSER WINDOW CYCLING 🆕
 -------------------------
 Ctrl+Shift+N  →  Next Chrome window (all workspaces)
 Ctrl+Shift+B  →  Previous Chrome window (all workspaces)
-Alt+Shift+N   →  Next Zen window (all workspaces)
-Alt+Shift+B   →  Previous Zen window (all workspaces)
+Alt+Shift+N   →  Next Firefox window (all workspaces)
+Alt+Shift+B   →  Previous Firefox window (all workspaces)
 ```
 
 ### Workspace Switching
@@ -146,7 +146,7 @@ Alt+Shift+B   →  Previous Zen window (all workspaces)
 TERMINAL, BROWSERS, EDITOR
 --------------------------
 Ctrl+Shift+1  →  Terminal (Warp)
-Ctrl+Shift+2  →  Personal Browser (Zen)
+Ctrl+Shift+2  →  Personal Browser (Firefox)
 Ctrl+Shift+3  →  Work Browser (Chrome)
 Ctrl+Shift+4  →  Code Editor (Zed/VS Code)
 
@@ -220,7 +220,7 @@ Ctrl+Shift+Tab
 
 ```bash
 # Switch to personal context
-Ctrl+Shift+2    # Zen (personal browsing)
+Ctrl+Shift+2    # Firefox (personal browsing)
 Ctrl+Shift+5    # Proton Mail (email)
 Ctrl+Shift+4    # Zed (side project)
 Ctrl+Shift+1    # Warp (personal terminal)
@@ -231,7 +231,7 @@ Ctrl+Shift+6    # Obsidian (journaling, notes)
 
 ```bash
 Ctrl+Shift+6    # Obsidian (writing)
-Ctrl+Shift+2    # Zen (research)
+Ctrl+Shift+2    # Firefox (research)
 Ctrl+Shift+Tab  # Toggle between them
 
 # Quick capture in Obsidian
@@ -363,7 +363,7 @@ Cmd+\           # Autofill (1Password shortcut)
 
 **Or use browser extension:**
 - Chrome: Cmd+\ in workspace 3
-- Zen: Cmd+\ in workspace 2
+- Firefox: Cmd+\ in workspace 2
 
 ---
 
@@ -376,7 +376,7 @@ Cmd+\           # Autofill (1Password shortcut)
 Workspaces 1, 3, 4 (Warp, Chrome, editor)
 
 # Break time, check personal stuff
-Ctrl+Shift+2 (Zen)
+Ctrl+Shift+2 (Firefox)
 
 # Back to work
 Ctrl+Shift+4 (editor)
@@ -435,10 +435,10 @@ Ctrl+Shift+N    # Next Chrome window → jumps to workspace 3
 Ctrl+Shift+N    # Next Chrome window → jumps to workspace 4
 Ctrl+Shift+N    # Wraps around → back to workspace 3
 
-# Same for Zen
-Ctrl+Shift+X    # Open Zen (lands on workspace 2)
-Cmd+N           # ANOTHER Zen window, then Ctrl+Alt+6 to park it by your notes
-Alt+Shift+N     # Cycle through Zen windows
+# Same for Firefox
+Ctrl+Shift+X    # Open Firefox (lands on workspace 2)
+Cmd+N           # ANOTHER Firefox window, then Ctrl+Alt+6 to park it by your notes
+Alt+Shift+N     # Cycle through Firefox windows
 ```
 
 **Why this is powerful:**
@@ -673,14 +673,14 @@ Ctrl+Shift+; → R → Esc
 **Rules** (set in `[workspace-to-monitor-force-assignment]` in `aerospace.toml`):
 - Each screen shows one workspace at a time, and every workspace belongs to one screen.
 - `Ctrl+Shift+1-9` shows that workspace **on its own screen** and focuses it there. It never pulls the workspace onto the screen you are looking at; that is where AeroSpace differs from i3.
-- Workspaces **1-4** (Warp, Zen, Chrome, Zed / VS Code) belong to the **BenQ** while it is connected.
+- Workspaces **1-4** (Warp, Firefox, Chrome, Zed / VS Code) belong to the **BenQ** while it is connected.
 - Workspaces **5-12** belong to the **main display**, the laptop screen.
 - Any other screen (the TV, a different monitor) has no workspace of its own and shows an empty one until you send something there.
 
 ```
 BenQ connected                               BenQ unplugged
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ━━━━━━━━━━━━━━━━━━━━━━
-BenQ:   1 Warp  2 Zen  3 Chrome  4 Zed       Laptop: 1-12
+BenQ:   1 Warp  2 Firefox  3 Chrome  4 Zed   Laptop: 1-12
 Laptop: 5 Mail  6 Obsidian  7 AI  8-12
 ```
 
@@ -766,7 +766,7 @@ aerospace list-workspaces --monitor all --visible   # what each screen shows now
 
 ```
 W → Warp
-X → Zen (Z was taken by Zed)
+X → Firefox (fireFoX; F is fullscreen)
 C → Chrome
 Z → Zed
 V → VS Code (Visual Studio Code)
@@ -785,7 +785,7 @@ R → Restore session
 ```
 1-4  → Build (the tools you code with)
   1 → Terminal (Warp)
-  2 → Personal browser (Zen)
+  2 → Personal browser (Firefox)
   3 → Work browser (Chrome)
   4 → Editor (Zed / VS Code)
 
@@ -806,11 +806,11 @@ R → Restore session
 **Don't:**
 - ❌ Log into personal accounts in Chrome
 - ❌ Mix work and personal tabs in the same browser
-- ❌ Park work web apps in Zen
+- ❌ Park work web apps in Firefox
 
 **Do:**
 - ✅ Chrome = workspace 3 (work browsing only)
-- ✅ Zen = workspace 2 (personal browsing only)
+- ✅ Firefox = workspace 2 (personal browsing only)
 - ✅ Work web apps as their own launchers: `dotfiles webapp install <name> <url> --workspace 3`
 - ✅ Warp on workspace 1 for both; the git identity is per directory (`work-setup`), not per terminal
 
@@ -856,7 +856,7 @@ Ctrl+Shift+2/5/6  (personal browser, mail, notes)
 Ctrl+Shift+W (Warp)
 Ctrl+Shift+C (Chrome)
 Ctrl+Shift+Z (Zed)
-Ctrl+Shift+X (Zen)
+Ctrl+Shift+X (Firefox)
 ```
 
 **Week 3: Master toggle**
@@ -911,7 +911,7 @@ Edit this file and reorganize!
 - 💬 Slack (communication)
 
 **Personal:**
-- 🦊 Zen (browser)
+- 🦊 Firefox (browser)
 - 📧 Proton Mail (email)
 - 📝 Obsidian (PKM)
 - 🤖 Claude, ChatGPT (AI)
@@ -926,7 +926,7 @@ Edit this file and reorganize!
 BUILD               COMMUNICATE, THINK          SCRATCH
 ────────────────    ─────────────────────────   ─────────
 1. Warp             5. Proton Mail              8. (free)
-2. Zen              6. Obsidian, Slack, Ente    9. (free)
+2. Firefox          6. Obsidian, Slack, Ente    9. (free)
 3. Chrome           7. Claude, ChatGPT
 4. Zed / VS Code    (1Password floats anywhere)
 ```
@@ -940,7 +940,7 @@ Ctrl+Shift+Tab    →  Quick toggle ⭐
 Ctrl+Shift+W      →  Warp
 Ctrl+Shift+C      →  Chrome
 Ctrl+Shift+Z      →  Zed
-Ctrl+Shift+X      →  Zen
+Ctrl+Shift+X      →  Firefox
 Ctrl+Shift+M      →  Proton Mail
 Ctrl+Shift+O      →  Obsidian
 Ctrl+Shift+P      →  1Password
@@ -962,7 +962,7 @@ Ctrl+Shift+Space  →  dotfiles menu
 ### Day 2: Personal Context
 ```
 □ Learn Ctrl+Shift+2/5/6 (personal browser, mail, notes)
-□ Practice Ctrl+Shift+X (Zen)
+□ Practice Ctrl+Shift+X (Firefox)
 □ Practice Ctrl+Shift+M (Proton Mail)
 □ Practice Ctrl+Shift+O (Obsidian)
 ```
@@ -1008,7 +1008,7 @@ Ctrl+Shift+W    # Should launch Warp
 Ctrl+Shift+1    # Should go to workspace 1
 Ctrl+Shift+C    # Should launch Chrome on workspace 3
 Ctrl+Shift+Z    # Should launch Zed on workspace 4
-Ctrl+Shift+X    # Should launch Zen on workspace 2
+Ctrl+Shift+X    # Should launch Firefox on workspace 2
 Ctrl+Shift+M    # Should launch Proton Mail on workspace 5
 ```
 

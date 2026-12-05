@@ -15,7 +15,7 @@ The tables below are generated from `.config/aerospace/aerospace.toml` by `dotfi
 | Key | Action | AeroSpace command |
 |-----|--------|-------------------|
 | `Ctrl+Shift+W` | Launch Warp (workspace 1) | `exec-and-forget open -a "Warp"` |
-| `Ctrl+Shift+X` | Launch Zen browser (workspace 2) | `exec-and-forget open -a "Zen"` |
+| `Ctrl+Shift+X` | Launch Firefox (workspace 2) | `exec-and-forget open -a "Firefox"` |
 | `Ctrl+Shift+C` | Launch Chrome, new window (workspace 3) | `exec-and-forget open -na "Google Chrome" --args --new-window` |
 | `Ctrl+Shift+Z` | Launch Zed (workspace 4) | `exec-and-forget open -a "Zed"` |
 | `Ctrl+Shift+V` | Launch VS Code (workspace 4) | `exec-and-forget open -a "Visual Studio Code"` |
@@ -38,8 +38,8 @@ The tables below are generated from `.config/aerospace/aerospace.toml` by `dotfi
 | `Ctrl+Shift+L` | Focus window right | `focus right` |
 | `Ctrl+Shift+N` | Next Chrome window (across all workspaces) | `exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh chrome next` |
 | `Ctrl+Shift+B` | Previous Chrome window | `exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh chrome prev` |
-| `Alt+Shift+N` | Next Zen window (across all workspaces) | `exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh zen next` |
-| `Alt+Shift+B` | Previous Zen window | `exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh zen prev` |
+| `Alt+Shift+N` | Next Firefox window (across all workspaces) | `exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh firefox next` |
+| `Alt+Shift+B` | Previous Firefox window | `exec-and-forget ~/.config/aerospace/scripts/cycle-app-windows.sh firefox prev` |
 | `Ctrl+Alt+H` | Move window left | `move left` |
 | `Ctrl+Alt+J` | Move window down | `move down` |
 | `Ctrl+Alt+K` | Move window up | `move up` |
