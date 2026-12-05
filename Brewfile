@@ -57,7 +57,7 @@ cask "aerospace"
 brew "sketchybar"
 brew "borders"
 brew "dark-mode"                 # `dotfiles theme` flips macOS appearance to the theme's mode
-cask "desktoppr"                 # `dotfiles theme bg` sets the desktop picture (pkg: asks for sudo once)
+cask "desktoppr"                 # `dotfiles theme bg` sets the desktop picture with it when present (pkg: asks for sudo once); AppKit does the same without it
 brew "chafa"                     # `dotfiles theme bg pick` draws each image beside the list
 
 # @group terminal-tools — Terminal enhancements & TUI tools

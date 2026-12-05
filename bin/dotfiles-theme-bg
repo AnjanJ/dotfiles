@@ -15,17 +15,17 @@
 # own (never committed) in ~/.config/dotfiles/backgrounds/<theme>/* and in
 # ~/.config/dotfiles/backgrounds/* for every theme, then the gradient
 # `dotfiles theme` generates from the palette. The
-# desktop is set with desktoppr (Brewfile) or System Events; leave it
-# alone with `dotfiles toggle background off`.
+# desktop is set with desktoppr when it is installed, else through AppKit
+# (nothing to install, nothing to allow); leave it alone with
+# `dotfiles toggle background off`.
 #
-# One screen: --screen needs desktoppr, and leaves the other screens and
-# the recorded choice as they are. `next` and a theme switch set every
-# screen again.
+# One screen: --screen leaves the other screens and the recorded choice as
+# they are. `next` and a theme switch set every screen again.
 #
 # pick shows the candidates in fzf with the highlighted one drawn beside the
 # list by chafa (Brewfile): the picture itself in Ghostty and kitty, coloured
 # blocks in other terminals, the file's size alone without chafa. Enter sets
-# it, asking which screen when there are several and desktoppr can set one;
+# it, asking which screen when there are several;
 # Ctrl-O opens it full size in Quick Look; Esc leaves everything as it was.
 
 set -euo pipefail
@@ -61,8 +61,7 @@ set_on_screen() {
     theme_background_set "$img" "$index" || rc=$?
     case "$rc" in
         0) echo "Background on screen $index${name:+ ($name)} → $img" ;;
-        3) echo "One screen needs desktoppr: brew install --cask desktoppr" >&2; return 1 ;;
-        *) echo "Screen $index${name:+ ($name)} was not updated (desktoppr failed)" >&2; return 1 ;;
+        *) echo "Screen $index${name:+ ($name)} was not updated (the setter failed)" >&2; return 1 ;;
     esac
 }
 
@@ -173,11 +172,10 @@ EOF_SOURCES
             set_on_screen "$img" "$screen"
             exit $?
         fi
-        # Which screen: asked only when there is a choice to make and
-        # desktoppr is there to carry it out.
+        # Which screen: asked only when there is a choice to make.
         screens="$(theme_background_screens)"
         count=$(printf '%s\n' "$screens" | awk 'NF { n++ } END { print n + 0 }')
-        if [[ "$count" -gt 1 ]] && command -v desktoppr >/dev/null 2>&1; then
+        if [[ "$count" -gt 1 ]]; then
             rows="Every screen"$'\t'"all"$'\n'
             while IFS=$'\t' read -r index name; do
                 [[ -n "$index" ]] || continue
@@ -231,14 +229,11 @@ EOF_SCREENS
         fi
         ;;
     screens)
-        # Names from AeroSpace, pictures from desktoppr; either alone still
-        # gives the numbers. desktoppr prints one path per screen, in order.
+        # Names from AeroSpace, pictures from desktoppr or AppKit (one path
+        # per screen, in order); either alone still gives the numbers.
         names="$(theme_background_screens)"
-        shown=""
-        if command -v desktoppr >/dev/null 2>&1; then
-            shown="$(desktoppr 2>/dev/null || true)"
-        fi
-        [[ -n "$names" || -n "$shown" ]] || { echo "Screens are listed by AeroSpace (not running) or desktoppr (not installed: brew install --cask desktoppr)" >&2; exit 1; }
+        shown="$(theme_background_shown)"
+        [[ -n "$names" || -n "$shown" ]] || { echo "No screen could be listed: AeroSpace is not running and macOS did not answer" >&2; exit 1; }
         count=$(printf '%s\n' "$names" | awk 'NF { n++ } END { print n + 0 }')
         lines=$(printf '%s\n' "$shown" | awk 'NF { n++ } END { print n + 0 }')
         [[ "$lines" -gt "$count" ]] && count="$lines"
@@ -246,7 +241,7 @@ EOF_SCREENS
         while [[ $i -lt $count ]]; do
             name=$(printf '%s\n' "$names" | awk -F'\t' -v i="$i" '$1 == i { print $2 }')
             picture=$(printf '%s\n' "$shown" | sed -n "$((i + 1))p")
-            printf '%s\t%s\t%s\n' "$i" "${name:-(screen $i)}" "${picture:-(unknown without desktoppr)}"
+            printf '%s\t%s\t%s\n' "$i" "${name:-(screen $i)}" "${picture:-(unknown)}"
             i=$((i + 1))
         done
         ;;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, `set --screen` by number or name with desktoppr only and `screens`, `pick` through a fake fzf (the labelled list, the screen list, Esc, no desktoppr, no fzf) and its `preview` (Kitty protocol in Ghostty, blocks elsewhere, size only without chafa), desktoppr/osascript setters, the toggle, set-on-switch-only from apply-theme
+# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, `set --screen` by number or name and `screens` (desktoppr or AppKit), `pick` through a fake fzf (the labelled list, the screen list, Esc, no fzf) and its `preview` (Kitty protocol in Ghostty, blocks elsewhere, size only without chafa), the desktoppr, AppKit and System Events setters in that order, the toggle, set-on-switch-only from apply-theme
 
 # ============================================
 # THEME BACKGROUND TEST SUITE
@@ -46,7 +46,19 @@ make_desktoppr() {
     chmod +x "$STUB/desktoppr"
 }
 make_desktoppr
-printf '#!/bin/bash\necho "osascript $*" >> "%s"\n' "$LOG" > "$STUB/osascript"
+# osascript is asked two different things, logged apart: AppKit through
+# JavaScript (read, or set <image> [screen]) and System Events through
+# AppleScript. FAKE_APPKIT_FAIL: AppKit refuses.
+cat > "$STUB/osascript" <<F
+#!/bin/bash
+if [[ "\$1" == "-l" && "\$2" == "JavaScript" ]]; then
+    shift 4
+    [[ -z "\${FAKE_APPKIT_FAIL:-}" ]] || exit 1
+    if [[ "\$1" == "read" ]]; then cat "$SHOWN"; else echo "appkit \$*" >> "$LOG"; fi
+    exit 0
+fi
+echo "osascript \$*" >> "$LOG"
+F
 # AeroSpace names the screens: the laptop is the first in AppKit's order
 # (id 1) though AeroSpace lists the BenQ first. FAKE_NO_AEROSPACE: not running.
 cat > "$STUB/aerospace" <<'F'
@@ -170,13 +182,16 @@ DOTFILES_NO_BACKGROUND=1 "$BG" next >/dev/null
 assert_eq "$(cat "$LOG")" "" "DOTFILES_NO_BACKGROUND: setter not called"
 echo ""
 
-section "Test 5: osascript fallback without desktoppr"
+section "Test 5: Without desktoppr: AppKit, and System Events only when AppKit refuses"
 : > "$LOG"
 rm "$STUB/desktoppr"
 hash -r
 PATH="$STUB:/usr/bin:/bin" "$BG" next >/dev/null
-assert_file_contains "$LOG" "tell every desktop to set picture to POSIX file" "System Events asked to set the picture"
-assert_file_contains "$LOG" "mine.jpg" "with the chosen image"
+assert_file_contains "$LOG" "^appkit set $USER_BG/tokyo-night/mine.jpg$" "AppKit is asked to put the chosen image on every screen"
+assert_file_not_contains "$LOG" "tell every desktop" "and System Events is not asked"
+: > "$LOG"
+FAKE_APPKIT_FAIL=1 PATH="$STUB:/usr/bin:/bin" "$BG" next >/dev/null
+assert_file_contains "$LOG" "tell every desktop to set picture to POSIX file" "when AppKit refuses, System Events is asked to set the picture"
 make_desktoppr
 hash -r
 echo ""
@@ -232,12 +247,20 @@ bash "$MOCK/bin/dotfiles-toggle" background on >/dev/null
 rm "$STUB/desktoppr"
 hash -r
 set +e; out=$(PATH="$STUB:/usr/bin:/bin" "$BG" set "$MINE" --screen 1 2>&1); rc=$?; set -e
-assert_eq "$rc" "1" "without desktoppr one screen cannot be set"
-assert_contains "$out" "needs desktoppr" "and the message says what to install"
+assert_eq "$rc" "0" "without desktoppr one screen is set through AppKit"
+assert_file_contains "$LOG" "^appkit set $MINE 1$" "AppKit is given the image and the screen's number"
+: > "$LOG"
+set +e; out=$(FAKE_APPKIT_FAIL=1 PATH="$STUB:/usr/bin:/bin" "$BG" set "$MINE" --screen 1 2>&1); rc=$?; set -e
+assert_eq "$rc" "1" "when AppKit refuses too, set --screen exits 1"
+assert_contains "$out" "was not updated" "and says the screen was not updated"
 assert_count "$LOG" "." "0" "System Events is not asked to guess the screen"
+printf '/pictures/laptop.jpg\n/pictures/benq.jpg\n' > "$SHOWN"
 set +e; out=$(PATH="$STUB:/usr/bin:/bin" "$BG" screens 2>&1); rc=$?; set -e
 assert_eq "$rc" "0" "screens works without desktoppr"
-assert_contains "$out" "1	BenQ GW3290QT	(unknown without desktoppr)" "screens without desktoppr gives numbers and names"
+assert_contains "$out" "1	BenQ GW3290QT	/pictures/benq.jpg" "screens without desktoppr reads each picture through AppKit"
+out=$(FAKE_APPKIT_FAIL=1 PATH="$STUB:/usr/bin:/bin" "$BG" screens)
+assert_contains "$out" "1	BenQ GW3290QT	(unknown)" "screens with neither still gives numbers and names"
+: > "$SHOWN"
 make_desktoppr
 hash -r
 printf '/pictures/laptop.jpg\n/pictures/benq.jpg\n' > "$SHOWN"
@@ -304,9 +327,8 @@ assert_file_not_exists "$FZF_SCREEN_ROWS" "with one screen there is no screen li
 fresh_pick
 rm "$STUB/desktoppr"
 hash -r
-PATH="$STUB:/usr/bin:/bin" FAKE_FZF_PICK="mine" "$BG" pick >/dev/null
-assert_file_contains "$LOG" "tell every desktop to set picture" "without desktoppr every screen is set through System Events"
-assert_file_not_exists "$FZF_SCREEN_ROWS" "without desktoppr there is no screen list, since one screen cannot be set"
+PATH="$STUB:/usr/bin:/bin" FAKE_FZF_PICK="mine" FAKE_FZF_SCREEN="BenQ" "$BG" pick >/dev/null
+assert_file_contains "$LOG" "^appkit set $MINE 1$" "without desktoppr the screen is still asked for, and set through AppKit"
 make_desktoppr
 hash -r
 

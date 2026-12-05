@@ -18,18 +18,23 @@
 # Nothing under ~/.config/dotfiles is ever committed.
 #
 # ~/.local/state/dotfiles/current/background is a symlink to the one in
-# use. Setting the picture goes through `desktoppr` (Brewfile, no
-# permission dialog) or System Events via osascript under a 5s watchdog
-# (macOS asks once to allow Automation). `dotfiles toggle background off`
-# or DOTFILES_NO_BACKGROUND=1 keeps the desktop alone; the link is still
-# recorded so `next` keeps cycling.
+# use. Setting the picture goes through, in this order:
+#   desktoppr      when it is installed (Brewfile; a pkg that wants sudo)
+#   AppKit         NSWorkspace's setDesktopImageURL, called from osascript's
+#                  JavaScript. It is what desktoppr calls. No application is
+#                  controlled, so macOS asks for nothing and a background
+#                  job can use it
+#   System Events  via osascript under a 5s watchdog, every screen only
+#                  (macOS asks once to allow Automation)
+# `dotfiles toggle background off` or DOTFILES_NO_BACKGROUND=1 keeps the
+# desktop alone; the link is still recorded so `next` keeps cycling.
 #
-# One screen can be given its own picture, which needs desktoppr. Screens
-# are numbered from 0 in AppKit's NSScreen.screens order: desktoppr indexes
-# that array, and AeroSpace's %{monitor-appkit-nsscreen-screens-id} is the
-# same order counted from 1, which is where the names come from. The link
-# is the choice for every screen and is left alone by a one-screen set;
-# what each screen shows is read back from desktoppr.
+# One screen can be given its own picture (desktoppr or AppKit). Screens are
+# numbered from 0 in AppKit's NSScreen.screens order: desktoppr indexes that
+# array, and AeroSpace's %{monitor-appkit-nsscreen-screens-id} is the same
+# order counted from 1, which is where the names come from. The link is the
+# choice for every screen and is left alone by a one-screen set; what each
+# screen shows is read back from desktoppr or AppKit.
 #
 # Pure bash 3.2 + awk + sips (ships with macOS).
 # ============================================
@@ -165,10 +170,70 @@ theme_background_screen_index() {
     esac
 }
 
+# theme_background_appkit read | set <image> [screen index]
+# The desktop picture through AppKit, in osascript's JavaScript. `read`
+# prints one path per screen in NSScreen order; `set` puts the image on
+# every screen, or on the one given. Returns 1 when AppKit refuses or
+# there is no such screen, 2 when it has not answered in 10 seconds.
+theme_background_appkit() {
+    local out pid rc i=0
+    command -v osascript >/dev/null 2>&1 || return 1
+    out=$(mktemp "${TMPDIR:-/tmp}/dotfiles-bg.XXXXXX")
+    # shellcheck disable=SC2016  # JavaScript, not shell: $ is AppKit's bridge
+    osascript -l JavaScript -e 'function run(argv) {
+        ObjC.import("AppKit");
+        var ws = $.NSWorkspace.sharedWorkspace, screens = $.NSScreen.screens, n = screens.count, i, s, u;
+        if (argv[0] === "read") {
+            var paths = [];
+            for (i = 0; i < n; i++) {
+                u = ws.desktopImageURLForScreen(screens.objectAtIndex(i));
+                paths.push(u.isNil() ? "" : ObjC.unwrap(u.path));
+            }
+            return paths.join("\n");
+        }
+        var only = argv.length > 2 && argv[2] !== "" ? parseInt(argv[2], 10) : -1, ok = true;
+        if (only >= n) { throw new Error("no screen " + only); }
+        u = $.NSURL.fileURLWithPath(argv[1]);
+        for (i = 0; i < n; i++) {
+            if (only >= 0 && i !== only) { continue; }
+            s = screens.objectAtIndex(i);
+            if (!ws.setDesktopImageURLForScreenOptionsError(u, s, ws.desktopImageOptionsForScreen(s), Ref())) { ok = false; }
+        }
+        if (!ok) { throw new Error("not set"); }
+        return "";
+    }' "$@" > "$out" 2>/dev/null &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null && [[ $i -lt 100 ]]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        kill "$pid" 2>/dev/null || true
+        rm -f "$out"
+        return 2
+    fi
+    wait "$pid"
+    rc=$?
+    [[ $rc -eq 0 ]] && cat "$out"
+    rm -f "$out"
+    return $rc
+}
+
+# theme_background_shown — what each screen shows now, one path per line in
+# screen order, from desktoppr or AppKit. Nothing when neither answers.
+theme_background_shown() {
+    if command -v desktoppr >/dev/null 2>&1; then
+        desktoppr 2>/dev/null && return 0
+    fi
+    theme_background_appkit read 2>/dev/null
+    return 0
+}
+
 # theme_background_apply <image> [screen index] — put it on every desktop,
-# or on one screen (best effort). Returns 2 on the osascript timeout and 3
-# when one screen is asked for without desktoppr: System Events numbers its
-# desktops its own way, so the fallback could land on the wrong screen.
+# or on one screen (best effort). Returns 2 on the System Events timeout
+# and 3 when one screen is asked for and neither desktoppr nor AppKit set
+# it: System Events numbers its desktops its own way, so that fallback
+# could land on the wrong screen.
 theme_background_apply() {
     local img="$1" screen="${2:-}" esc pid i=0
     theme_background_enabled || return 0
@@ -180,6 +245,8 @@ theme_background_apply() {
         fi
         return 1
     fi
+    # shellcheck disable=SC2086  # the screen is a number, or nothing at all
+    theme_background_appkit set "$img" $screen >/dev/null && return 0
     [[ -z "$screen" ]] || return 3
     esc="${img//\\/\\\\}"
     esc="${esc//\"/\\\"}"
@@ -199,7 +266,7 @@ theme_background_apply() {
 # theme_background_set <image> [screen index] — record the choice, then
 # apply it. Returns 0 on success, 1 for a bad file or failed setter, 2 on
 # the osascript timeout (the link is still updated in both failure cases),
-# 3 when one screen is asked for without desktoppr. With a screen index
+# 3 when one screen could not be set. With a screen index
 # nothing is recorded: the link stays the choice for every screen.
 theme_background_set() {
     local img="$1" screen="${2:-}" rc
