@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # dotfiles:summary=A new 4K desktop picture every day, fetched for you: Bing's picture of the day, and a space picture from Wallhaven every other day
-# dotfiles:args=[--force] [--source <name>] | --install | --remove | --status
+# dotfiles:args=[--force] [--source <name>] [--install|--remove|--status]
 #
 #   dotfiles theme bg daily            # fetch today's picture, if there is a new one, and set it
 #   dotfiles theme bg daily --install  # do that at login and every 3 hours until the day's picture is in
@@ -71,7 +71,7 @@ WALLHAVEN_QUERY="${DOTFILES_DAILY_WALLHAVEN_QUERY:-space}"
 SOURCES="bing wallhaven"
 
 usage() {
-    echo "Usage: dotfiles theme bg daily [--force] [--source <$(printf '%s' "$SOURCES" | tr ' ' '|')>] | --install | --remove | --status" >&2
+    echo "Usage: dotfiles theme bg daily [--force] [--source <$(printf '%s' "$SOURCES" | tr ' ' '|')>] [--install|--remove|--status]" >&2
 }
 
 note() { echo "daily background: $*"; }

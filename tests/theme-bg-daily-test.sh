@@ -25,7 +25,7 @@ cp -R "$ROOT/themes" "$MOCK/themes"
 for f in theme-utils.sh theme-render.sh theme-background.sh _helpers.sh; do
     cp "$ROOT/scripts/$f" "$MOCK/scripts/"
 done
-cp "$ROOT/bin/dotfiles-theme-bg-daily" "$ROOT/bin/dotfiles-theme-bg" "$ROOT/bin/dotfiles-toggle" "$MOCK/bin/"
+cp "$ROOT/bin/dotfiles" "$ROOT/bin/dotfiles-theme-bg-daily" "$ROOT/bin/dotfiles-theme-bg" "$ROOT/bin/dotfiles-toggle" "$MOCK/bin/"
 export DOTFILES_DIR="$MOCK"
 export DOTFILES_STATE_DIR="$HOME/.local/state/dotfiles"
 export DOTFILES_LAUNCH_AGENTS_DIR="$HOME/LaunchAgents"
@@ -158,6 +158,21 @@ assert_file_contains "$CURL_LOG" "^dotfiles-daily-background https://www.bing.co
 assert_eq "$(requests)" "2" "two requests, no more"
 assert_contains "$out" "Life along the water (A beach (© Someone/Agency))" "the output gives the title and the credit"
 assert_file_not_exists "$DAILY/.incoming-bing" "no half-downloaded file is left"
+
+section "through the dotfiles router"
+
+# The router prints a command's usage, instead of running it, when its
+# dotfiles:args line has a part outside brackets and it is called bare.
+# Called bare is how this command does its work.
+bing_json "/th?id=OHR.ViaRouter_EN-US0000000020"
+: > "$CURL_LOG"; : > "$SETTER_LOG"
+set +e; out=$(DOTFILES_DAILY_TODAY=2026-12-05 /bin/bash "$MOCK/bin/dotfiles" theme bg daily 2>&1); rc=$?; set -e
+assert_eq "$rc" "0" "dotfiles theme bg daily, with no arguments, exits 0"
+assert_not_contains "$out" "Usage:" "it runs instead of printing its usage"
+assert_file_exists "$DAILY/2026-12-05-bing.jpg" "and fetches the day's picture"
+set +e; out=$(DOTFILES_DAILY_TODAY=2026-12-05 /bin/bash "$MOCK/bin/dotfiles" theme bg daily --status 2>&1); rc=$?; set -e
+assert_contains "$out" "Today (2026-12-05): Life along the water, from bing" "--status is reached through the router too"
+bing_json "/th?id=OHR.FirstPicture_EN-US0000000001"
 
 section "one picture per day"
 
