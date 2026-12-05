@@ -21,7 +21,8 @@ persistent-workspaces = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'
 after-startup-command = [
     # Start JankyBorders for visual window focus (skip if `dotfiles toggle borders` is off)
     'exec-and-forget ~/bin/dotfiles-toggle --enabled borders && borders',
-    # Restore the standard session: launch every app in the daily layout.
+    # Restore the standard session: launch the apps on the script's boot
+    # list (an app can have a home workspace without being on it).
     # Placement is handled by the [[on-window-detected]] rules at the
     # bottom of this file, so this only has to start things.
     'exec-and-forget ~/.config/aerospace/scripts/startup-apps.sh',

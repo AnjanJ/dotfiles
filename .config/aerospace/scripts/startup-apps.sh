@@ -2,9 +2,13 @@
 #
 # startup-apps.sh — restore the standard workspace session.
 #
-# Launches every app in the daily layout. Placement is NOT done here:
-# the [[on-window-detected]] rules in aerospace.toml route each window to
-# its home workspace the moment it appears, so launch order is irrelevant.
+# Launches the apps that should be open after a boot. Placement is NOT done
+# here: the [[on-window-detected]] rules in aerospace.toml route each window
+# to its home workspace the moment it appears, so launch order is irrelevant.
+#
+# A home workspace does not put an app on this list. Proton Mail (ws 5) and
+# Ente Auth (ws 6) are opened by hand, with ctrl-shift-m and ctrl-shift-e,
+# and land on their workspaces all the same.
 #
 # Run automatically from `after-startup-command` in aerospace.toml, or by
 # hand any time with:  restore-session
@@ -24,7 +28,7 @@ if ! "$HOME/bin/dotfiles-toggle" --enabled startup-apps 2>/dev/null; then
 fi
 
 # Seconds to wait between launches. Cold boot needs breathing room —
-# ten apps starting at once makes AeroSpace miss window-detected events.
+# the whole list starting at once makes AeroSpace miss window-detected events.
 STAGGER="${AEROSPACE_STARTUP_STAGGER:-1.5}"
 
 # The Chrome profile to start in, by the name Chrome shows for it.
@@ -39,12 +43,10 @@ APPS=(
   "Warp"          # ws 1 — terminal
   "Firefox"       # ws 2 — personal browser
   "Zed"           # ws 4 — editor
-  "Proton Mail"   # ws 5 — mail
   "Obsidian"      # ws 6 — notes
   "Slack"         # ws 6 — chat (floating)
   "1Password"     # no home ws — floats where opened, so its Touch ID
                   # prompt follows you (see aerospace.toml)
-  "Ente Auth"     # ws 6 — 2FA (floating)
   "Claude"        # ws 7 — AI (floating)
   "ChatGPT"       # ws 7 — AI (floating)
   "Google Chrome" # ws 8 — started in its $CHROME_PROFILE profile (launch_chrome)

@@ -7,9 +7,11 @@
 # AeroSpace, so it belongs to whichever workspace was focused when it
 # appeared. Switch away and AeroSpace parks it in the screen corner with the
 # rest of that workspace: the prompt is still waiting, and nothing on screen
-# says so. At login this happened every time: startup-apps.sh opens
-# Ente Auth, whose lock asks for Touch ID at once, then switches to
-# workspace 1 and leaves the prompt behind.
+# says so. At login this used to happen every time: startup-apps.sh opened
+# Ente Auth, whose lock asks for Touch ID at once, then switched to
+# workspace 1 and left the prompt behind. Ente Auth is no longer opened at
+# boot, but any prompt raised on one workspace and answered from another
+# is stranded the same way.
 #
 # AeroSpace has no sticky windows, so exec-on-workspace-change in
 # aerospace.toml runs this on every switch, and it moves any open prompt to
