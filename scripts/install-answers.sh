@@ -24,6 +24,7 @@
 #     "macos_defaults": false,      -> --no-macos-defaults
 #     "runtimes": false,            -> --no-runtimes
 #     "mempalace": true,            -> --mempalace (personal; default off)
+#     "agent_browser": true,        -> --agent-browser (personal; default off)
 #     "personal_tap_install": true  -> install the packages kept in
 #                                      homebrew-tap/ (false: never); unset,
 #                                      the first `dotfiles update` asks
@@ -33,7 +34,7 @@
 # under /bin/bash 3.2 because install.sh does.
 # ============================================
 
-INSTALL_ANSWERS_KEYS="name email work_email work_dir theme ssh signing_key groups macos_defaults runtimes mempalace personal_tap_install"
+INSTALL_ANSWERS_KEYS="name email work_email work_dir theme ssh signing_key groups macos_defaults runtimes mempalace agent_browser personal_tap_install"
 
 # _answers_get <file> <key> — prints a scalar value (booleans as
 # true/false); nothing and exit 1 when the key is absent. Arrays go
@@ -153,6 +154,11 @@ install_answers_load() {
     if v=$(_answers_get "$file" mempalace) && [[ "$v" == "true" || "$v" == "1" ]]; then
         INSTALL_MEMPALACE=true
         applied="${applied:+$applied, }mempalace=true"
+    fi
+    # shellcheck disable=SC2034  # install.sh's own switch
+    if v=$(_answers_get "$file" agent_browser) && [[ "$v" == "true" || "$v" == "1" ]]; then
+        INSTALL_AGENT_BROWSER=true
+        applied="${applied:+$applied, }agent_browser=true"
     fi
     # shellcheck disable=SC2034  # read by install.sh's homebrew-tap step
     if [[ -z "${PERSONAL_TAP_INSTALL:-}" ]] && v=$(_answers_get "$file" personal_tap_install); then

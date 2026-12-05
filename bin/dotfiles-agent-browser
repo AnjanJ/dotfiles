@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# dotfiles:summary=Create the Chrome profile named Claude, the one agents browse in, when it is missing
+#
+# Agents' browser work (Claude in Chrome) belongs in a Chrome profile of its
+# own. A Chrome extension reaches only the profile it is installed in, so
+# what an agent can touch is what you put in that profile and nothing else.
+# At login .config/aerospace/scripts/startup-apps.sh starts Chrome in the
+# profile named Claude; this makes that profile on a Mac that has none.
+#
+# Personal and opt-in: install.sh runs it only with --agent-browser (or
+# "agent_browser": true in the answers file, or DOTFILES_AGENT_BROWSER=yes).
+# Safe to re-run: with a profile named Claude already there it does nothing.
+#
+# How the profile is made. Chrome makes a profile out of any folder name it
+# is started with, and takes the profile's name from that folder's
+# Preferences file when there is one. So this writes a one-key Preferences
+# into a new folder, "Claude", and opens Chrome on it. Nothing Chrome
+# already has is edited: not Local State, not another profile. Without the
+# Preferences file Chrome calls the profile "Your Chrome" or "Person 1"
+# (seen in a throwaway data folder, whether or not Chrome was running), and
+# startup-apps.sh, which finds the profile by name, would miss it.
+#
+# What it cannot do: add the Claude extension or sign you in. It opens the
+# extension's Web Store page in the new profile and prints what is left. On
+# a Mac where Chrome has never run, Chrome's welcome dialog comes first: in
+# tests no browser window opened until Chrome's "First Run" marker existed.
+#
+# Chrome opens in the profile used last, so after this a plain launch of
+# Chrome comes up in the new profile until another one is used.
+#
+# Overrides for tests, and for a Chrome that keeps its data elsewhere:
+#   DOTFILES_CHROME_DATA_DIR  Chrome's data folder; when set, Chrome is also
+#                             started with it as --user-data-dir
+#   DOTFILES_CHROME_APP_DIRS  folders to look for the app in, colon separated
+# Bash 3.2 compatible: install.sh runs it.
+
+set -euo pipefail
+
+PROFILE="Claude"
+APP="Google Chrome"
+EXTENSION_URL="https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn"
+
+DATA="${DOTFILES_CHROME_DATA_DIR:-$HOME/Library/Application Support/Google/Chrome}"
+APP_DIRS="${DOTFILES_CHROME_APP_DIRS:-/Applications:$HOME/Applications}"
+STATE="$DATA/Local State"
+FOLDER="$DATA/$PROFILE"
+
+die() {
+    echo "dotfiles agent browser: $*" >&2
+    exit 1
+}
+
+case "${1:-}" in
+    "") ;;
+    -h|--help)
+        sed -n '4,29p' "$0" | sed 's/^# \{0,1\}//'
+        exit 0
+        ;;
+    *) die "unknown option '$1' (it takes none)" ;;
+esac
+
+chrome_installed() {
+    local dir old_ifs="$IFS"
+    IFS=:
+    for dir in $APP_DIRS; do
+        if [[ -d "$dir/$APP.app" ]]; then
+            IFS="$old_ifs"
+            return 0
+        fi
+    done
+    IFS="$old_ifs"
+    return 1
+}
+
+# Folder of the profile Chrome lists under the name $1; nothing when none.
+folder_of_profile_named() {
+    jq -r --arg name "$1" \
+        '(.profile.info_cache // {}) | to_entries[] | select(.value.name == $name) | .key' \
+        "$STATE" | head -n 1
+}
+
+# Name of the profile Chrome lists for the folder $1; nothing when none.
+name_of_profile_in() {
+    jq -r --arg dir "$1" '(.profile.info_cache // {})[$dir].name // empty' "$STATE"
+}
+
+chrome_installed || die "Google Chrome is not installed (brew install --cask google-chrome)"
+
+# Without jq there is no telling whether a profile named Claude exists, and
+# guessing wrong makes a second one with the same name.
+command -v jq >/dev/null 2>&1 || die "needs jq to read Chrome's profile list (brew install jq)"
+
+if [[ -f "$STATE" ]]; then
+    existing=$(folder_of_profile_named "$PROFILE") || die "could not read $STATE"
+    if [[ -n "$existing" ]]; then
+        echo "Chrome already has a profile named $PROFILE (folder: $existing). Nothing to do."
+        exit 0
+    fi
+    other=$(name_of_profile_in "$PROFILE") || die "could not read $STATE"
+    if [[ -n "$other" ]]; then
+        die "Chrome's folder '$PROFILE' holds a profile named '$other'. Rename it to $PROFILE in Chrome (the profile menu, then the pencil) and run this again."
+    fi
+fi
+
+# A folder left by an earlier run that Chrome never opened is finished off
+# here; one that says it is some other profile is not ours to rename.
+if [[ -f "$FOLDER/Preferences" ]]; then
+    seeded=$(jq -r '.profile.name // empty' "$FOLDER/Preferences") || die "could not read $FOLDER/Preferences"
+    [[ "$seeded" == "$PROFILE" ]] \
+        || die "$FOLDER already holds a profile named '${seeded:-(unnamed)}', which Chrome does not list. Left as it is."
+else
+    # 700 and 600, as Chrome makes its own.
+    (
+        umask 077
+        mkdir -p "$FOLDER"
+        printf '{"profile":{"name":"%s"}}\n' "$PROFILE" > "$FOLDER/Preferences"
+    )
+fi
+
+# -n: a Chrome that is already running takes the arguments over and opens a
+# window on the new profile; without it `open` would only bring Chrome forward.
+args=("--profile-directory=$PROFILE")
+if [[ -n "${DOTFILES_CHROME_DATA_DIR:-}" ]]; then
+    args=("--user-data-dir=$DATA" "${args[@]}")
+fi
+open -na "$APP" --args "${args[@]}" "$EXTENSION_URL" \
+    || die "could not open $APP; the profile folder is ready at $FOLDER, and starting Chrome with --profile-directory=$PROFILE finishes it"
+
+cat <<EOF
+Chrome's $PROFILE profile is made and its window is open.
+
+Left to do by hand, in that window:
+  1. Add the Claude extension. Its Web Store page opens there, after
+     Chrome's own welcome dialog on a Mac where Chrome is new:
+     $EXTENSION_URL
+  2. Sign in to Claude in the extension.
+  3. Start Claude Code with:  claude --chrome
+
+Chrome opens in the profile used last, which is now this one. Whatever was
+used last, the boot session (startup-apps.sh) starts Chrome in $PROFILE.
+EOF

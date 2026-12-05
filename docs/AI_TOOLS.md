@@ -180,6 +180,18 @@ dotfiles toggle agent-usage off  # drop the item (then: dotfiles restart sketchy
 
 The figures come from the endpoint behind Claude Code's own `/usage` screen, read with the token Claude Code keeps in the keychain. The token is never refreshed or sent anywhere else, and the reply is cached for a minute in `~/.cache/dotfiles/agent-usage.json`. The item hides itself when there is no Claude Code login. For scripts, the exit code says why there is no output: 0 with data, 2 when no Claude Code login is found, 3 when the endpoint could not be reached and nothing is cached.
 
+## A Chrome profile for agents (opt-in)
+
+Claude in Chrome drives a real browser, and a Chrome extension reaches only the profile it is installed in. Keeping agents in a profile of their own, named `Claude`, means they see the logins you add there and nothing else. `dotfiles agent browser` makes that profile on a Mac that has none:
+
+```bash
+dotfiles agent browser   # make the profile if it is missing and open it on the extension's page
+```
+
+It writes one new folder into Chrome's data folder (`Claude`, holding a `Preferences` file that names the profile) and opens Chrome on it. Nothing Chrome already has is edited, and with a profile named Claude already there it does nothing. Adding the extension and signing in are still done by hand, in the window it opens; after that, start Claude Code with `claude --chrome`. On a Mac where Chrome has never run, Chrome's own welcome dialog comes first. Chrome opens in the profile used last, so a plain launch comes up in the new profile until another one is used; the boot session starts Chrome in `Claude` either way (`.config/aerospace/scripts/startup-apps.sh`).
+
+It is personal, so nothing runs it unless asked: `install.sh --agent-browser` (or `"agent_browser": true` in the answers file, or `DOTFILES_AGENT_BROWSER=yes`).
+
 ## Agents know this setup
 
 `agents/skills/dotfiles/` is a skill for Claude Code (symlinked to `~/.claude/skills/dotfiles`) that explains where every config lives, how theming works, what is generated and must not be edited, and which `dotfiles` commands are safe to run. The same directory is also linked to `~/.agents/skills/dotfiles`, `~/.codex/skills/dotfiles` and `~/.gemini/config/skills/dotfiles`, each only when its parent (`~/.agents`, `~/.codex`, `~/.gemini/config`) already exists (`DOTFILES_OPTIONAL_LINKS` in `scripts/symlink-map.sh`), so Codex and Gemini agents read the same guide without the install creating directories for tools you do not use. Ask Claude to "make the accent colour purple" or "add a shortcut for Finder" and it will edit the right source file, re-render, and validate. Contributor conventions for the repo itself are in `AGENTS.md` (loaded by `CLAUDE.md`).

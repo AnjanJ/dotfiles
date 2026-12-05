@@ -28,6 +28,8 @@
 #   --groups "a,b,c"    Package groups to install (comma-separated)
 #   --mempalace         Install MemPalace, register it with Claude Code and
 #                       run its shared hub (personal; off unless asked)
+#   --agent-browser     Create the Chrome profile named Claude that agents
+#                       browse in (personal; off unless asked)
 #   --no-macos-defaults Skip macOS defaults
 #   --no-runtimes       Skip `mise install` (Erlang and Rust compile from
 #                       source; run `mise install` later)
@@ -40,7 +42,7 @@
 # Environment variables (flags take precedence):
 #   DOTFILES_GIT_NAME, DOTFILES_GIT_EMAIL, DOTFILES_WORK_EMAIL
 #   DOTFILES_WORK_DIR, DOTFILES_THEME, DOTFILES_SSH_MODE, DOTFILES_GROUPS
-#   DOTFILES_SIGNING_KEY, DOTFILES_MEMPALACE=yes
+#   DOTFILES_SIGNING_KEY, DOTFILES_MEMPALACE=yes, DOTFILES_AGENT_BROWSER=yes
 #   DOTFILES_NO_SUDO=1 (never ask for a password), DOTFILES_NO_RUNTIMES=1
 #   DOTFILES_ANSWERS=<file>
 #   DOTFILES_TAP_INSTALL=yes|no (install the apps kept in homebrew-tap/;
@@ -152,6 +154,8 @@ INSTALL_RUNTIMES=true
 [[ -n "${DOTFILES_NO_RUNTIMES:-}" ]] && INSTALL_RUNTIMES=false
 INSTALL_MEMPALACE=false
 [[ "${DOTFILES_MEMPALACE:-}" == "yes" ]] && INSTALL_MEMPALACE=true
+INSTALL_AGENT_BROWSER=false
+[[ "${DOTFILES_AGENT_BROWSER:-}" == "yes" ]] && INSTALL_AGENT_BROWSER=true
 
 # Env var defaults (flags override these)
 GIT_NAME="${DOTFILES_GIT_NAME:-}"
@@ -181,6 +185,7 @@ while [[ $# -gt 0 ]]; do
         --no-macos-defaults) APPLY_MACOS_DEFAULTS=false; shift ;;
         --no-runtimes) INSTALL_RUNTIMES=false; shift ;;
         --mempalace) INSTALL_MEMPALACE=true; shift ;;
+        --agent-browser) INSTALL_AGENT_BROWSER=true; shift ;;
         --answers) ANSWERS_FILE="$2"; shift 2 ;;
         --help)
             # Print the usage block from the header
@@ -854,6 +859,21 @@ if [[ "$INSTALL_MEMPALACE" == true ]]; then
     print_step "Step 8e: MemPalace..."
     bash "$DOTFILES_DIR/bin/dotfiles-mempalace-setup" \
         || print_warning "MemPalace setup did not finish; run: dotfiles mempalace setup"
+fi
+
+# ============================================
+# 8f. AGENTS' CHROME PROFILE (opt-in)
+# ============================================
+# Personal, so only with --agent-browser, DOTFILES_AGENT_BROWSER=yes or
+# "agent_browser": true in the answers file. It opens a Chrome window, the
+# one thing in this install that does. A failure (no Chrome in the chosen
+# groups, for one) warns; the rest of the install does not depend on it.
+if [[ "$INSTALL_AGENT_BROWSER" == true ]]; then
+    _CURRENT_STEP="Step 8f: agents' Chrome profile"
+    echo ""
+    print_step "Step 8f: Chrome profile for agents..."
+    bash "$DOTFILES_DIR/bin/dotfiles-agent-browser" \
+        || print_warning "The Chrome profile was not made; run: dotfiles agent browser"
 fi
 
 # ============================================

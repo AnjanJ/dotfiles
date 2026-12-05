@@ -108,7 +108,7 @@ launch_chrome() {
   elif launch "Google Chrome"; then
     # Said only once Chrome has opened: without Chrome the skip above is
     # the whole story, and a line about its profiles would mislead.
-    echo "note: no Chrome profile named '$CHROME_PROFILE' was found, so Chrome opened as it was last used"
+    echo "note: no Chrome profile named '$CHROME_PROFILE' was found, so Chrome opened as it was last used (dotfiles agent browser makes one named Claude)"
   fi
   return 0
 }

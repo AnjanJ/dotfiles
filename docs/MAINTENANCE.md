@@ -31,6 +31,7 @@ dotfiles keys         # AeroSpace keybinding cheatsheet (fzf; --markdown, --tsv,
 dotfiles commands     # List every command from its metadata (--json, --plain, --all, --check)
 dotfiles default agent # Which agent the `a` shell function launches (claude|oclaude|codex|gemini|copilot|llm)
 dotfiles agent usage  # Claude plan usage, 5-hour and 7-day windows (--json, --bar, --notify, --refresh)
+dotfiles agent browser # Opt-in: make the Chrome profile named Claude that agents browse in
 dotfiles webapp install <name> <url> # Chrome --app launcher with an AeroSpace rule; webapp remove <name>
 dotfiles tui install <name> <cmd>    # Ghostty launcher for a terminal program; tui remove <name>
 dotfiles work setup   # Work git identity, SSH hosts, repos; also work status, work nuke, work switch
@@ -150,11 +151,12 @@ The hub is what lets several Claude Code sessions use MemPalace at once. Without
 
 ## Testing
 
-Every push and PR runs 47 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
+Every push and PR runs 48 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
 
 - **Shellcheck** — lints all shell scripts
 <!-- SUITES_START -->
 - **AeroSpace** (`aerospace`) — startup-apps.sh and follow-auth-prompts.sh under `/bin/bash` 3.2 against a fake `open` and `aerospace`: the session's apps are opened with `open -a`, Chrome in the profile named Claude with its directory looked up by name in Chrome's Local State (and without a profile when the name, the file or its JSON is missing), a Mac without Chrome, without jq or with the profile's directory gone still finishes the session and exits 0, an app that is not installed does not stop the rest, `dotfiles toggle startup-apps off` opens nothing, and a missing toggle command opens nothing and is named as the reason; cycle-app-windows.sh does nothing and exits 0 when the browser has no window; an open Touch ID / password prompt moves to the workspace switched to and is floated, other windows and a prompt already there are left alone, the workspace comes from the argument or `$AEROSPACE_FOCUSED_WORKSPACE`, and a missing workspace, a stopped AeroSpace or a failed move never errors; aerospace.toml runs it on every workspace change, puts workspaces 1-4 on the BenQ, gives every assigned workspace a 'main' fallback for when the BenQ is unplugged and keeps Chrome's app-wide rule below the launcher block
+- **Agent browser** (`agent-browser`) — `dotfiles agent browser` under `/bin/bash` 3.2 against a fake `open` and a fixture Chrome data folder: a Mac whose Chrome has no profile named Claude gets a `Claude` folder holding only a Preferences that names it and Chrome opened on it with the extension's page, a profile already named Claude (in any folder) is left alone, a `Claude` folder Chrome lists under another name or one that names another profile is refused, a second run finishes a folder Chrome never opened, Local State is never written, and a Mac without Chrome or jq changes nothing; `install.sh` runs it only with `--agent-browser`, `DOTFILES_AGENT_BROWSER=yes` or the answers file
 - **Agent model** (`agent-model`) — `dotfiles agent model` against a fake `ollama`: the rebuilt model uses the qwen3.5 renderer, starts from the weight blobs and inherits no generated template or `<think>` stop, the `hf.co` import name is removed (or kept with `--keep-import`), a second run does nothing, `--force` rebuilds, bash 3.2 parsing
 - **Agent** (`agent`) — default-agent state, launch commands, skill files present
 - **Agent usage** (`agent-usage`) — `dotfiles agent usage` against a fake curl and credentials file: sign-in detection, fetch, cache and `--refresh`, `--json`, `--bar` levels, the 7-day figure following the model the status line records, stale and expired-token paths, `--notify` through a fake osascript, bash 3.2, and the sketchybar plugin painting through a fake sketchybar

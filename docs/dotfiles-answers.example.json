@@ -10,5 +10,6 @@
   "macos_defaults": true,
   "runtimes": true,
   "mempalace": false,
+  "agent_browser": false,
   "personal_tap_install": false
 }
