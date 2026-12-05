@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, desktoppr/osascript setters, the toggle, set-on-switch-only from apply-theme
+# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, `set --screen` by number or name with desktoppr only and `screens`, desktoppr/osascript setters, the toggle, set-on-switch-only from apply-theme
 
 # ============================================
 # THEME BACKGROUND TEST SUITE
@@ -37,9 +37,24 @@ STUB="$TEST_TMP/stub"
 LOG="$TEST_TMP/setter.log"
 mkdir -p "$STUB"
 : > "$LOG"
-printf '#!/bin/bash\necho "desktoppr $*" >> "%s"\n' "$LOG" > "$STUB/desktoppr"
+# desktoppr with arguments sets a picture (logged); without any it prints
+# what each screen shows, one path per line, here from $SHOWN.
+SHOWN="$TEST_TMP/shown.txt"
+: > "$SHOWN"
+make_desktoppr() {
+    printf '#!/bin/bash\nif [[ $# -eq 0 ]]; then cat "%s"; else echo "desktoppr $*" >> "%s"; fi\n' "$SHOWN" "$LOG" > "$STUB/desktoppr"
+    chmod +x "$STUB/desktoppr"
+}
+make_desktoppr
 printf '#!/bin/bash\necho "osascript $*" >> "%s"\n' "$LOG" > "$STUB/osascript"
-chmod +x "$STUB/desktoppr" "$STUB/osascript"
+# AeroSpace names the screens: the laptop is the first in AppKit's order
+# (id 1) though AeroSpace lists the BenQ first. FAKE_NO_AEROSPACE: not running.
+cat > "$STUB/aerospace" <<'F'
+#!/bin/bash
+[[ -z "${FAKE_NO_AEROSPACE:-}" ]] || exit 1
+[[ "$1" == "list-monitors" ]] && printf '2|BenQ GW3290QT\n1|Built-in Retina Display\n'
+F
+chmod +x "$STUB/osascript" "$STUB/aerospace"
 export PATH="$STUB:$PATH"
 unset DOTFILES_NO_BACKGROUND
 export DOTFILES_NO_APPEARANCE=1   # not under test here
@@ -137,8 +152,7 @@ hash -r
 PATH="$STUB:/usr/bin:/bin" "$BG" next >/dev/null
 assert_file_contains "$LOG" "tell every desktop to set picture to POSIX file" "System Events asked to set the picture"
 assert_file_contains "$LOG" "mine.jpg" "with the chosen image"
-printf '#!/bin/bash\necho "desktoppr $*" >> "%s"\n' "$LOG" > "$STUB/desktoppr"
-chmod +x "$STUB/desktoppr"
+make_desktoppr
 hash -r
 echo ""
 
@@ -153,7 +167,64 @@ set +e; "$BG" dir --elsewhere >/dev/null 2>&1; rc=$?; set -e
 assert_eq "$rc" "1" "dir refuses an option it does not know"
 echo ""
 
-section "Test 7: apply-theme sets a background on a theme change only"
+section "Test 7: One screen (--screen) and the screens list"
+MINE="$USER_BG/tokyo-night/mine.jpg"
+recorded=$(readlink "$LINK")
+: > "$LOG"
+set +e; out=$("$BG" set "$MINE" --screen benq 2>&1); rc=$?; set -e
+assert_eq "$rc" "0" "set --screen exits 0"
+assert_file_contains "$LOG" "^desktoppr 1 $MINE$" "a screen named by part of its name gets its place in AppKit's order, not AeroSpace's"
+assert_count "$LOG" "." "1" "only that screen is set"
+assert_eq "$(readlink "$LINK")" "$recorded" "the recorded choice for every screen is left alone"
+assert_contains "$out" "screen 1 (BenQ GW3290QT)" "the output names the screen"
+: > "$LOG"
+(cd "$USER_BG/tokyo-night" && "$BG" set --screen BUILT mine.jpg >/dev/null)
+assert_file_contains "$LOG" "^desktoppr 0 $MINE$" "the name is matched in any case, --screen may come first, and a relative path is made absolute"
+: > "$LOG"
+"$BG" set "$MINE" --screen 1 >/dev/null
+assert_file_contains "$LOG" "^desktoppr 1 $MINE$" "a number is used as it is"
+: > "$LOG"
+for bad in tv b 7; do
+    set +e; out=$("$BG" set "$MINE" --screen "$bad" 2>&1); rc=$?; set -e
+    assert_eq "$rc" "1" "--screen $bad (no such screen, or more than one) exits 1"
+    assert_contains "$out" "Built-in Retina Display" "--screen $bad lists the connected screens"
+done
+set +e; "$BG" set "$MINE" --screen >/dev/null 2>&1; rc=$?; set -e
+assert_eq "$rc" "1" "--screen without a value exits 1"
+assert_count "$LOG" "." "0" "none of those touched the desktop"
+set +e; out=$(FAKE_NO_AEROSPACE=1 "$BG" set "$MINE" --screen benq 2>&1); rc=$?; set -e
+assert_eq "$rc" "1" "without AeroSpace a screen cannot be named"
+assert_contains "$out" "give a number instead" "and the message says to use a number"
+FAKE_NO_AEROSPACE=1 "$BG" set "$MINE" --screen 1 >/dev/null
+assert_file_contains "$LOG" "^desktoppr 1 $MINE$" "without AeroSpace a number still works"
+: > "$LOG"
+bash "$MOCK/bin/dotfiles-toggle" background off >/dev/null
+set +e; out=$("$BG" set "$MINE" --screen 1 2>&1); rc=$?; set -e
+assert_eq "$rc" "1" "toggled off: set --screen exits 1"
+assert_contains "$out" "toggle is off" "toggled off: says why nothing was set"
+assert_count "$LOG" "." "0" "toggled off: the screen is left alone"
+bash "$MOCK/bin/dotfiles-toggle" background on >/dev/null
+rm "$STUB/desktoppr"
+hash -r
+set +e; out=$(PATH="$STUB:/usr/bin:/bin" "$BG" set "$MINE" --screen 1 2>&1); rc=$?; set -e
+assert_eq "$rc" "1" "without desktoppr one screen cannot be set"
+assert_contains "$out" "needs desktoppr" "and the message says what to install"
+assert_count "$LOG" "." "0" "System Events is not asked to guess the screen"
+set +e; out=$(PATH="$STUB:/usr/bin:/bin" "$BG" screens 2>&1); rc=$?; set -e
+assert_eq "$rc" "0" "screens works without desktoppr"
+assert_contains "$out" "1	BenQ GW3290QT	(unknown without desktoppr)" "screens without desktoppr gives numbers and names"
+make_desktoppr
+hash -r
+printf '/pictures/laptop.jpg\n/pictures/benq.jpg\n' > "$SHOWN"
+out=$("$BG" screens)
+assert_eq "$out" "0	Built-in Retina Display	/pictures/laptop.jpg
+1	BenQ GW3290QT	/pictures/benq.jpg" "screens pairs each number and name with the picture desktoppr reports for it"
+out=$(FAKE_NO_AEROSPACE=1 "$BG" screens)
+assert_contains "$out" "1	(screen 1)	/pictures/benq.jpg" "screens without AeroSpace still gives numbers and pictures"
+: > "$SHOWN"
+echo ""
+
+section "Test 8: apply-theme sets a background on a theme change only"
 rm -rf "$STATE" "$HOME/.dotfiles-theme"
 : > "$LOG"
 # shellcheck source=/dev/null
@@ -174,7 +245,7 @@ set +e; apply_theme "tokyo-night" "true" >/dev/null 2>&1; set -e
 assert_eq "$(readlink "$LINK")" "$STATE/theme/background.png" "switching theme picks the candidate after the current one (user image → generated)"
 echo ""
 
-section "Test 8: Runs under /bin/bash 3.2"
+section "Test 9: Runs under /bin/bash 3.2"
 set +e; out=$(/bin/bash "$BG" current 2>&1); rc=$?; set -e
 assert_eq "$rc" "0" "current works under /bin/bash"
 set +e; /bin/bash "$BG" generate >/dev/null 2>&1; rc=$?; set -e

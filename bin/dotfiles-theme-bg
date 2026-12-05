@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # dotfiles:summary=Desktop background for the active theme: cycle, set, list, regenerate
-# dotfiles:args=next | set <image> | current | list | generate | dir [--shared]
+# dotfiles:args=next | set <image> [--screen <n|name>] | current | list | screens | generate | dir [--shared]
 #
 #   dotfiles theme bg next            # cycle to the next background for this theme
 #   dotfiles theme bg set ~/pic.jpg   # use a specific image (recorded, survives sync)
+#   dotfiles theme bg set ~/pic.jpg --screen benq   # on one screen only: part of its name, or its number
+#   dotfiles theme bg screens         # the screens, their numbers and what each one shows
 #   dotfiles theme bg list            # every candidate, * marks the current one
 #   dotfiles theme bg dir             # open ~/.config/dotfiles/backgrounds/<theme>/
 #   dotfiles theme bg dir --shared    # open ~/.config/dotfiles/backgrounds/, used by every theme
@@ -14,6 +16,10 @@
 # `dotfiles theme` generates from the palette. The
 # desktop is set with desktoppr (Brewfile) or System Events; leave it
 # alone with `dotfiles toggle background off`.
+#
+# One screen: --screen needs desktoppr, and leaves the other screens and
+# the recorded choice as they are. `next` and a theme switch set every
+# screen again.
 
 set -euo pipefail
 
@@ -24,7 +30,7 @@ source "$DOTFILES_DIR/scripts/theme-background.sh"
 
 THEME="$(get_current_theme)"
 usage() {
-    echo "Usage: dotfiles theme bg next | set <image> | current | list | generate | dir [--shared]" >&2
+    echo "Usage: dotfiles theme bg next | set <image> [--screen <n|name>] | current | list | screens | generate | dir [--shared]" >&2
 }
 
 report_set() {
@@ -36,6 +42,23 @@ report_set() {
     esac
 }
 
+# set_on_screen <image> <n|name> — one screen only; nothing is recorded.
+set_on_screen() {
+    local img="$1" index name rc=0
+    index=$(theme_background_screen_index "$2") || return 1
+    name=$(theme_background_screens | awk -F'\t' -v i="$index" '$1 == i { print $2 }')
+    if ! theme_background_enabled; then
+        echo "The background toggle is off, so screen $index was left alone (dotfiles toggle background on)" >&2
+        return 1
+    fi
+    theme_background_set "$img" "$index" || rc=$?
+    case "$rc" in
+        0) echo "Background on screen $index${name:+ ($name)} → $img" ;;
+        3) echo "One screen needs desktoppr: brew install --cask desktoppr" >&2; return 1 ;;
+        *) echo "Screen $index${name:+ ($name)} was not updated (desktoppr failed)" >&2; return 1 ;;
+    esac
+}
+
 case "${1:-}" in
     next)
         [[ -n "$(theme_background_sources "$THEME")" ]] || { echo "No background found for theme '$THEME' (run: dotfiles theme $THEME)" >&2; exit 1; }
@@ -44,12 +67,53 @@ case "${1:-}" in
         report_set "$rc" "$(theme_background_current)"
         ;;
     set)
-        img="${2:-}"
+        shift
+        img="" screen="" want_screen=false
+        while [[ $# -gt 0 ]]; do
+            case "$1" in
+                --screen)
+                    [[ $# -ge 2 ]] || { usage; exit 1; }
+                    screen="$2" want_screen=true
+                    shift 2
+                    ;;
+                -*) usage; exit 1 ;;
+                *)
+                    [[ -z "$img" ]] || { usage; exit 1; }
+                    img="$1"
+                    shift
+                    ;;
+            esac
+        done
         [[ -n "$img" ]] || { usage; exit 1; }
         [[ -f "$img" ]] || { echo "Not a file: $img" >&2; exit 1; }
-        rc=0
-        theme_background_set "$img" || rc=$?
-        report_set "$rc" "$(theme_background_current)"
+        if [[ "$want_screen" == true ]]; then
+            [[ "$img" == /* ]] || img="$PWD/$img"
+            set_on_screen "$img" "$screen"
+        else
+            rc=0
+            theme_background_set "$img" || rc=$?
+            report_set "$rc" "$(theme_background_current)"
+        fi
+        ;;
+    screens)
+        # Names from AeroSpace, pictures from desktoppr; either alone still
+        # gives the numbers. desktoppr prints one path per screen, in order.
+        names="$(theme_background_screens)"
+        shown=""
+        if command -v desktoppr >/dev/null 2>&1; then
+            shown="$(desktoppr 2>/dev/null || true)"
+        fi
+        [[ -n "$names" || -n "$shown" ]] || { echo "Screens are listed by AeroSpace (not running) or desktoppr (not installed: brew install --cask desktoppr)" >&2; exit 1; }
+        count=$(printf '%s\n' "$names" | awk 'NF { n++ } END { print n + 0 }')
+        lines=$(printf '%s\n' "$shown" | awk 'NF { n++ } END { print n + 0 }')
+        [[ "$lines" -gt "$count" ]] && count="$lines"
+        i=0
+        while [[ $i -lt $count ]]; do
+            name=$(printf '%s\n' "$names" | awk -F'\t' -v i="$i" '$1 == i { print $2 }')
+            picture=$(printf '%s\n' "$shown" | sed -n "$((i + 1))p")
+            printf '%s\t%s\t%s\n' "$i" "${name:-(screen $i)}" "${picture:-(unknown without desktoppr)}"
+            i=$((i + 1))
+        done
         ;;
     current)
         cur="$(theme_background_current)"

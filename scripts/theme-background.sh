@@ -24,6 +24,13 @@
 # or DOTFILES_NO_BACKGROUND=1 keeps the desktop alone; the link is still
 # recorded so `next` keeps cycling.
 #
+# One screen can be given its own picture, which needs desktoppr. Screens
+# are numbered from 0 in AppKit's NSScreen.screens order: desktoppr indexes
+# that array, and AeroSpace's %{monitor-appkit-nsscreen-screens-id} is the
+# same order counted from 1, which is where the names come from. The link
+# is the choice for every screen and is left alone by a one-screen set;
+# what each screen shows is read back from desktoppr.
+#
 # Pure bash 3.2 + awk + sips (ships with macOS).
 # ============================================
 
@@ -103,19 +110,77 @@ theme_background_current() {
     return 0
 }
 
-# theme_background_apply <image> — put it on every desktop (best effort)
-theme_background_apply() {
-    local img="$1" esc pid i=0
-    [[ -z "${DOTFILES_NO_BACKGROUND:-}" ]] || return 0
-    [[ "$(uname -s)" == "Darwin" ]] || return 0
+# theme_background_enabled — false when the desktop is to be left alone
+theme_background_enabled() {
+    [[ -z "${DOTFILES_NO_BACKGROUND:-}" ]] || return 1
+    [[ "$(uname -s)" == "Darwin" ]] || return 1
     if [[ -f "$DOTFILES_DIR/bin/dotfiles-toggle" ]] \
         && ! bash "$DOTFILES_DIR/bin/dotfiles-toggle" --enabled background; then
-        return 0
-    fi
-    if command -v desktoppr >/dev/null 2>&1; then
-        desktoppr "$img" >/dev/null 2>&1 && return 0
         return 1
     fi
+    return 0
+}
+
+# theme_background_screens — "index<TAB>name" per connected screen, lowest
+# index first. Nothing when AeroSpace is not there to name them; screens
+# can then only be given by number.
+theme_background_screens() {
+    command -v aerospace >/dev/null 2>&1 || return 0
+    aerospace list-monitors --format '%{monitor-appkit-nsscreen-screens-id}|%{monitor-name}' 2>/dev/null \
+        | awk -F'|' '$1 ~ /^[0-9]+$/ { printf "%d\t%s\n", $1 - 1, $2 }' | sort -n
+    return 0
+}
+
+# theme_background_screen_index <n|name> — the index of the screen given by
+# number or by part of its name (any case). Returns 1, with the reason on
+# stderr, for a number or name no connected screen has, or a name that
+# fits more than one.
+theme_background_screen_index() {
+    local want="$1" screens matches count
+    screens=$(theme_background_screens)
+    if [[ "$want" =~ ^[0-9]+$ ]]; then
+        if [[ -n "$screens" ]] && ! printf '%s\n' "$screens" | awk -F'\t' -v w="$want" '$1 == w { found = 1 } END { exit !found }'; then
+            echo "No screen $want. Connected: $(printf '%s\n' "$screens" | awk -F'\t' '{ printf "%s%s (%s)", sep, $1, $2; sep = ", " }')" >&2
+            return 1
+        fi
+        printf '%s\n' "$want"
+        return 0
+    fi
+    if [[ -z "$screens" ]]; then
+        echo "Screens can only be named while AeroSpace is running; give a number instead (0 is the first)" >&2
+        return 1
+    fi
+    matches=$(printf '%s\n' "$screens" | awk -F'\t' -v w="$want" 'BEGIN { w = tolower(w) } index(tolower($2), w) { print $1 }')
+    count=$(printf '%s\n' "$matches" | awk 'NF { n++ } END { print n + 0 }')
+    case "$count" in
+        1) printf '%s\n' "$matches" ;;
+        0)
+            echo "No screen named like '$want'. Connected: $(printf '%s\n' "$screens" | awk -F'\t' '{ printf "%s%s (%s)", sep, $1, $2; sep = ", " }')" >&2
+            return 1
+            ;;
+        *)
+            echo "'$want' fits more than one screen: $(printf '%s\n' "$screens" | awk -F'\t' '{ printf "%s%s (%s)", sep, $1, $2; sep = ", " }')" >&2
+            return 1
+            ;;
+    esac
+}
+
+# theme_background_apply <image> [screen index] — put it on every desktop,
+# or on one screen (best effort). Returns 2 on the osascript timeout and 3
+# when one screen is asked for without desktoppr: System Events numbers its
+# desktops its own way, so the fallback could land on the wrong screen.
+theme_background_apply() {
+    local img="$1" screen="${2:-}" esc pid i=0
+    theme_background_enabled || return 0
+    if command -v desktoppr >/dev/null 2>&1; then
+        if [[ -n "$screen" ]]; then
+            desktoppr "$screen" "$img" >/dev/null 2>&1 && return 0
+        else
+            desktoppr "$img" >/dev/null 2>&1 && return 0
+        fi
+        return 1
+    fi
+    [[ -z "$screen" ]] || return 3
     esc="${img//\\/\\\\}"
     esc="${esc//\"/\\\"}"
     osascript -e "tell application \"System Events\" to tell every desktop to set picture to POSIX file \"$esc\"" >/dev/null 2>&1 &
@@ -131,18 +196,22 @@ theme_background_apply() {
     wait "$pid"
 }
 
-# theme_background_set <image> — record the choice, then apply it.
-# Returns 0 on success, 1 for a bad file or failed setter, 2 on the
-# osascript timeout (the link is still updated in both failure cases).
+# theme_background_set <image> [screen index] — record the choice, then
+# apply it. Returns 0 on success, 1 for a bad file or failed setter, 2 on
+# the osascript timeout (the link is still updated in both failure cases),
+# 3 when one screen is asked for without desktoppr. With a screen index
+# nothing is recorded: the link stays the choice for every screen.
 theme_background_set() {
-    local img="$1" rc
+    local img="$1" screen="${2:-}" rc
     [[ -f "$img" ]] || return 1
     # Absolute, but not canonicalised: the link must equal the path the
     # candidate list produces, or `next` never finds its place in it.
     [[ "$img" == /* ]] || img="$PWD/$img"
-    mkdir -p "$(dirname "$THEME_BG_LINK")"
-    ln -nsf "$img" "$THEME_BG_LINK"
-    theme_background_apply "$img"
+    if [[ -z "$screen" ]]; then
+        mkdir -p "$(dirname "$THEME_BG_LINK")"
+        ln -nsf "$img" "$THEME_BG_LINK"
+    fi
+    theme_background_apply "$img" "$screen"
     rc=$?
     return $rc
 }

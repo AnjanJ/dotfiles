@@ -98,9 +98,13 @@ Every theme gets a desktop picture. `dotfiles theme` renders a gradient from the
 ```bash
 dotfiles theme bg next          # cycle: theme images, yours for the theme, yours for every theme, the generated gradient
 dotfiles theme bg set ~/pic.jpg # use a specific image
+dotfiles theme bg set ~/pic.jpg --screen benq   # on one screen only: part of its name, or its number
+dotfiles theme bg screens       # each screen's number, name and picture
 dotfiles theme bg list          # candidates, * marks the current one
 dotfiles theme bg current
 ```
+
+`--screen` gives one screen its own picture and leaves the others, and the recorded choice, as they are. It needs desktoppr: screens are numbered from 0 in the order macOS lists them, which is the order desktoppr uses, and the names come from AeroSpace, so without AeroSpace running a screen can only be given by number. `next` and a theme switch set every screen again.
 
 The choice is a symlink at `~/.local/state/dotfiles/current/background`. A theme *switch* moves to that theme's next candidate; re-applying the same theme (`dotfiles sync`) leaves whatever you set alone. The desktop is set with [desktoppr](https://github.com/scriptingosx/desktoppr) from the Brewfile (a pkg, so the first `brew bundle` asks for sudo) or, without it, System Events through `osascript` under a 5-second watchdog. `dotfiles toggle background off` keeps the desktop alone while still recording the choice; scripts and tests set `DOTFILES_NO_BACKGROUND=1`.
 
