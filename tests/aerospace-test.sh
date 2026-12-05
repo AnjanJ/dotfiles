@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: AeroSpace — follow-auth-prompts.sh under `/bin/bash` 3.2 against a fake `aerospace`: an open Touch ID / password prompt moves to the workspace switched to and is floated, other windows and a prompt already there are left alone, the workspace comes from the argument or `$AEROSPACE_FOCUSED_WORKSPACE`, and a missing workspace, a stopped AeroSpace or a failed move never errors; aerospace.toml runs it on every workspace change, puts workspaces 1-4 on the BenQ, gives every assigned workspace a 'main' fallback for when the BenQ is unplugged and keeps Chrome's app-wide rule below the launcher block
+# doc: AeroSpace — startup-apps.sh and follow-auth-prompts.sh under `/bin/bash` 3.2 against a fake `open` and `aerospace`: the session's apps are opened with `open -a`, Chrome in the profile named Claude with its directory looked up by name in Chrome's Local State (and without a profile when the name, the file or its JSON is missing), an app that is not installed does not stop the rest, and `dotfiles toggle startup-apps off` opens nothing; an open Touch ID / password prompt moves to the workspace switched to and is floated, other windows and a prompt already there are left alone, the workspace comes from the argument or `$AEROSPACE_FOCUSED_WORKSPACE`, and a missing workspace, a stopped AeroSpace or a failed move never errors; aerospace.toml runs it on every workspace change, puts workspaces 1-4 on the BenQ, gives every assigned workspace a 'main' fallback for when the BenQ is unplugged and keeps Chrome's app-wide rule below the launcher block
 
 # ============================================
 # AEROSPACE TEST SUITE
@@ -93,6 +93,87 @@ FAKE_MOVE_FAIL_ID=152 run_follow 2
 assert_eq "$rc" "0" "a failed move exits 0"
 assert_file_not_contains "$FAKE_AEROSPACE_LOG" "^layout --window-id 152" "a prompt that failed to move is not re-laid out"
 assert_file_contains "$FAKE_AEROSPACE_LOG" "^move-node-to-workspace --window-id 160 2$" "a failed move does not stop the next prompt"
+
+section "startup-apps.sh"
+
+STARTUP="$ROOT/.config/aerospace/scripts/startup-apps.sh"
+export FAKE_OPEN_LOG="$HOME/open.log"
+
+# `open` logs each argument in brackets, so an argument holding a space (an
+# app name, a profile directory) is told apart from two arguments. Opening
+# $FAKE_OPEN_MISSING fails, as `open -a` does for an app that is not
+# installed.
+cat > "$FAKEBIN/open" <<'F'
+#!/usr/bin/env bash
+printf '[%s]' "$@" >> "$FAKE_OPEN_LOG"
+printf '\n' >> "$FAKE_OPEN_LOG"
+[[ "${2:-}" != "${FAKE_OPEN_MISSING:-}" ]]
+F
+chmod +x "$FAKEBIN/open"
+
+# The script asks ~/bin/dotfiles-toggle; in a fresh HOME every flag is on.
+mkdir -p "$HOME/bin"
+ln -s "$ROOT/bin/dotfiles-toggle" "$HOME/bin/dotfiles-toggle"
+
+# run_startup: run the script under /bin/bash 3.2 without its waits and with
+# fresh logs; sets rc and out.
+run_startup() {
+    : > "$FAKE_OPEN_LOG"
+    : > "$FAKE_AEROSPACE_LOG"
+    set +e
+    out=$(AEROSPACE_STARTUP_DELAY=0 AEROSPACE_STARTUP_STAGGER=0 /bin/bash "$STARTUP" 2>&1)
+    rc=$?
+    set -e
+}
+
+# Chrome's Local State maps profile directory to name. "Claude Sandbox"
+# comes first so that a prefix match would pick the wrong directory.
+CHROME_DATA="$HOME/Library/Application Support/Google/Chrome"
+mkdir -p "$CHROME_DATA"
+cat > "$CHROME_DATA/Local State" <<'EOF'
+{"profile":{"info_cache":{
+  "Default":{"name":"Personal"},
+  "Profile 2":{"name":"Claude Sandbox"},
+  "Profile 3":{"name":"Claude"}}}}
+EOF
+PLAIN_CHROME='^\[-a\]\[Google Chrome\]$'
+
+run_startup
+assert_eq "$rc" "0" "exits 0 after launching the session"
+assert_file_contains "$FAKE_OPEN_LOG" '^\[-a\]\[Google Chrome\]\[--args\]\[--profile-directory=Profile 3\]$' "Chrome starts in the profile named Claude: its directory is found by name and passed as one argument"
+assert_count "$FAKE_OPEN_LOG" "Google Chrome" "1" "Chrome is opened once"
+with_arguments=$(/usr/bin/grep -vc '^\[-a\]\[[^]]*\]$' "$FAKE_OPEN_LOG" || true)
+assert_eq "$with_arguments" "1" "every other app is opened with -a and its name alone"
+assert_contains "$out" "launched: Google Chrome (--args --profile-directory=Profile 3)" "the output names the profile directory used"
+assert_file_contains "$FAKE_AEROSPACE_LOG" "^workspace 1$" "the session ends on workspace 1"
+
+AEROSPACE_STARTUP_CHROME_PROFILE="Claude Sandbox" run_startup
+assert_file_contains "$FAKE_OPEN_LOG" '\[--profile-directory=Profile 2\]$' "AEROSPACE_STARTUP_CHROME_PROFILE picks another profile by name"
+
+AEROSPACE_STARTUP_CHROME_PROFILE="Nobody" run_startup
+assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "a profile name Chrome does not have opens Chrome without a profile"
+assert_contains "$out" "Chrome has no profile named 'Nobody'" "and says which name was not found"
+
+echo "not json" > "$CHROME_DATA/Local State"
+run_startup
+assert_eq "$rc" "0" "an unreadable Local State exits 0"
+assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "an unreadable Local State opens Chrome without a profile"
+
+rm -rf "$CHROME_DATA"
+run_startup
+assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "a Mac where Chrome has never run opens Chrome without a profile"
+
+FAKE_OPEN_MISSING="Warp" run_startup
+assert_eq "$rc" "0" "an app that is not installed exits 0"
+assert_contains "$out" "skipped (not found): Warp" "an app that is not installed is reported"
+assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "and the apps after it are still opened"
+
+"$HOME/bin/dotfiles-toggle" startup-apps off >/dev/null
+run_startup
+assert_eq "$rc" "0" "toggled off exits 0"
+assert_count "$FAKE_OPEN_LOG" "." "0" "toggled off opens nothing"
+assert_count "$FAKE_AEROSPACE_LOG" "." "0" "toggled off does not switch workspace"
+"$HOME/bin/dotfiles-toggle" startup-apps on >/dev/null
 
 section "aerospace.toml"
 

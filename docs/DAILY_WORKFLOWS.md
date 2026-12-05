@@ -76,6 +76,7 @@
 │ WORKSPACE 8: Work Browser           │
 │ → Google Chrome                     │
 │ → Work tabs, docs, web apps         │
+│ → Boots into its Claude profile     │
 │ Shortcut: Ctrl+Shift+8              │
 │ Launch: Ctrl+Shift+C (new window)   │
 └─────────────────────────────────────┘
