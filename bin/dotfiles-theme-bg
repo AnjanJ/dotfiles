@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # dotfiles:summary=Desktop background for the active theme: cycle, set, list, regenerate
-# dotfiles:args=next | set <image> [--screen <n|name>] | current | list | screens | generate | dir [--shared]
+# dotfiles:args=next | pick [--screen <n|name>] | set <image> [--screen <n|name>] | current | list | screens | generate | dir [--shared]
 #
 #   dotfiles theme bg next            # cycle to the next background for this theme
+#   dotfiles theme bg pick            # choose one from a list with a preview of each (fzf)
 #   dotfiles theme bg set ~/pic.jpg   # use a specific image (recorded, survives sync)
 #   dotfiles theme bg set ~/pic.jpg --screen benq   # on one screen only: part of its name, or its number
 #   dotfiles theme bg screens         # the screens, their numbers and what each one shows
@@ -20,6 +21,12 @@
 # One screen: --screen needs desktoppr, and leaves the other screens and
 # the recorded choice as they are. `next` and a theme switch set every
 # screen again.
+#
+# pick shows the candidates in fzf with the highlighted one drawn beside the
+# list by chafa (Brewfile): the picture itself in Ghostty and kitty, coloured
+# blocks in other terminals, the file's size alone without chafa. Enter sets
+# it, asking which screen when there are several and desktoppr can set one;
+# Ctrl-O opens it full size in Quick Look; Esc leaves everything as it was.
 
 set -euo pipefail
 
@@ -30,7 +37,7 @@ source "$DOTFILES_DIR/scripts/theme-background.sh"
 
 THEME="$(get_current_theme)"
 usage() {
-    echo "Usage: dotfiles theme bg next | set <image> [--screen <n|name>] | current | list | screens | generate | dir [--shared]" >&2
+    echo "Usage: dotfiles theme bg next | pick [--screen <n|name>] | set <image> [--screen <n|name>] | current | list | screens | generate | dir [--shared]" >&2
 }
 
 report_set() {
@@ -59,7 +66,137 @@ set_on_screen() {
     esac
 }
 
+# set_everywhere <image> — every screen, recorded as the choice.
+set_everywhere() {
+    local rc=0
+    theme_background_set "$1" || rc=$?
+    report_set "$rc" "$(theme_background_current)"
+}
+
+# source_label <path> — the file's name and where it comes from.
+source_label() {
+    local path="$1" where
+    case "$path" in
+        "$THEME_BG_STATE_DIR"/current/theme/*) where="made from the palette" ;;
+        "$THEME_BG_USER_DIR/$THEME"/*) where="yours, $THEME" ;;
+        "$THEME_BG_USER_DIR"/*) where="yours, every theme" ;;
+        *) where="comes with $THEME" ;;
+    esac
+    printf '%s  (%s)' "${path##*/}" "$where"
+}
+
+# Terminals that draw pictures sent with the Kitty graphics protocol, which
+# is what fzf passes through from a preview. Ghostty and kitty do.
+draws_kitty_graphics() {
+    [[ "${TERM_PROGRAM:-}" == "ghostty" || "${TERM:-}" == "xterm-ghostty" \
+        || -n "${KITTY_WINDOW_ID:-}" || "${TERM:-}" == "xterm-kitty" ]]
+}
+
 case "${1:-}" in
+    # Plumbing for pick: fzf runs this for the highlighted row.
+    preview)
+        img="${2:-}"
+        [[ -f "$img" ]] || exit 0
+        cols="${FZF_PREVIEW_COLUMNS:-80}"
+        rows="${FZF_PREVIEW_LINES:-24}"
+        size=$(sips -g pixelWidth -g pixelHeight "$img" 2>/dev/null \
+            | awk '/pixelWidth/ { w = $2 } /pixelHeight/ { h = $2 } END { if (w && h) print w " x " h }')
+        # Not ${img/#$HOME/~}: newer bash expands that ~ straight back.
+        shown="$img"
+        [[ "$img" == "$HOME"/* ]] && shown="~${img#"$HOME"}"
+        echo "${size:-size unknown}  $shown"
+        if ! command -v chafa >/dev/null 2>&1; then
+            echo ""
+            echo "No preview: brew install chafa"
+            exit 0
+        fi
+        rows=$((rows - 1))
+        [[ $rows -ge 1 ]] || rows=1
+        if draws_kitty_graphics; then
+            # Take the last picture down first. Left alone it stays on
+            # screen behind the new one, and after a resize beside it.
+            # (ESC _ G a=d,d=A ESC \, the backslash written as \134.)
+            printf '\033_Ga=d,d=A\033\134'
+            chafa -f kitty -s "${cols}x${rows}" "$img" 2>/dev/null || true
+        else
+            chafa -f symbols -s "${cols}x${rows}" "$img" 2>/dev/null || true
+        fi
+        ;;
+    pick)
+        shift
+        screen="" want_screen=false
+        while [[ $# -gt 0 ]]; do
+            case "$1" in
+                --screen)
+                    [[ $# -ge 2 ]] || { usage; exit 1; }
+                    screen="$2" want_screen=true
+                    shift 2
+                    ;;
+                *) usage; exit 1 ;;
+            esac
+        done
+        command -v fzf >/dev/null 2>&1 || { echo "pick needs fzf (brew install fzf); dotfiles theme bg list and set work without it" >&2; exit 1; }
+        sources="$(theme_background_sources "$THEME")"
+        [[ -n "$sources" ]] || { echo "No background found for theme '$THEME' (run: dotfiles theme $THEME)" >&2; exit 1; }
+        if [[ "$want_screen" == true ]]; then
+            # Fail on a wrong screen before the list opens, not after a choice.
+            theme_background_screen_index "$screen" >/dev/null || exit 1
+        fi
+        cur="$(theme_background_current)"
+        rows=""
+        while IFS= read -r f; do
+            [[ -n "$f" ]] || continue
+            mark="  "
+            [[ "$f" == "$cur" ]] && mark="* "
+            rows+="${mark}$(source_label "$f")"$'\t'"$f"$'\n'
+        done <<EOF_SOURCES
+$sources
+EOF_SOURCES
+        # --height: the user's fzf defaults may give a list a third of the
+        # window, which leaves a picture no room.
+        rc=0
+        choice=$(printf '%s' "$rows" | fzf --delimiter=$'\t' --with-nth=1 --no-sort --layout=reverse --height=100% \
+            --prompt='Background> ' \
+            --header='Enter: set   Ctrl-O: full size   Esc: leave' \
+            --preview "$(printf '%q' "$0") preview {2}" --preview-window='right,65%' \
+            --bind 'resize:refresh-preview' \
+            --bind 'ctrl-o:execute-silent(qlmanage -p {2} >/dev/null 2>&1 &)') || rc=$?
+        case "$rc" in
+            0) ;;
+            1|130) echo "Nothing changed."; exit 0 ;;
+            *) echo "fzf could not run here (it needs a terminal); dotfiles theme bg list and set work without one" >&2; exit 1 ;;
+        esac
+        img="${choice#*$'\t'}"
+        [[ -f "$img" ]] || { echo "Not a file: $img" >&2; exit 1; }
+
+        if [[ "$want_screen" == true ]]; then
+            set_on_screen "$img" "$screen"
+            exit $?
+        fi
+        # Which screen: asked only when there is a choice to make and
+        # desktoppr is there to carry it out.
+        screens="$(theme_background_screens)"
+        count=$(printf '%s\n' "$screens" | awk 'NF { n++ } END { print n + 0 }')
+        if [[ "$count" -gt 1 ]] && command -v desktoppr >/dev/null 2>&1; then
+            rows="Every screen"$'\t'"all"$'\n'
+            while IFS=$'\t' read -r index name; do
+                [[ -n "$index" ]] || continue
+                rows+="${name} only"$'\t'"${index}"$'\n'
+            done <<EOF_SCREENS
+$screens
+EOF_SCREENS
+            rc=0
+            choice=$(printf '%s' "$rows" | fzf --delimiter=$'\t' --with-nth=1 --no-sort --layout=reverse --height=100% \
+                --prompt='Screen> ' --header="${img##*/}") || rc=$?
+            [[ "$rc" -eq 0 ]] || { echo "Nothing changed."; exit 0; }
+            target="${choice#*$'\t'}"
+            if [[ "$target" != "all" ]]; then
+                set_on_screen "$img" "$target"
+                exit $?
+            fi
+        fi
+        set_everywhere "$img"
+        ;;
     next)
         [[ -n "$(theme_background_sources "$THEME")" ]] || { echo "No background found for theme '$THEME' (run: dotfiles theme $THEME)" >&2; exit 1; }
         rc=0
@@ -90,9 +227,7 @@ case "${1:-}" in
             [[ "$img" == /* ]] || img="$PWD/$img"
             set_on_screen "$img" "$screen"
         else
-            rc=0
-            theme_background_set "$img" || rc=$?
-            report_set "$rc" "$(theme_background_current)"
+            set_everywhere "$img"
         fi
         ;;
     screens)

@@ -67,7 +67,7 @@ Machine-only overrides that should not be committed: `~/.zshrc.local`, `~/.zshrc
 ## Example requests
 
 - "Switch to Tokyo Night" → `dotfiles theme tokyo-night`
-- "Change the wallpaper to match" → `dotfiles theme bg next` (or `dotfiles theme bg set <image>`; own images go in `~/.config/dotfiles/backgrounds/` for every theme, or its `<theme>/` subfolder for one)
+- "Change the wallpaper to match" → `dotfiles theme bg next` (or `dotfiles theme bg set <image>`, with `--screen <name>` for one screen; `dotfiles theme bg pick` is the interactive chooser for the user to run; own images go in `~/.config/dotfiles/backgrounds/` for every theme, or its `<theme>/` subfolder for one)
 - "Go light" → `dotfiles theme catppuccin-latte` or `dotfiles theme flexoki-light` (macOS appearance follows; `dotfiles toggle appearance off` to stop that)
 - "Make the accent colour purple in Catppuccin" → edit `accent` in `themes/catppuccin/colors.toml`, then `dotfiles theme catppuccin`
 - "Add a shortcut to open Calendar on Ctrl+Shift+G" → add `ctrl-shift-g = '''exec-and-forget open -a "Calendar"'''` under `[mode.main.binding]` in `aerospace.toml` with a `# desc:` line above it, `aerospace reload-config`, then `dotfiles keys --update` (`dotfiles keys --lint` catches a chord that is already bound)

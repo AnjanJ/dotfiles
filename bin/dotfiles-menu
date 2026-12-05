@@ -56,6 +56,7 @@ rows_theme() {
         printf '%s\t%s\n' "${mark}Switch to $theme${mode:+ ($mode)}" "dotfiles theme $theme"
     done
     printf '%s\t%s\n' \
+        "Background: pick from a list with previews" "dotfiles theme bg pick" \
         "Background: next" "dotfiles theme bg next" \
         "Background: list" "dotfiles theme bg list" \
         "Background: open this theme's folder" "dotfiles theme bg dir" \

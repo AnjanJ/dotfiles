@@ -51,6 +51,7 @@ assert_contains "$theme" "* Switch to catppuccin (dark)	dotfiles theme catppucci
 assert_contains "$theme" "  Switch to catppuccin-latte (light)	dotfiles theme catppuccin-latte" "light theme shows its mode"
 assert_contains "$theme" "  Switch to tokyo-night (dark)	dotfiles theme tokyo-night" "other themes unstarred"
 assert_contains "$theme" "Background: next	dotfiles theme bg next" "background row"
+assert_contains "$theme" "Background: pick from a list with previews	dotfiles theme bg pick" "background picker row"
 assert_contains "$theme" "Add a theme (scaffold)	menu:prompt:add-theme" "prompt row"
 echo ""
 

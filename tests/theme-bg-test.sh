@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, `set --screen` by number or name with desktoppr only and `screens`, desktoppr/osascript setters, the toggle, set-on-switch-only from apply-theme
+# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, `set --screen` by number or name with desktoppr only and `screens`, `pick` through a fake fzf (the labelled list, the screen list, Esc, no desktoppr, no fzf) and its `preview` (Kitty protocol in Ghostty, blocks elsewhere, size only without chafa), desktoppr/osascript setters, the toggle, set-on-switch-only from apply-theme
 
 # ============================================
 # THEME BACKGROUND TEST SUITE
@@ -52,9 +52,34 @@ printf '#!/bin/bash\necho "osascript $*" >> "%s"\n' "$LOG" > "$STUB/osascript"
 cat > "$STUB/aerospace" <<'F'
 #!/bin/bash
 [[ -z "${FAKE_NO_AEROSPACE:-}" ]] || exit 1
-[[ "$1" == "list-monitors" ]] && printf '2|BenQ GW3290QT\n1|Built-in Retina Display\n'
+[[ "$1" == "list-monitors" ]] || exit 0
+[[ -n "${FAKE_ONE_SCREEN:-}" ]] || printf '2|BenQ GW3290QT\n'
+printf '1|Built-in Retina Display\n'
 F
-chmod +x "$STUB/osascript" "$STUB/aerospace"
+# fzf: records its arguments and the rows it is given, then "chooses" the
+# row matching $FAKE_FZF_PICK (the image list) or $FAKE_FZF_SCREEN (the
+# screen list, told apart by its prompt). Nothing to match is Esc (130);
+# FAKE_FZF_EXIT is fzf failing outright, as it does without a terminal.
+export FZF_ARGS="$TEST_TMP/fzf-args.txt" FZF_IMAGE_ROWS="$TEST_TMP/fzf-images.txt" FZF_SCREEN_ROWS="$TEST_TMP/fzf-screens.txt"
+cat > "$STUB/fzf" <<'F'
+#!/bin/bash
+[[ -z "${FAKE_FZF_EXIT:-}" ]] || exit "$FAKE_FZF_EXIT"
+rows=$(cat)
+if [[ "$*" == *"Screen> "* ]]; then
+    want="${FAKE_FZF_SCREEN:-}"
+    printf '%s\n' "$rows" > "$FZF_SCREEN_ROWS"
+else
+    want="${FAKE_FZF_PICK:-}"
+    printf '%s\n' "$rows" > "$FZF_IMAGE_ROWS"
+    printf '%s\n' "$*" > "$FZF_ARGS"
+fi
+[[ -n "$want" ]] || exit 130
+printf '%s\n' "$rows" | /usr/bin/grep -m1 -- "$want"
+F
+# chafa: records how it was asked to draw.
+export CHAFA_LOG="$TEST_TMP/chafa.log"
+printf '#!/bin/bash\necho "chafa $*" >> "%s"\necho PICTURE\n' "$CHAFA_LOG" > "$STUB/chafa"
+chmod +x "$STUB/osascript" "$STUB/aerospace" "$STUB/fzf" "$STUB/chafa"
 export PATH="$STUB:$PATH"
 unset DOTFILES_NO_BACKGROUND
 export DOTFILES_NO_APPEARANCE=1   # not under test here
@@ -224,7 +249,100 @@ assert_contains "$out" "1	(screen 1)	/pictures/benq.jpg" "screens without AeroSp
 : > "$SHOWN"
 echo ""
 
-section "Test 8: apply-theme sets a background on a theme change only"
+section "Test 8: pick chooses from a list, then asks which screen"
+TRACKED="$MOCK_REAL/themes/tokyo-night/backgrounds/1-tracked.png"
+cp "$STATE/theme/background.png" "$USER_BG/shared one.png"
+"$BG" set "$MINE" >/dev/null
+fresh_pick() { : > "$LOG"; rm -f "$FZF_ARGS" "$FZF_IMAGE_ROWS" "$FZF_SCREEN_ROWS"; }
+
+fresh_pick
+set +e; out=$(FAKE_FZF_PICK="1-tracked" FAKE_FZF_SCREEN="Every screen" "$BG" pick 2>&1); rc=$?; set -e
+assert_eq "$rc" "0" "pick exits 0"
+assert_file_contains "$LOG" "^desktoppr $TRACKED$" "the chosen image goes to every screen"
+assert_eq "$(readlink "$LINK")" "$TRACKED" "and is recorded as the choice"
+assert_eq "$(cut -f1 "$FZF_IMAGE_ROWS")" "  1-tracked.png  (comes with tokyo-night)
+* mine.jpg  (yours, tokyo-night)
+  shared one.png  (yours, every theme)
+  background.png  (made from the palette)" "the list names each image and where it comes from, in cycling order, with * on the current one"
+assert_eq "$(sed -n '2p' "$FZF_IMAGE_ROWS" | cut -f2)" "$MINE" "each row carries the full path for fzf to hand back"
+assert_eq "$(cut -f1 "$FZF_SCREEN_ROWS")" "Every screen
+Built-in Retina Display only
+BenQ GW3290QT only" "the screen list offers every screen, then each one in macOS's order"
+assert_contains "$(cat "$FZF_ARGS")" "dotfiles-theme-bg preview {2}" "fzf is told to preview the row's path with this command"
+assert_contains "$(cat "$FZF_ARGS")" "--height=100%" "and to use the whole window, whatever the user's fzf defaults say"
+
+fresh_pick
+out=$(FAKE_FZF_PICK="shared one" FAKE_FZF_SCREEN="BenQ" "$BG" pick 2>&1)
+assert_file_contains "$LOG" "^desktoppr 1 $USER_BG/shared one.png$" "choosing one screen sets that screen only (a name with a space)"
+assert_eq "$(readlink "$LINK")" "$TRACKED" "and leaves the recorded choice alone"
+assert_contains "$out" "screen 1 (BenQ GW3290QT)" "the output names the screen"
+
+fresh_pick
+set +e; out=$(FAKE_FZF_PICK="" "$BG" pick 2>&1); rc=$?; set -e
+assert_eq "$rc" "0" "Esc in the image list exits 0"
+assert_contains "$out" "Nothing changed" "and says nothing changed"
+set +e; out=$(FAKE_FZF_PICK="mine" FAKE_FZF_SCREEN="" "$BG" pick 2>&1); rc=$?; set -e
+assert_eq "$rc" "0" "Esc in the screen list exits 0"
+assert_contains "$out" "Nothing changed" "and says nothing changed"
+assert_count "$LOG" "." "0" "neither Esc touched the desktop"
+assert_eq "$(readlink "$LINK")" "$TRACKED" "or the recorded choice"
+
+fresh_pick
+FAKE_FZF_PICK="mine" "$BG" pick --screen benq >/dev/null
+assert_file_contains "$LOG" "^desktoppr 1 $MINE$" "pick --screen sets the named screen"
+assert_file_not_exists "$FZF_SCREEN_ROWS" "and does not ask which screen"
+fresh_pick
+set +e; out=$(FAKE_FZF_PICK="mine" "$BG" pick --screen tv 2>&1); rc=$?; set -e
+assert_eq "$rc" "1" "pick --screen with no such screen exits 1"
+assert_file_not_exists "$FZF_IMAGE_ROWS" "before the list is opened"
+
+fresh_pick
+FAKE_ONE_SCREEN=1 FAKE_FZF_PICK="mine" "$BG" pick >/dev/null
+assert_file_contains "$LOG" "^desktoppr $MINE$" "with one screen the image is set without asking"
+assert_file_not_exists "$FZF_SCREEN_ROWS" "with one screen there is no screen list"
+
+fresh_pick
+rm "$STUB/desktoppr"
+hash -r
+PATH="$STUB:/usr/bin:/bin" FAKE_FZF_PICK="mine" "$BG" pick >/dev/null
+assert_file_contains "$LOG" "tell every desktop to set picture" "without desktoppr every screen is set through System Events"
+assert_file_not_exists "$FZF_SCREEN_ROWS" "without desktoppr there is no screen list, since one screen cannot be set"
+make_desktoppr
+hash -r
+
+fresh_pick
+set +e; out=$(FAKE_FZF_EXIT=2 "$BG" pick 2>&1); rc=$?; set -e
+assert_eq "$rc" "1" "fzf failing to start exits 1"
+assert_contains "$out" "needs a terminal" "and points at list and set"
+set +e; out=$(PATH="/usr/bin:/bin" "$BG" pick 2>&1); rc=$?; set -e
+assert_eq "$rc" "1" "without fzf pick exits 1"
+assert_contains "$out" "pick needs fzf" "and says so"
+set +e; "$BG" pick --elsewhere >/dev/null 2>&1; rc=$?; set -e
+assert_eq "$rc" "1" "pick refuses an option it does not know"
+assert_count "$LOG" "." "0" "none of those touched the desktop"
+echo ""
+
+section "Test 9: the preview pick shows beside the list"
+preview() { env -u KITTY_WINDOW_ID FZF_PREVIEW_COLUMNS=40 FZF_PREVIEW_LINES=8 "$@" "$BG" preview "$MINE"; }
+: > "$CHAFA_LOG"
+out=$(preview TERM_PROGRAM=ghostty TERM=xterm-ghostty)
+assert_eq "$(printf '%s\n' "$out" | sed -n '1p')" "2560 x 1600  ~/.config/dotfiles/backgrounds/tokyo-night/mine.jpg" "the first line gives the image's size and its path, with ~ for home"
+assert_file_contains "$CHAFA_LOG" "^chafa -f kitty -s 40x7 $MINE$" "in Ghostty the picture is drawn with the Kitty protocol, one line shorter than the pane"
+assert_contains "$out" "_Ga=d,d=A" "after the last picture is taken down"
+: > "$CHAFA_LOG"
+out=$(preview TERM_PROGRAM=other TERM=xterm-256color)
+assert_file_contains "$CHAFA_LOG" "^chafa -f symbols -s 40x7 $MINE$" "in another terminal it is drawn with coloured blocks"
+assert_not_contains "$out" "_Ga=d" "and no Kitty command is sent to a terminal that would print it"
+out=$(PATH="/usr/bin:/bin" preview TERM_PROGRAM=ghostty)
+assert_contains "$out" "2560 x 1600" "without chafa the size is still shown"
+assert_contains "$out" "No preview: brew install chafa" "and what to install for a picture"
+set +e; out=$(FZF_PREVIEW_COLUMNS=40 FZF_PREVIEW_LINES=8 "$BG" preview "$TEST_TMP/missing.png" 2>&1); rc=$?; set -e
+assert_eq "$rc|$out" "0|" "a row whose file is gone previews as nothing"
+rm "$USER_BG/shared one.png"
+"$BG" set "$MINE" >/dev/null
+echo ""
+
+section "Test 10: apply-theme sets a background on a theme change only"
 rm -rf "$STATE" "$HOME/.dotfiles-theme"
 : > "$LOG"
 # shellcheck source=/dev/null
@@ -245,7 +363,7 @@ set +e; apply_theme "tokyo-night" "true" >/dev/null 2>&1; set -e
 assert_eq "$(readlink "$LINK")" "$STATE/theme/background.png" "switching theme picks the candidate after the current one (user image → generated)"
 echo ""
 
-section "Test 9: Runs under /bin/bash 3.2"
+section "Test 11: Runs under /bin/bash 3.2"
 set +e; out=$(/bin/bash "$BG" current 2>&1); rc=$?; set -e
 assert_eq "$rc" "0" "current works under /bin/bash"
 set +e; /bin/bash "$BG" generate >/dev/null 2>&1; rc=$?; set -e

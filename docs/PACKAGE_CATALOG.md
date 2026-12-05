@@ -16,14 +16,14 @@ Homebrew ships no description for taps or font casks, so those two columns state
 more useful instead: what the tap actually gives you, and whether a font is really in use.
 Taps flagged **REDUNDANT** supply nothing you use — their formulae moved into homebrew/core.
 
-Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py` · last built 2026-11-25
+Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py` · last built 2026-12-05
 
 ## Contents
 
 - [Taps](#taps) — 5
 - [Core CLI](#core-cli) — 22
 - [Editors & Terminals](#editors--terminals) — 6
-- [Window Management](#window-management) — 5
+- [Window Management](#window-management) — 6
 - [Terminal Tools](#terminal-tools) — 14
 - [AI Tooling](#ai-tooling) — 7
 - [Databases](#databases) — 11
@@ -99,7 +99,7 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 
 ## Window Management
 
-`@group window-mgmt` · 5 entries
+`@group window-mgmt` · 6 entries
 
 | Package | What it is | Learn more |
 |---|---|---|
@@ -108,6 +108,7 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 | `borders` | A window border system for macOS | [docs](https://github.com/FelixKratz/JankyBorders) |
 | `dark-mode` | Control the macOS dark mode from the command-line | [docs](https://github.com/sindresorhus/dark-mode) |
 | `desktoppr` | Command-line tool to set the desktop picture | [docs](https://github.com/scriptingosx/desktoppr) |
+| `chafa` | Versatile and fast Unicode/ASCII/ANSI graphics renderer | [docs](https://hpjansson.org/chafa/) |
 
 ## Terminal Tools
 

@@ -96,6 +96,7 @@ The light themes keep dark ANSI black and grey white slots (the values Ghostty s
 Every theme gets a desktop picture. `dotfiles theme` renders a gradient from the palette (background toward the accent, darkening downward) into `~/.local/state/dotfiles/current/theme/background.png`, so no image has to live in git; drop your own into `themes/<name>/backgrounds/` (tracked), `~/.config/dotfiles/backgrounds/<name>/` for one theme (`dotfiles theme bg dir` opens it) or `~/.config/dotfiles/backgrounds/` for every theme (`dotfiles theme bg dir --shared`), and they come first. Nothing under `~/.config/dotfiles` is committed. Only the files directly in the shared folder count; its subfolders are the per-theme ones.
 
 ```bash
+dotfiles theme bg pick          # choose from a list, each image drawn beside it
 dotfiles theme bg next          # cycle: theme images, yours for the theme, yours for every theme, the generated gradient
 dotfiles theme bg set ~/pic.jpg # use a specific image
 dotfiles theme bg set ~/pic.jpg --screen benq   # on one screen only: part of its name, or its number
@@ -103,6 +104,8 @@ dotfiles theme bg screens       # each screen's number, name and picture
 dotfiles theme bg list          # candidates, * marks the current one
 dotfiles theme bg current
 ```
+
+`pick` lists the same candidates in fzf, each named with where it comes from and the current one starred, and draws the highlighted image beside the list with [chafa](https://hpjansson.org/chafa/) (Brewfile): the picture itself in Ghostty and kitty, coloured blocks in other terminals, and only the image's size without chafa. Enter sets it, asking which screen when more than one is connected and desktoppr is there to set one; Ctrl-O opens the image full size in Quick Look; Esc changes nothing. `pick --screen <n|name>` skips the question. It is also in the dotfiles menu (Ctrl+Shift+Space).
 
 `--screen` gives one screen its own picture and leaves the others, and the recorded choice, as they are. It needs desktoppr: screens are numbered from 0 in the order macOS lists them, which is the order desktoppr uses, and the names come from AeroSpace, so without AeroSpace running a screen can only be given by number. `next` and a theme switch set every screen again.
 
