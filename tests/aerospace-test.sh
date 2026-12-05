@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: AeroSpace — startup-apps.sh and follow-auth-prompts.sh under `/bin/bash` 3.2 against a fake `open` and `aerospace`: the session's apps are opened with `open -a`, Chrome in the profile named Claude with its directory looked up by name in Chrome's Local State (and without a profile when the name, the file or its JSON is missing), an app that is not installed does not stop the rest, and `dotfiles toggle startup-apps off` opens nothing; an open Touch ID / password prompt moves to the workspace switched to and is floated, other windows and a prompt already there are left alone, the workspace comes from the argument or `$AEROSPACE_FOCUSED_WORKSPACE`, and a missing workspace, a stopped AeroSpace or a failed move never errors; aerospace.toml runs it on every workspace change, puts workspaces 1-4 on the BenQ, gives every assigned workspace a 'main' fallback for when the BenQ is unplugged and keeps Chrome's app-wide rule below the launcher block
+# doc: AeroSpace — startup-apps.sh and follow-auth-prompts.sh under `/bin/bash` 3.2 against a fake `open` and `aerospace`: the session's apps are opened with `open -a`, Chrome in the profile named Claude with its directory looked up by name in Chrome's Local State (and without a profile when the name, the file or its JSON is missing), a Mac without Chrome, without jq or with the profile's directory gone still finishes the session and exits 0, an app that is not installed does not stop the rest, and `dotfiles toggle startup-apps off` opens nothing; cycle-app-windows.sh does nothing and exits 0 when the browser has no window; an open Touch ID / password prompt moves to the workspace switched to and is floated, other windows and a prompt already there are left alone, the workspace comes from the argument or `$AEROSPACE_FOCUSED_WORKSPACE`, and a missing workspace, a stopped AeroSpace or a failed move never errors; aerospace.toml runs it on every workspace change, puts workspaces 1-4 on the BenQ, gives every assigned workspace a 'main' fallback for when the BenQ is unplugged and keeps Chrome's app-wide rule below the launcher block
 
 # ============================================
 # AEROSPACE TEST SUITE
@@ -111,6 +111,17 @@ printf '\n' >> "$FAKE_OPEN_LOG"
 F
 chmod +x "$FAKEBIN/open"
 
+# jq is the real one unless FAKE_JQ_BROKEN is set, which stands for a Mac
+# without jq (the system one cannot be taken off the PATH the script needs).
+REAL_JQ=$(command -v jq) || fail "jq is installed" "the startup-apps.sh tests read a fixture Local State with it"
+export REAL_JQ
+cat > "$FAKEBIN/jq" <<'F'
+#!/usr/bin/env bash
+[[ -z "${FAKE_JQ_BROKEN:-}" ]] || exit 127
+exec "$REAL_JQ" "$@"
+F
+chmod +x "$FAKEBIN/jq"
+
 # The script asks ~/bin/dotfiles-toggle; in a fresh HOME every flag is on.
 mkdir -p "$HOME/bin"
 ln -s "$ROOT/bin/dotfiles-toggle" "$HOME/bin/dotfiles-toggle"
@@ -129,7 +140,7 @@ run_startup() {
 # Chrome's Local State maps profile directory to name. "Claude Sandbox"
 # comes first so that a prefix match would pick the wrong directory.
 CHROME_DATA="$HOME/Library/Application Support/Google/Chrome"
-mkdir -p "$CHROME_DATA"
+mkdir -p "$CHROME_DATA/Default" "$CHROME_DATA/Profile 2" "$CHROME_DATA/Profile 3"
 cat > "$CHROME_DATA/Local State" <<'EOF'
 {"profile":{"info_cache":{
   "Default":{"name":"Personal"},
@@ -152,7 +163,30 @@ assert_file_contains "$FAKE_OPEN_LOG" '\[--profile-directory=Profile 2\]$' "AERO
 
 AEROSPACE_STARTUP_CHROME_PROFILE="Nobody" run_startup
 assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "a profile name Chrome does not have opens Chrome without a profile"
-assert_contains "$out" "Chrome has no profile named 'Nobody'" "and says which name was not found"
+assert_contains "$out" "no Chrome profile named 'Nobody' was found" "and says which name was not found"
+
+assert_eq "$rc" "0" "a missing profile exits 0"
+assert_contains "$out" "session restored" "a missing profile still finishes the session"
+
+# Local State can go on listing a profile whose directory was deleted, and
+# Chrome given such a directory makes a new, empty profile in it.
+rmdir "$CHROME_DATA/Profile 3"
+run_startup
+assert_eq "$rc" "0" "a profile whose directory is gone exits 0"
+assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "a profile whose directory is gone from disk is not handed to Chrome"
+mkdir "$CHROME_DATA/Profile 3"
+
+FAKE_JQ_BROKEN=1 run_startup
+assert_eq "$rc" "0" "a Mac without jq exits 0"
+assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "a Mac without jq opens Chrome without a profile"
+assert_contains "$out" "session restored" "a Mac without jq still finishes the session"
+
+# Chrome's data can outlive the app, so the profile is found and Chrome is not.
+FAKE_OPEN_MISSING="Google Chrome" run_startup
+assert_eq "$rc" "0" "a Mac without Chrome exits 0"
+assert_contains "$out" "skipped (not found): Google Chrome" "a Mac without Chrome reports the skip"
+assert_contains "$out" "session restored" "a Mac without Chrome still finishes the session"
+assert_file_contains "$FAKE_AEROSPACE_LOG" "^workspace 1$" "a Mac without Chrome still ends on workspace 1"
 
 echo "not json" > "$CHROME_DATA/Local State"
 run_startup
@@ -161,7 +195,16 @@ assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "an unreadable Local State
 
 rm -rf "$CHROME_DATA"
 run_startup
+assert_eq "$rc" "0" "a Mac where Chrome has never run exits 0"
 assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "a Mac where Chrome has never run opens Chrome without a profile"
+
+# Neither the app nor its data: one line about the skip, and nothing about
+# a profile, which would send the reader looking in a browser that is not there.
+FAKE_OPEN_MISSING="Google Chrome" run_startup
+assert_eq "$rc" "0" "no Chrome and no Chrome data exits 0"
+chrome_lines=$(/usr/bin/grep -c "Chrome" <<< "$out" || true)
+assert_eq "$chrome_lines" "1" "no Chrome and no Chrome data says one thing about Chrome"
+assert_contains "$out" "skipped (not found): Google Chrome" "and that one thing is the skip"
 
 FAKE_OPEN_MISSING="Warp" run_startup
 assert_eq "$rc" "0" "an app that is not installed exits 0"
@@ -174,6 +217,23 @@ assert_eq "$rc" "0" "toggled off exits 0"
 assert_count "$FAKE_OPEN_LOG" "." "0" "toggled off opens nothing"
 assert_count "$FAKE_AEROSPACE_LOG" "." "0" "toggled off does not switch workspace"
 "$HOME/bin/dotfiles-toggle" startup-apps on >/dev/null
+
+section "cycle-app-windows.sh"
+
+CYCLE="$ROOT/.config/aerospace/scripts/cycle-app-windows.sh"
+
+# The browser keys stay bound on a Mac without that browser, and while it is
+# closed. Pressing one then has to do nothing, quietly.
+cat > "$FAKE_WINDOWS" <<EOF
+59|dev.warp.Warp-Stable
+EOF
+: > "$FAKE_AEROSPACE_LOG"
+set +e; /bin/bash "$CYCLE" chrome next >/dev/null 2>&1; rc=$?; set -e
+assert_eq "$rc" "0" "cycling Chrome windows when Chrome has none exits 0"
+assert_count "$FAKE_AEROSPACE_LOG" "." "0" "cycling Chrome windows when Chrome has none focuses nothing"
+
+set +e; FAKE_LIST_FAIL=1 /bin/bash "$CYCLE" firefox prev >/dev/null 2>&1; rc=$?; set -e
+assert_eq "$rc" "0" "cycling Firefox windows with AeroSpace not answering exits 0"
 
 section "aerospace.toml"
 

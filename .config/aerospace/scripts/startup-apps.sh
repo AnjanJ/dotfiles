@@ -16,6 +16,11 @@
 # Apps already running are left alone (`open -a` focuses rather than
 # duplicating), so re-running this is safe.
 #
+# Nothing here is fatal. This runs at login with nobody watching, on Macs
+# that do not all have the same apps: an app that is not installed is
+# skipped, and Chrome without the profile, or without jq to look it up,
+# starts the way it would by hand. The session always finishes and exits 0.
+#
 # Bash 3.2 compatible.
 
 set -uo pipefail
@@ -53,6 +58,8 @@ APPS=(
 )
 
 # launch <app> [arguments for open...]
+# Returns 1 for an app that is not installed, after saying so. Callers go on
+# to the next app either way.
 launch() {
   local app="$1"
   shift
@@ -60,20 +67,26 @@ launch() {
     echo "launched: $app${*:+ ($*)}"
   else
     echo "skipped (not found): $app" >&2
+    return 1
   fi
 }
 
 # Directory of the Chrome profile with the given name. Chrome calls the
 # directories "Default", "Profile 1", "Profile 2"… in the order the
 # profiles were made, so one profile has a different directory on each
-# machine; Chrome's Local State maps directory to name. Prints nothing when
-# no profile has that name, Chrome has never run, or jq is missing.
+# machine; Chrome's Local State maps directory to name. Prints nothing, and
+# still returns 0, when no profile has that name, Chrome has never run, the
+# file cannot be read or parsed, or jq is missing.
 chrome_profile_dir() {
-  local state="$HOME/Library/Application Support/Google/Chrome/Local State"
-  [[ -r "$state" ]] || return 0
-  jq -r --arg name "$1" \
+  local data="$HOME/Library/Application Support/Google/Chrome" dir
+  [[ -r "$data/Local State" ]] || return 0
+  dir=$(jq -r --arg name "$1" \
     '(.profile.info_cache // {}) | to_entries[] | select(.value.name == $name) | .key' \
-    "$state" 2>/dev/null | head -n 1
+    "$data/Local State" 2>/dev/null | head -n 1)
+  # Local State can still list a profile whose directory was deleted. Given
+  # that directory Chrome would make a new, empty profile in it.
+  [[ -n "$dir" && -d "$data/$dir" ]] || return 0
+  printf '%s\n' "$dir"
 }
 
 # Left to itself Chrome comes up in whichever profile was used last. The
@@ -85,16 +98,18 @@ launch_chrome() {
   dir=$(chrome_profile_dir "$CHROME_PROFILE")
   if [[ -n "$dir" ]]; then
     launch "Google Chrome" --args "--profile-directory=$dir"
-  else
-    echo "Chrome has no profile named '$CHROME_PROFILE'; opening it as it was last used" >&2
-    launch "Google Chrome"
+  elif launch "Google Chrome"; then
+    # Said only once Chrome has opened: without Chrome the skip above is
+    # the whole story, and a line about its profiles would mislead.
+    echo "note: no Chrome profile named '$CHROME_PROFILE' was found, so Chrome opened as it was last used"
   fi
+  return 0
 }
 
 for app in "${APPS[@]}"; do
   case "$app" in
     "Google Chrome") launch_chrome ;;
-    *) launch "$app" ;;
+    *) launch "$app" || true ;;
   esac
   sleep "$STAGGER"
 done
