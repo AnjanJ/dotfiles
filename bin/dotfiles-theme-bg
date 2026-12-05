@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # dotfiles:summary=Desktop background for the active theme: cycle, set, list, regenerate
-# dotfiles:args=next | set <image> | current | list | generate | dir
+# dotfiles:args=next | set <image> | current | list | generate | dir [--shared]
 #
 #   dotfiles theme bg next            # cycle to the next background for this theme
 #   dotfiles theme bg set ~/pic.jpg   # use a specific image (recorded, survives sync)
 #   dotfiles theme bg list            # every candidate, * marks the current one
 #   dotfiles theme bg dir             # open ~/.config/dotfiles/backgrounds/<theme>/
+#   dotfiles theme bg dir --shared    # open ~/.config/dotfiles/backgrounds/, used by every theme
 #
-# Candidates, in cycling order: themes/<theme>/backgrounds/*, then
-# ~/.config/dotfiles/backgrounds/<theme>/* (your own, never committed),
-# then the gradient `dotfiles theme` generates from the palette. The
+# Candidates, in cycling order: themes/<theme>/backgrounds/*, then your
+# own (never committed) in ~/.config/dotfiles/backgrounds/<theme>/* and in
+# ~/.config/dotfiles/backgrounds/* for every theme, then the gradient
+# `dotfiles theme` generates from the palette. The
 # desktop is set with desktoppr (Brewfile) or System Events; leave it
 # alone with `dotfiles toggle background off`.
 
@@ -22,7 +24,7 @@ source "$DOTFILES_DIR/scripts/theme-background.sh"
 
 THEME="$(get_current_theme)"
 usage() {
-    echo "Usage: dotfiles theme bg next | set <image> | current | list | generate | dir" >&2
+    echo "Usage: dotfiles theme bg next | set <image> | current | list | generate | dir [--shared]" >&2
 }
 
 report_set() {
@@ -78,10 +80,15 @@ EOF_SOURCES
         fi
         ;;
     dir)
-        mkdir -p "$THEME_BG_USER_DIR/$THEME"
-        echo "$THEME_BG_USER_DIR/$THEME"
+        case "${2:-}" in
+            "") folder="$THEME_BG_USER_DIR/$THEME" ;;
+            --shared) folder="$THEME_BG_USER_DIR" ;;
+            *) usage; exit 1 ;;
+        esac
+        mkdir -p "$folder"
+        echo "$folder"
         if [[ -z "${DOTFILES_NO_OPEN:-}" ]] && command -v open >/dev/null 2>&1; then
-            open "$THEME_BG_USER_DIR/$THEME"
+            open "$folder"
         fi
         ;;
     *)

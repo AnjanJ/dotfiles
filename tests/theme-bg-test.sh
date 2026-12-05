@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Theme backgrounds — generated palette gradient, candidate order and cycling, `dotfiles theme bg` verbs, desktoppr/osascript setters, the toggle, set-on-switch-only from apply-theme
+# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, desktoppr/osascript setters, the toggle, set-on-switch-only from apply-theme
 
 # ============================================
 # THEME BACKGROUND TEST SUITE
@@ -82,18 +82,34 @@ assert_eq "$("$BG" current)" "$STATE/theme/background.png" "current prints it"
 assert_contains "$("$BG" list)" "* $STATE/theme/background.png" "list marks it current"
 echo ""
 
-section "Test 3: Cycling order: theme dir, user dir, generated, wrap"
-mkdir -p "$MOCK/themes/tokyo-night/backgrounds" "$USER_BG/tokyo-night"
+section "Test 3: Cycling order: theme dir, user dir, shared dir, generated, wrap"
+mkdir -p "$MOCK/themes/tokyo-night/backgrounds" "$USER_BG/tokyo-night" "$USER_BG/catppuccin"
 cp "$STATE/theme/background.png" "$MOCK/themes/tokyo-night/backgrounds/1-tracked.png"
 cp "$STATE/theme/background.png" "$USER_BG/tokyo-night/mine.jpg"
+cp "$STATE/theme/background.png" "$USER_BG/every theme.png"
+cp "$STATE/theme/background.png" "$USER_BG/catppuccin/other-theme.png"
 echo "not an image" > "$USER_BG/tokyo-night/notes.txt"
+echo "not an image" > "$USER_BG/readme.md"
 "$BG" next >/dev/null
 assert_eq "$(readlink "$LINK")" "$MOCK_REAL/themes/tokyo-night/backgrounds/1-tracked.png" "after the generated one it wraps to the tracked image"
 "$BG" next >/dev/null
-assert_eq "$(readlink "$LINK")" "$USER_BG/tokyo-night/mine.jpg" "then the user's image"
+assert_eq "$(readlink "$LINK")" "$USER_BG/tokyo-night/mine.jpg" "then the user's image for the theme"
+"$BG" next >/dev/null
+assert_eq "$(readlink "$LINK")" "$USER_BG/every theme.png" "then the user's image for every theme (a name with a space)"
 "$BG" next >/dev/null
 assert_eq "$(readlink "$LINK")" "$STATE/theme/background.png" "then the generated one again"
-assert_not_contains "$("$BG" list)" "notes.txt" "non-image files are ignored"
+listed=$("$BG" list)
+assert_not_contains "$listed" "notes.txt" "non-image files are ignored"
+assert_not_contains "$listed" "readme.md" "in the shared folder too"
+assert_not_contains "$listed" "other-theme.png" "another theme's folder is not a candidate"
+echo "catppuccin" > "$HOME/.dotfiles-theme"
+listed=$("$BG" list)
+assert_contains "$listed" "$USER_BG/every theme.png" "the shared image is a candidate for another theme"
+assert_contains "$listed" "$USER_BG/catppuccin/other-theme.png" "next to that theme's own"
+assert_not_contains "$listed" "mine.jpg" "and not the first theme's"
+echo "tokyo-night" > "$HOME/.dotfiles-theme"
+# The tests below walk the theme's own candidates; take the shared ones away.
+rm -rf "$USER_BG/catppuccin" "$USER_BG/every theme.png" "$USER_BG/readme.md"
 echo ""
 
 section "Test 4: set takes any file; the toggle keeps the desktop alone"
@@ -132,6 +148,9 @@ echo "catppuccin" > "$HOME/.dotfiles-theme"
 "$BG" dir >/dev/null
 assert_dir_exists "$USER_BG/catppuccin" "creates it for the active theme"
 echo "tokyo-night" > "$HOME/.dotfiles-theme"
+assert_eq "$("$BG" dir --shared)" "$USER_BG" "dir --shared prints the folder every theme uses"
+set +e; "$BG" dir --elsewhere >/dev/null 2>&1; rc=$?; set -e
+assert_eq "$rc" "1" "dir refuses an option it does not know"
 echo ""
 
 section "Test 7: apply-theme sets a background on a theme change only"

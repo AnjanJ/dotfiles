@@ -93,10 +93,10 @@ The light themes keep dark ANSI black and grey white slots (the values Ghostty s
 
 ## Backgrounds
 
-Every theme gets a desktop picture. `dotfiles theme` renders a gradient from the palette (background toward the accent, darkening downward) into `~/.local/state/dotfiles/current/theme/background.png`, so no image has to live in git; drop your own into `themes/<name>/backgrounds/` (tracked) or `~/.config/dotfiles/backgrounds/<name>/` (`dotfiles theme bg dir` opens it, never committed) and they come first.
+Every theme gets a desktop picture. `dotfiles theme` renders a gradient from the palette (background toward the accent, darkening downward) into `~/.local/state/dotfiles/current/theme/background.png`, so no image has to live in git; drop your own into `themes/<name>/backgrounds/` (tracked), `~/.config/dotfiles/backgrounds/<name>/` for one theme (`dotfiles theme bg dir` opens it) or `~/.config/dotfiles/backgrounds/` for every theme (`dotfiles theme bg dir --shared`), and they come first. Nothing under `~/.config/dotfiles` is committed. Only the files directly in the shared folder count; its subfolders are the per-theme ones.
 
 ```bash
-dotfiles theme bg next          # cycle: theme images, your images, the generated gradient
+dotfiles theme bg next          # cycle: theme images, yours for the theme, yours for every theme, the generated gradient
 dotfiles theme bg set ~/pic.jpg # use a specific image
 dotfiles theme bg list          # candidates, * marks the current one
 dotfiles theme bg current

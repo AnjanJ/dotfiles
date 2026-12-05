@@ -8,10 +8,14 @@
 #
 # Sources, in cycling order:
 #   themes/<name>/backgrounds/*             tracked images (optional)
-#   ~/.config/dotfiles/backgrounds/<name>/* your own, never committed
+#   ~/.config/dotfiles/backgrounds/<name>/* your own for that theme
+#   ~/.config/dotfiles/backgrounds/*        your own for every theme: one
+#       folder to fill instead of one per theme. Only the files directly
+#       in it; its subfolders are the per-theme ones above
 #   ~/.local/state/dotfiles/current/theme/background.png
 #       a gradient generated from the palette at apply time, so every
 #       theme has a matching desktop without a binary in git
+# Nothing under ~/.config/dotfiles is ever committed.
 #
 # ~/.local/state/dotfiles/current/background is a symlink to the one in
 # use. Setting the picture goes through `desktoppr` (Brewfile, no
@@ -80,7 +84,7 @@ theme_background_generate() {
 theme_background_sources() {
     local theme="$1" dir f theme_dir
     theme_dir="$(theme_dir_of "$theme" 2>/dev/null || echo "$DOTFILES_DIR/themes/$theme")"
-    for dir in "$theme_dir/backgrounds" "$THEME_BG_USER_DIR/$theme"; do
+    for dir in "$theme_dir/backgrounds" "$THEME_BG_USER_DIR/$theme" "$THEME_BG_USER_DIR"; do
         [[ -d "$dir" ]] || continue
         for f in "$dir"/*; do
             [[ -f "$f" ]] || continue

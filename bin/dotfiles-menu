@@ -58,7 +58,8 @@ rows_theme() {
     printf '%s\t%s\n' \
         "Background: next" "dotfiles theme bg next" \
         "Background: list" "dotfiles theme bg list" \
-        "Background: open my folder" "dotfiles theme bg dir" \
+        "Background: open this theme's folder" "dotfiles theme bg dir" \
+        "Background: open the folder for every theme" "dotfiles theme bg dir --shared" \
         "Add a theme (scaffold)" "menu:prompt:add-theme"
 }
 
