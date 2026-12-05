@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
+# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from Wallhaven takes every other day (never the same twice, its listing's size not trusted, only its own image host followed, each source standing in when the other fails, never contacted with `daily-space` off); only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
 
 # ============================================
 # DAILY BACKGROUND TEST SUITE
@@ -52,6 +52,7 @@ sips -s format jpeg -z 3456 6144 "$FIX/base.png" --out "$FIX/6k.jpg" >/dev/null 
 sips -s format jpeg -z 1440 2560 "$FIX/base.png" --out "$FIX/1440p.jpg" >/dev/null 2>&1
 sips -s format jpeg -z 2159 3840 "$FIX/base.png" --out "$FIX/one-row-short.jpg" >/dev/null 2>&1
 sips -s format jpeg -z 3840 2160 "$FIX/base.png" --out "$FIX/tall.jpg" >/dev/null 2>&1
+sips -s format png -z 3456 6144 "$FIX/base.png" --out "$FIX/6k.png" >/dev/null 2>&1
 echo "<html>sign in</html>" > "$FIX/page.jpg"
 bing_json() {
     printf '{"images":[{"startdate":"20261205","urlbase":"%s","title":"%s","copyright":"A beach (© Someone/Agency)"}]}\n' "$1" "${2:-Life along the water}" > "$FIX/bing.json"
@@ -62,9 +63,13 @@ bing_json "/th?id=OHR.FirstPicture_EN-US0000000001"
 STUB="$TEST_TMP/stub"
 mkdir -p "$STUB"
 export FIX
-export CURL_LOG="$TEST_TMP/curl.log" SETTER_LOG="$TEST_TMP/setter.log" LAUNCHCTL_LOG="$TEST_TMP/launchctl.log" LOADED="$TEST_TMP/loaded"
+export CURL_LOG="$TEST_TMP/curl.log" CURL_ALL="$TEST_TMP/curl-all.log" SETTER_LOG="$TEST_TMP/setter.log" LAUNCHCTL_LOG="$TEST_TMP/launchctl.log" LOADED="$TEST_TMP/loaded"
+: > "$CURL_ALL"
 # curl: one line per request, "<client> <address>", then the fixture for that
-# address. FAKE_OFFLINE: no network. FAKE_BING_IMAGE: which picture Bing serves.
+# address. FAKE_OFFLINE: no network. FAKE_BING_IMAGE: which picture Bing
+# serves. FAKE_BING_DOWN, FAKE_WALLHAVEN_DOWN: that site answers with an
+# error. Wallhaven's search pages are wallhaven-<page>.json and its files
+# wh-<id>; a file with no fixture is one the command should never ask for.
 cat > "$STUB/curl" <<'F'
 #!/bin/bash
 out="" url="" client=""
@@ -78,10 +83,20 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 printf '%s %s\n' "$client" "$url" >> "$CURL_LOG"
+printf '%s\n' "$url" >> "$CURL_ALL"
 [[ -z "${FAKE_OFFLINE:-}" ]] || exit 6
+case "$url" in
+    https://www.bing.com/*) [[ -z "${FAKE_BING_DOWN:-}" ]] || exit 22 ;;
+    https://wallhaven.cc/*|https://w.wallhaven.cc/*) [[ -z "${FAKE_WALLHAVEN_DOWN:-}" ]] || exit 22 ;;
+esac
 case "$url" in
     https://www.bing.com/HPImageArchive.aspx\?*) cat "$FIX/bing.json" ;;
     https://www.bing.com/th\?id=*_UHD.jpg) cp "$FIX/${FAKE_BING_IMAGE:-4k.jpg}" "$out" ;;
+    https://wallhaven.cc/api/v1/search\?*) cat "$FIX/wallhaven-${url##*page=}.json" ;;
+    https://w.wallhaven.cc/full/*)
+        id="${url##*/wallhaven-}"
+        cp "$FIX/wh-${id%.*}" "$out"
+        ;;
     *) exit 22 ;;
 esac
 F
@@ -110,20 +125,25 @@ F
 chmod +x "$STUB/curl" "$STUB/desktoppr" "$STUB/osascript" "$STUB/launchctl"
 export PATH="$STUB:$PATH"
 
-# run_on <YYYY-MM-DD> [args…]: the command on that day under /bin/bash 3.2,
-# with fresh request and setter logs; sets rc and out.
+# run_on <YYYY-MM-DD> [args…]: the command on that day under /bin/bash 3.2
+# (or $RUN_WITH), with fresh request and setter logs; sets rc and out.
+RUN_WITH=/bin/bash
 run_on() {
     local day="$1"
     shift
     : > "$CURL_LOG"
     : > "$SETTER_LOG"
     set +e
-    out=$(DOTFILES_DAILY_TODAY="$day" /bin/bash "$T" "$@" 2>&1)
+    out=$(DOTFILES_DAILY_TODAY="$day" "$RUN_WITH" "$T" "$@" 2>&1)
     rc=$?
     set -e
 }
 requests() { /usr/bin/grep -c . "$CURL_LOG" || true; }
 size_of() { sips -g pixelWidth -g pixelHeight "$1" | awk '/pixelWidth/ { w = $2 } /pixelHeight/ { h = $2 } END { print w " x " h }'; }
+
+# Bing alone first: with daily-space off Wallhaven must never be contacted,
+# which the last check of these sections holds them all to.
+bash "$MOCK/bin/dotfiles-toggle" daily-space off >/dev/null
 
 section "the first picture"
 
@@ -298,3 +318,88 @@ run_on 2026-12-12 --status
 assert_contains "$out" "Daily background: off" "--status then says it is off"
 run_on 2026-12-12 --remove
 assert_contains "$out" "was not on" "a second --remove says it was not on"
+run_on 2026-12-12 --status
+assert_contains "$out" "Space pictures from Wallhaven: off" "--status says space pictures are off"
+FAKE_BING_DOWN=1 run_on 2026-12-13
+assert_eq "$rc" "1" "with daily-space off and Bing down exits 1"
+assert_file_not_contains "$CURL_ALL" "wallhaven" "with daily-space off Wallhaven was never contacted, in any run so far"
+
+section "a space picture every other day"
+
+bash "$MOCK/bin/dotfiles-toggle" daily-space on >/dev/null
+order() { DOTFILES_DAILY_TODAY="$1" /bin/bash "$T" --status | sed -n "s/^Today's sources, first choice first: //p"; }
+assert_eq "$(order 2026-12-31)|$(order 2027-01-01)|$(order 2027-01-02)|$(order 2027-01-03)" \
+    "bing wallhaven|wallhaven bing|bing wallhaven|wallhaven bing" "the two sources take turns day by day, across the end of a year"
+assert_eq "$(order 2028-02-28)|$(order 2028-02-29)|$(order 2028-03-01)" \
+    "bing wallhaven|wallhaven bing|bing wallhaven" "and across a leap day"
+
+# What Wallhaven lists: a flat graphic (too small a file), one it says is
+# 1920 x 1080, one on another host, one whose file is smaller than it says,
+# then two fit to use.
+entry() { printf '{"id":"%s","path":"%s","dimension_x":%s,"dimension_y":%s,"file_size":%s,"file_type":"%s"}' "$@"; }
+HOST="https://w.wallhaven.cc/full"
+printf '{"data":[%s,%s,%s,%s,%s,%s],"meta":{"last_page":2}}\n' \
+    "$(entry tiny01 "$HOST/ti/wallhaven-tiny01.png" 3840 2160 21043 image/png)" \
+    "$(entry small1 "$HOST/sm/wallhaven-small1.jpg" 1920 1080 2000000 image/jpeg)" \
+    "$(entry other1 "https://elsewhere.example/full/ot/wallhaven-other1.jpg" 3840 2160 2000000 image/jpeg)" \
+    "$(entry liar01 "$HOST/li/wallhaven-liar01.jpg" 3840 2160 2000000 image/jpeg)" \
+    "$(entry good01 "$HOST/go/wallhaven-good01.jpg" 3840 2160 3000000 image/jpeg)" \
+    "$(entry good02 "$HOST/go/wallhaven-good02.png" 6144 3456 9000000 image/png)" > "$FIX/wallhaven-1.json"
+printf '{"data":[%s],"meta":{"last_page":2}}\n' "$(entry good03 "$HOST/go/wallhaven-good03.jpg" 3840 2160 3000000 image/jpeg)" > "$FIX/wallhaven-2.json"
+cp "$FIX/1440p.jpg" "$FIX/wh-liar01"
+cp "$FIX/4k.jpg" "$FIX/wh-good01"
+cp "$FIX/6k.png" "$FIX/wh-good02"
+cp "$FIX/4k.jpg" "$FIX/wh-good03"
+SEARCH="https://wallhaven.cc/api/v1/search?q=space&categories=100&purity=100&atleast=3840x2160&ratios=16x9&sorting=toplist&topRange=1y"
+
+bing_json "/th?id=OHR.NotToday_EN-US0000000010"
+run_on 2027-01-01
+assert_eq "$rc" "0" "a space day exits 0"
+assert_file_contains "$CURL_LOG" "^dotfiles-daily-background $SEARCH&page=1$" "Wallhaven is searched for space: general, safe only, 16:9, 4K or larger, the year's most favourited"
+assert_file_exists "$DAILY/2027-01-01-wallhaven-good01.jpg" "the first picture fit to use is kept under the day's date"
+assert_eq "$(size_of "$DAILY/2027-01-01-wallhaven-good01.jpg")" "3840 x 2160" "and it measures 4K"
+assert_file_contains "$SETTER_LOG" "^desktoppr $DAILY/2027-01-01-wallhaven-good01.jpg$" "it is put on every screen"
+assert_contains "$out" "Wallhaven's picture liar01 is 2560 x 1440, under 4K (3840 x 2160): not used" "a file smaller than its listing claims is measured and refused"
+assert_file_not_contains "$CURL_LOG" "tiny01\|small1\|elsewhere" "a small file, a listing under 4K and a file on another host are never downloaded"
+assert_file_not_contains "$CURL_LOG" "bing.com" "Bing is not contacted on a space day that worked"
+run_on 2027-01-01 --status
+assert_contains "$out" "Today (2027-01-01): A space picture, from wallhaven" "--status says where today's picture is from"
+assert_contains "$out" "https://wallhaven.cc/w/good01" "and gives its page"
+
+RUN_WITH="$BASH" run_on 2027-01-03
+assert_file_exists "$DAILY/2027-01-03-wallhaven-good02.png" "the next space day takes the next picture, a PNG larger than 4K (and under the suite's own bash)"
+assert_file_not_contains "$CURL_LOG" "liar01\|good01" "the refused picture and the used one are not downloaded again"
+run_on 2027-01-05
+assert_file_exists "$DAILY/2027-01-05-wallhaven-good03.jpg" "when a page has nothing left, the next page is searched"
+assert_file_contains "$CURL_LOG" "$SEARCH&page=2$" "page 2 is asked for"
+
+bing_json "/th?id=OHR.StandIn_EN-US0000000011"
+run_on 2027-01-07
+assert_eq "$rc" "0" "a space day with nothing unused left exits 0"
+assert_contains "$out" "no 4K 'space' picture left" "says Wallhaven has none left"
+assert_file_exists "$DAILY/2027-01-07-bing.jpg" "and Bing stands in"
+
+bing_json "/th?id=OHR.StandIn_EN-US0000000012"
+FAKE_WALLHAVEN_DOWN=1 run_on 2027-01-09
+assert_file_exists "$DAILY/2027-01-09-bing.jpg" "with Wallhaven down on a space day, Bing stands in"
+
+printf '{"data":[%s],"meta":{"last_page":1}}\n' "$(entry good04 "$HOST/go/wallhaven-good04.jpg" 3840 2160 3000000 image/jpeg)" > "$FIX/wallhaven-1.json"
+cp "$FIX/4k.jpg" "$FIX/wh-good04"
+FAKE_BING_DOWN=1 run_on 2027-01-10
+assert_eq "$rc" "0" "with Bing down on a Bing day exits 0"
+assert_file_exists "$DAILY/2027-01-10-wallhaven-good04.jpg" "and Wallhaven stands in"
+
+run_on 2027-01-12
+assert_eq "$rc" "0" "a Bing day on which Bing's picture has not changed exits 0"
+assert_contains "$out" "nothing new yet" "and waits for the next run"
+assert_file_not_contains "$CURL_LOG" "wallhaven" "without turning to Wallhaven: not yet is not a failure"
+assert_count "$SETTER_LOG" "." "0" "and without touching the desktop"
+
+DOTFILES_DAILY_WALLHAVEN_QUERY='space&purity=111' run_on 2027-01-13 --source wallhaven
+assert_eq "$rc" "1" "a search with more than letters, digits and spaces exits 1"
+assert_eq "$(requests)" "0" "and is never sent"
+printf '{"data":[],"meta":{"last_page":1}}\n' > "$FIX/wallhaven-1.json"
+DOTFILES_DAILY_WALLHAVEN_QUERY='deep space' run_on 2027-01-13 --source wallhaven
+assert_file_contains "$CURL_LOG" "search?q=deep+space&" "a search of two words is sent with a + between them"
+assert_eq "$rc" "1" "a search with no results exits 1"
+assert_file_not_contains "$CURL_LOG" "bing.com" "--source wallhaven does not fall back to Bing"

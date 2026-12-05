@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dotfiles:summary=A new 4K desktop picture every day, fetched for you (Bing's picture of the day)
+# dotfiles:summary=A new 4K desktop picture every day, fetched for you: Bing's picture of the day, and a space picture from Wallhaven every other day
 # dotfiles:args=[--force] [--source <name>] | --install | --remove | --status
 #
 #   dotfiles theme bg daily            # fetch today's picture, if there is a new one, and set it
@@ -15,10 +15,21 @@
 # under 3840 x 2160 (or taller than wide, or not an image at all) is thrown
 # away and the desktop left as it was.
 #
-# Source: Bing's picture of the day, a credited photograph of a landscape,
-# an animal or a place, published at 3840 x 2160. Its address is the one
-# bing.com's own page uses, not a documented API, so a reply that does not
-# look as expected is refused rather than guessed at.
+# Sources, taking turns day by day:
+#   bing       Bing's picture of the day, a credited photograph of a
+#              landscape, an animal or a place, published at 3840 x 2160. Its
+#              address is the one bing.com's own page uses, not a documented
+#              API, so a reply that does not look as expected is refused
+#              rather than guessed at.
+#   wallhaven  a space picture, every other day: Wallhaven's search for
+#              "space" among the year's most favourited, general category,
+#              safe-for-work only, 16:9, at least 3840 x 2160 and 1 MB (the
+#              smaller files are flat graphics). These are uploads by its
+#              users, so the size the listing claims is not trusted: the
+#              file is measured like any other. No picture is used twice.
+#              `dotfiles toggle daily-space off` leaves Bing alone, and
+#              Wallhaven is then never contacted.
+# When the day's source fails, the other one is tried.
 #
 # One picture per day. A run that finds today's already in place does
 # nothing and contacts nobody. Bing's day turns over on its own clock, so a
@@ -32,7 +43,8 @@
 # picture of the day instead of moving to the theme's own.
 #
 # Overrides for tests: DOTFILES_DAILY_TODAY (YYYY-MM-DD),
-# DOTFILES_DAILY_BING_MARKET, DOTFILES_LAUNCH_AGENTS_DIR, DOTFILES_STATE_DIR.
+# DOTFILES_DAILY_BING_MARKET, DOTFILES_DAILY_WALLHAVEN_QUERY (letters, digits
+# and spaces), DOTFILES_LAUNCH_AGENTS_DIR, DOTFILES_STATE_DIR.
 # Bash 3.2 compatible: launchd runs it with whatever bash comes first.
 
 set -euo pipefail
@@ -55,7 +67,8 @@ MIN_HEIGHT=2160
 CLIENT="dotfiles-daily-background"
 TODAY="${DOTFILES_DAILY_TODAY:-$(date +%F)}"
 BING_MARKET="${DOTFILES_DAILY_BING_MARKET:-en-US}"
-SOURCES="bing"
+WALLHAVEN_QUERY="${DOTFILES_DAILY_WALLHAVEN_QUERY:-space}"
+SOURCES="bing wallhaven"
 
 usage() {
     echo "Usage: dotfiles theme bg daily [--force] [--source <$(printf '%s' "$SOURCES" | tr ' ' '|')>] | --install | --remove | --status" >&2
@@ -154,6 +167,97 @@ from_bing() {
     # One line each: they are stored tab-separated, one picture per line.
     PICKED_TITLE=$(printf '%s' "$json" | jq -r '(.images[0].title // "") | gsub("[\\t\\n\\r]"; " ")')
     PICKED_CREDIT=$(printf '%s' "$json" | jq -r '(.images[0].copyright // "") | gsub("[\\t\\n\\r]"; " ")')
+}
+
+from_wallhaven() {
+    local query page=1 last=1 json rows id path ext tries=0
+    local incoming="$DAILY_DIR/.incoming-wallhaven"
+    local plain='^[A-Za-z0-9 ]+$' id_shape='^[a-z0-9]+$'
+    local file_shape='^https://w\.wallhaven\.cc/full/[a-z0-9]+/wallhaven-[a-z0-9]+\.(jpg|png)$'
+    # The search goes into an address as it is.
+    if [[ ! "$WALLHAVEN_QUERY" =~ $plain ]]; then
+        note "the Wallhaven search '$WALLHAVEN_QUERY' has more than letters, digits and spaces: not used"
+        return 1
+    fi
+    query="${WALLHAVEN_QUERY// /+}"
+    while [[ $page -le $last && $page -le 6 ]]; do
+        json=$(get 20 "https://wallhaven.cc/api/v1/search?q=$query&categories=100&purity=100&atleast=${MIN_WIDTH}x${MIN_HEIGHT}&ratios=16x9&sorting=toplist&topRange=1y&page=$page" 2>/dev/null) || {
+            note "Wallhaven did not answer"
+            return 1
+        }
+        last=$(printf '%s' "$json" | jq -r '.meta.last_page // 1' 2>/dev/null) || last=1
+        [[ "$last" =~ $id_shape ]] || last=1
+        rows=$(printf '%s' "$json" | jq -r --argjson w "$MIN_WIDTH" --argjson h "$MIN_HEIGHT" '
+            .data[]?
+            | select((.dimension_x // 0) >= $w and (.dimension_y // 0) >= $h and (.file_size // 0) >= 1048576
+                and (.file_type == "image/jpeg" or .file_type == "image/png"))
+            | [.id, .path] | @tsv' 2>/dev/null) || rows=""
+        while IFS=$'\t' read -r id path; do
+            # Only a file on Wallhaven's own image host is followed.
+            [[ "$id" =~ $id_shape && "$path" =~ $file_shape ]] || continue
+            if [[ "$FORCE" != true ]] && was_used wallhaven "$id"; then
+                continue
+            fi
+            tries=$((tries + 1))
+            if [[ $tries -gt 3 ]]; then
+                note "three Wallhaven pictures in a row were not fit to use: stopping there"
+                return 1
+            fi
+            rm -f "$incoming"
+            if ! get 180 --max-filesize 62914560 -o "$incoming" "$path" 2>/dev/null; then
+                rm -f "$incoming"
+                continue
+            fi
+            if ! accept_4k "$incoming" "Wallhaven's picture $id"; then
+                # Remembered, so the next space day does not download it again.
+                printf -- '-\twallhaven\t%s\t\t\trefused\n' "$id" >> "$SEEN"
+                continue
+            fi
+            ext="${path##*.}"
+            PICKED_ID="$id"
+            PICKED_FILE="$DAILY_DIR/$TODAY-wallhaven-$id.$ext"
+            mv -f "$incoming" "$PICKED_FILE"
+            PICKED_TITLE="A $WALLHAVEN_QUERY picture"
+            PICKED_CREDIT="https://wallhaven.cc/w/$id"
+            return 0
+        done <<EOF_ROWS
+$rows
+EOF_ROWS
+        page=$((page + 1))
+    done
+    note "Wallhaven has no 4K '$WALLHAVEN_QUERY' picture left that has not been used"
+    return 1
+}
+
+# day_number <YYYY-MM-DD> — a count in which each day is one more than the
+# day before, across months and years (the Julian day number), so "every
+# other day" stays every other day.
+day_number() {
+    local y m d a
+    y=$((10#${1%%-*}))
+    m=${1#*-}
+    m=$((10#${m%%-*}))
+    d=$((10#${1##*-}))
+    a=$(((14 - m) / 12))
+    y=$((y + 4800 - a))
+    m=$((m + 12 * a - 3))
+    echo $((d + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045))
+}
+
+space_days_on() {
+    [[ ! -f "$DOTFILES_DIR/bin/dotfiles-toggle" ]] \
+        || bash "$DOTFILES_DIR/bin/dotfiles-toggle" --enabled daily-space
+}
+
+# todays_order — the sources to try today, first choice first
+todays_order() {
+    if ! space_days_on; then
+        echo "bing"
+    elif [[ $(($(day_number "$TODAY") % 2)) -eq 1 ]]; then
+        echo "wallhaven bing"
+    else
+        echo "bing wallhaven"
+    fi
 }
 
 # prune — keep the newest $KEEP pictures, and whichever one is the desktop
@@ -306,14 +410,23 @@ status() {
             *.jpg|*.png) [[ -f "$f" ]] && count=$((count + 1)) ;;
         esac
     done
+    if space_days_on; then
+        echo "Space pictures from Wallhaven: every other day (dotfiles toggle daily-space off)"
+    else
+        echo "Space pictures from Wallhaven: off (dotfiles toggle daily-space on)"
+    fi
+    echo "Today's sources, first choice first: $(todays_order)"
     echo "Kept: $count of the newest $KEEP in $DAILY_DIR"
     echo "Accepts: $MIN_WIDTH x $MIN_HEIGHT or larger only"
 }
 
 # ── Arguments ─────────────────────────────────
 
+date_shape='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+[[ "$TODAY" =~ $date_shape ]] || { echo "DOTFILES_DAILY_TODAY wants YYYY-MM-DD, got '$TODAY'" >&2; exit 1; }
+
 FORCE=false
-ORDER="$SOURCES"
+ORDER="$(todays_order)"
 ACTION=fetch
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -330,7 +443,7 @@ while [[ $# -gt 0 ]]; do
         --remove) ACTION=remove; shift ;;
         --status) ACTION=status; shift ;;
         -h|--help)
-            sed -n '4,33p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '4,43p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) usage; exit 1 ;;

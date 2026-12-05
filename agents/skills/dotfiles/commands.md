@@ -17,7 +17,7 @@
 | `dotfiles reminder <min> [msg]\|show\|clear` | macOS notification in N minutes via a self-removing launchd agent | yes |
 | `dotfiles font current\|list\|set <family>\|reset` | the monospace family shared by Ghostty, WezTerm, Zed and VS Code (default Fira Code); `set` verifies the family with fontconfig, re-renders the theme and fires `font-set` | `current`/`list` yes; `set`: when asked |
 | `dotfiles keys [--update\|--check\|--lint]` | keybinding cheatsheet; `--update` regenerates the doc; `--lint` fails on a chord bound twice in a mode, a binding with no readable description, or a script the repo does not ship (run it after editing aerospace.toml) | yes |
-| `dotfiles toggle <flag> [on\|off]` | flip `startup-apps`, `borders`, `auto-commit`, `appearance`, `background`, `update-notice`, `agent-usage`, `update-item`, `tap-auto-update` (or a name of your own, off with `--custom`) | yes, when asked |
+| `dotfiles toggle <flag> [on\|off]` | flip `startup-apps`, `borders`, `auto-commit`, `appearance`, `background`, `daily-space`, `update-notice`, `agent-usage`, `update-item`, `tap-auto-update` (or a name of your own, off with `--custom`) | yes, when asked |
 | `dotfiles migrate [--pending]` | run one-off repairs shipped with the repo | yes |
 | `dotfiles backup [--list\|--restore <n> [--yes]]` | snapshot every managed file to `~/.dotfiles-backups` | creating: yes; restoring: ask |
 | `dotfiles update` | upgrade Homebrew, mise, relink, **commit and push** Brewfile changes to GitHub; after `brew update` it asks keep-or-remove for each package Homebrew deprecated or disabled (`dotfiles tap check`) and moves the personal tap's packages to new versions (`dotfiles tap update`) before `brew upgrade`; `--yes` never prompts, `--no-snapshot` skips the Time Machine local snapshot taken before `brew upgrade`; transcript in `~/.local/state/dotfiles/update.log` | **ask first** |
@@ -26,7 +26,7 @@
 | `dotfiles tui install <name> <cmd> [--workspace N] [--tile] [--title-regex R] [--icon <url\|path>] [--no-icon]` | Ghostty launcher for a terminal program, floats by default; `dotfiles tui remove <name>` undoes it | safe |
 | `dotfiles restart <aerospace\|sketchybar\|borders\|mempalace-hub>` | reload/relaunch one component now; `--later <c>` marks it for the end of the next update or sync; `--pending` consumes markers | safe |
 | `dotfiles mempalace setup [--no-hub\|--remove-hub]` | personal, opt-in: install MemPalace, register its MCP server with Claude Code, and run one shared hub (LaunchAgent on 127.0.0.1:8765) so every Claude Code session can write, not just the first | yes |
-| `dotfiles theme bg daily [--force] [--source <name>]\|--install\|--remove\|--status` | a new desktop picture every day with nothing to add by hand: fetches Bing's picture of the day, accepts it only at 3840 x 2160 or larger, sets it and keeps the newest 30 in `~/.local/state/dotfiles/daily`; `--install` adds a LaunchAgent (login and every 3 hours), `--remove` takes it away, `--status` shows today's picture and its credit. Off until `--install` because it contacts bing.com daily | `--status`: yes; the rest: when asked |
+| `dotfiles theme bg daily [--force] [--source <name>]\|--install\|--remove\|--status` | a new desktop picture every day with nothing to add by hand: fetches Bing's picture of the day, or on every other day a space picture from Wallhaven (`dotfiles toggle daily-space off` for Bing alone), accepts it only when it measures 3840 x 2160 or larger, sets it and keeps the newest 30 in `~/.local/state/dotfiles/daily`; `--install` adds a LaunchAgent (login and every 3 hours), `--remove` takes it away, `--status` shows today's picture and its credit. Off until `--install` because it contacts bing.com or wallhaven.cc daily | `--status`: yes; the rest: when asked |
 | `dotfiles export [--json]` | portable summary of this machine's setup (tools, runtimes, theme) for reproducing it elsewhere | yes |
 | `dotfiles default agent [name] [--command]` | show or set which CLI the `a` shell function launches | showing: yes; setting: when asked |
 | `dotfiles agent model [--force] [--keep-import]` | build the single local Ollama model (`qwen3.6-35b-a3b:iq4xs`) from its Hugging Face GGUF with Ollama's built-in Qwen renderer; does nothing if already built | when asked (downloads ~18 GB the first time) |
@@ -56,6 +56,7 @@ Flag files under `~/.local/state/dotfiles/toggles/<flag>.off`; everything is on 
 - `auto-commit` — update.sh committing and pushing "snapshot: system state" (Brewfile, mise config and homebrew-tap/ only)
 - `appearance` — `dotfiles theme` switching macOS light/dark to the theme's mode
 - `background` — `dotfiles theme` / `dotfiles theme bg` setting the desktop picture
+- `daily-space` — `dotfiles theme bg daily` taking a space picture from Wallhaven every other day
 - `update-notice` — the one-line "updates waiting" notice .zshrc prints at login
 - `agent-usage` — the Claude usage item in sketchybarrc (restart sketchybar to apply)
 - `update-item` — the "updates waiting" item in sketchybarrc (restart sketchybar to apply)
