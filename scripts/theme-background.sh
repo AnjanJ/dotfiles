@@ -12,10 +12,14 @@
 #   ~/.config/dotfiles/backgrounds/*        your own for every theme: one
 #       folder to fill instead of one per theme. Only the files directly
 #       in it; its subfolders are the per-theme ones above
+#   ~/.local/state/dotfiles/daily/*         pictures of the day fetched by
+#       `dotfiles theme bg daily`, newest first, for every theme. Listed
+#       and offered by the picker, but not part of the cycle: `next` and a
+#       theme switch would otherwise land on an old picture of the day
 #   ~/.local/state/dotfiles/current/theme/background.png
 #       a gradient generated from the palette at apply time, so every
 #       theme has a matching desktop without a binary in git
-# Nothing under ~/.config/dotfiles is ever committed.
+# Nothing under ~/.config/dotfiles or ~/.local/state is ever committed.
 #
 # ~/.local/state/dotfiles/current/background is a symlink to the one in
 # use. Setting the picture goes through, in this order:
@@ -42,6 +46,10 @@
 THEME_BG_STATE_DIR="${DOTFILES_STATE_DIR:-$HOME/.local/state/dotfiles}"
 THEME_BG_LINK="$THEME_BG_STATE_DIR/current/background"
 THEME_BG_USER_DIR="${DOTFILES_BACKGROUNDS_DIR:-$HOME/.config/dotfiles/backgrounds}"
+# `dotfiles theme bg daily`: where its pictures are kept, and the LaunchAgent
+# whose presence means it is switched on.
+THEME_BG_DAILY_DIR="$THEME_BG_STATE_DIR/daily"
+THEME_BG_DAILY_PLIST="${DOTFILES_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}/com.dotfiles.daily-background.plist"
 
 # theme_background_generate <colors.toml> <out.png> [vars-file]
 # Four palette corners (background, an accent tint, the darker step and
@@ -92,9 +100,10 @@ theme_background_generate() {
     return 1
 }
 
-# theme_background_sources <theme> — one path per line, cycling order
+# theme_background_sources <theme> [with-daily] — one path per line, cycling
+# order; with-daily adds the pictures of the day, for listing and picking.
 theme_background_sources() {
-    local theme="$1" dir f theme_dir
+    local theme="$1" with_daily="${2:-}" dir f theme_dir
     theme_dir="$(theme_dir_of "$theme" 2>/dev/null || echo "$DOTFILES_DIR/themes/$theme")"
     for dir in "$theme_dir/backgrounds" "$THEME_BG_USER_DIR/$theme" "$THEME_BG_USER_DIR"; do
         [[ -d "$dir" ]] || continue
@@ -105,9 +114,33 @@ theme_background_sources() {
             esac
         done
     done
+    # Pictures of the day are named by date, so the last in name order is
+    # the newest: walk them backwards.
+    local daily=() i
+    for f in "$THEME_BG_DAILY_DIR"/*; do
+        [[ "$with_daily" == "with-daily" && -f "$f" ]] || continue
+        case "$(printf '%s' "${f##*.}" | tr '[:upper:]' '[:lower:]')" in
+            jpg|jpeg|png) daily+=("$f") ;;
+        esac
+    done
+    i=${#daily[@]}
+    while [[ $i -gt 0 ]]; do
+        i=$((i - 1))
+        printf '%s\n' "${daily[$i]}"
+    done
     f="$THEME_BG_STATE_DIR/current/theme/background.png"
     [[ -f "$f" ]] && printf '%s\n' "$f"
     return 0
+}
+
+# theme_background_daily_on — `dotfiles theme bg daily --install` was run
+theme_background_daily_on() {
+    [[ -f "$THEME_BG_DAILY_PLIST" ]]
+}
+
+# theme_background_is_daily <path> — the path is a picture of the day
+theme_background_is_daily() {
+    [[ -n "$1" && "$1" == "$THEME_BG_DAILY_DIR"/* ]]
 }
 
 theme_background_current() {
@@ -248,6 +281,9 @@ theme_background_apply() {
     # shellcheck disable=SC2086  # the screen is a number, or nothing at all
     theme_background_appkit set "$img" $screen >/dev/null && return 0
     [[ -z "$screen" ]] || return 3
+    # A background job must not raise the Automation dialog: nobody is
+    # there to answer it, and it would come back at every run.
+    [[ -z "${DOTFILES_BG_NO_AUTOMATION:-}" ]] || return 1
     esc="${img//\\/\\\\}"
     esc="${esc//\"/\\\"}"
     osascript -e "tell application \"System Events\" to tell every desktop to set picture to POSIX file \"$esc\"" >/dev/null 2>&1 &

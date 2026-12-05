@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, `set --screen` by number or name and `screens` (desktoppr or AppKit), `pick` through a fake fzf (the labelled list, the screen list, Esc, no fzf) and its `preview` (Kitty protocol in Ghostty, blocks elsewhere, size only without chafa), the desktoppr, AppKit and System Events setters in that order, the toggle, set-on-switch-only from apply-theme
+# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, `set --screen` by number or name and `screens` (desktoppr or AppKit), `pick` through a fake fzf (the labelled list, the screen list, Esc, no fzf) and its `preview` (Kitty protocol in Ghostty, blocks elsewhere, size only without chafa), the desktoppr, AppKit and System Events setters in that order, the toggle, set-on-switch-only from apply-theme, and pictures of the day as candidates that a theme switch keeps while the daily background is on
 
 # ============================================
 # THEME BACKGROUND TEST SUITE
@@ -29,6 +29,7 @@ cp "$ROOT/bin/dotfiles-theme-bg" "$ROOT/bin/dotfiles-toggle" "$ROOT/bin/dotfiles
 mkdir -p "$MOCK/.config/ghostty" "$MOCK/.config/zellij" "$MOCK/.config/sketchybar" "$MOCK/.config/borders"
 export DOTFILES_DIR="$MOCK"
 export DOTFILES_STATE_DIR="$HOME/.local/state/dotfiles"
+export DOTFILES_LAUNCH_AGENTS_DIR="$HOME/LaunchAgents"
 STATE="$DOTFILES_STATE_DIR/current"
 LINK="$STATE/background"
 USER_BG="$HOME/.config/dotfiles/backgrounds"
@@ -364,7 +365,26 @@ rm "$USER_BG/shared one.png"
 "$BG" set "$MINE" >/dev/null
 echo ""
 
-section "Test 10: apply-theme sets a background on a theme change only"
+section "Test 10: pictures of the day are candidates, newest first"
+DAILY="$DOTFILES_STATE_DIR/daily"
+mkdir -p "$DAILY"
+cp "$STATE/theme/background.png" "$DAILY/2026-12-05-bing.jpg"
+cp "$STATE/theme/background.png" "$DAILY/2026-12-06-bing.jpg"
+printf 'date\tsource\n' > "$DAILY/seen.tsv"
+fresh_pick
+FAKE_FZF_PICK="2026-12-06" FAKE_FZF_SCREEN="Every screen" "$BG" pick >/dev/null
+assert_eq "$(cut -f1 "$FZF_IMAGE_ROWS" | /usr/bin/grep "picture of the day")" "  2026-12-06-bing.jpg  (picture of the day)
+  2026-12-05-bing.jpg  (picture of the day)" "the picker lists them by date, newest first, and says what they are"
+assert_eq "$(tail -n 1 "$FZF_IMAGE_ROWS" | cut -f1)" "  background.png  (made from the palette)" "after the user's own and before the gradient"
+assert_not_contains "$(cat "$FZF_IMAGE_ROWS")" "seen.tsv" "the record kept beside them is not a candidate"
+assert_eq "$(readlink "$LINK")" "$DAILY/2026-12-06-bing.jpg" "one can be chosen like any other"
+assert_contains "$("$BG" list)" "* $DAILY/2026-12-06-bing.jpg" "list shows them too, with the chosen one starred"
+"$BG" next >/dev/null
+assert_not_contains "$(readlink "$LINK")" "/daily/" "next goes back to the theme's own: pictures of the day are not in the cycle"
+rm -rf "$DAILY"
+echo ""
+
+section "Test 11: apply-theme sets a background on a theme change only"
 rm -rf "$STATE" "$HOME/.dotfiles-theme"
 : > "$LOG"
 # shellcheck source=/dev/null
@@ -383,9 +403,31 @@ assert_eq "$(grep -c '^desktoppr ' "$LOG")" "1" "re-applying the same theme leav
 "$BG" set "$USER_BG/tokyo-night/mine.jpg" >/dev/null
 set +e; apply_theme "tokyo-night" "true" >/dev/null 2>&1; set -e
 assert_eq "$(readlink "$LINK")" "$STATE/theme/background.png" "switching theme picks the candidate after the current one (user image → generated)"
+
+# With the daily background on and its picture showing, the picture belongs
+# to the day and a theme switch leaves it.
+mkdir -p "$DAILY" "$DOTFILES_LAUNCH_AGENTS_DIR"
+cp "$STATE/theme/background.png" "$DAILY/2026-12-06-bing.jpg"
+"$BG" set "$DAILY/2026-12-06-bing.jpg" >/dev/null
+: > "$LOG"
+set +e; out=$(apply_theme "catppuccin" "true" 2>&1); set -e
+assert_not_contains "$(readlink "$LINK")" "/daily/" "with the daily background off, a theme switch moves on from a picture of the day"
+"$BG" set "$DAILY/2026-12-06-bing.jpg" >/dev/null
+touch "$DOTFILES_LAUNCH_AGENTS_DIR/com.dotfiles.daily-background.plist"
+: > "$LOG"
+set +e; out=$(apply_theme "tokyo-night" "true" 2>&1); set -e
+assert_eq "$(readlink "$LINK")" "$DAILY/2026-12-06-bing.jpg" "with it on, a theme switch keeps the picture of the day"
+assert_contains "$out" "kept (picture of the day)" "and says so"
+assert_count "$LOG" "." "0" "without touching the desktop"
+"$BG" set "$USER_BG/tokyo-night/mine.jpg" >/dev/null
+: > "$LOG"
+set +e; apply_theme "catppuccin" "true" >/dev/null 2>&1; set -e
+assert_not_contains "$(readlink "$LINK")" "mine.jpg" "with it on but another picture chosen, a theme switch still moves to the theme's own"
+rm -f "$DOTFILES_LAUNCH_AGENTS_DIR/com.dotfiles.daily-background.plist"
+rm -rf "$DAILY"
 echo ""
 
-section "Test 11: Runs under /bin/bash 3.2"
+section "Test 12: Runs under /bin/bash 3.2"
 set +e; out=$(/bin/bash "$BG" current 2>&1); rc=$?; set -e
 assert_eq "$rc" "0" "current works under /bin/bash"
 set +e; /bin/bash "$BG" generate >/dev/null 2>&1; rc=$?; set -e

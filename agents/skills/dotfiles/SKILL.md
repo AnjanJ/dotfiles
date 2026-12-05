@@ -67,6 +67,7 @@ Machine-only overrides that should not be committed: `~/.zshrc.local`, `~/.zshrc
 ## Example requests
 
 - "Switch to Tokyo Night" → `dotfiles theme tokyo-night`
+- "A new wallpaper every day" → `dotfiles theme bg daily --install` (4K only; contacts bing.com daily, so ask first; `--remove` stops it)
 - "Change the wallpaper to match" → `dotfiles theme bg next` (or `dotfiles theme bg set <image>`, with `--screen <name>` for one screen; `dotfiles theme bg pick` is the interactive chooser for the user to run; own images go in `~/.config/dotfiles/backgrounds/` for every theme, or its `<theme>/` subfolder for one)
 - "Go light" → `dotfiles theme catppuccin-latte` or `dotfiles theme flexoki-light` (macOS appearance follows; `dotfiles toggle appearance off` to stop that)
 - "Make the accent colour purple in Catppuccin" → edit `accent` in `themes/catppuccin/colors.toml`, then `dotfiles theme catppuccin`

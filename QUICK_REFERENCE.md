@@ -22,6 +22,7 @@ dotfiles debug --print   # One report of this machine's state on stdout (no flag
 dotfiles theme aura   # Switch theme (tokyo-night | aura | catppuccin | catppuccin-latte | flexoki-light)
 dotfiles theme preview [name]   # Palette swatches in the terminal (no name: the active theme)
 dotfiles theme install <git-url>   # Add a theme from a repo; `theme update [name]` pulls it, `theme remove <name>` drops it
+dotfiles theme bg daily --install   # A new 4K picture every day, fetched for you (--status, --remove)
 dotfiles theme bg next   # Desktop background for the theme: next | pick | set <image> [--screen <n|name>] | list | current | screens | generate | dir [--shared]
 dotfiles font set <family>   # Monospace font for every terminal and editor: current | list | set | reset
 dotfiles menu         # fzf menu over every verb (Ctrl+Shift+Space opens it in Ghostty)

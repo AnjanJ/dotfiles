@@ -111,6 +111,23 @@ dotfiles theme bg current
 
 The choice is a symlink at `~/.local/state/dotfiles/current/background`. A theme *switch* moves to that theme's next candidate; re-applying the same theme (`dotfiles sync`) leaves whatever you set alone. The desktop is set with [desktoppr](https://github.com/scriptingosx/desktoppr) when it is installed (Brewfile; a pkg, so `brew bundle` asks for sudo). Without it the same AppKit call desktoppr makes (`NSWorkspace`'s `setDesktopImageURL`) is made from `osascript`'s JavaScript: nothing to install, no application is controlled so macOS asks for nothing, and a background job can use it. System Events through `osascript`, under a 5-second watchdog, is the last resort. `dotfiles toggle background off` keeps the desktop alone while still recording the choice; scripts and tests set `DOTFILES_NO_BACKGROUND=1`.
 
+### A new picture every day
+
+```bash
+dotfiles theme bg daily --install   # from now on: a new 4K picture each day, with nothing to add by hand
+dotfiles theme bg daily --status    # on or off, today's picture and who made it
+dotfiles theme bg daily --remove    # stop; the pictures already fetched are kept
+dotfiles theme bg daily             # one run by hand (what the background job does)
+```
+
+It is off until `--install`, because it contacts another company's servers every day; the request carries a fixed client name and nothing else, with no account and no key. `--install` writes a LaunchAgent (`com.dotfiles.daily-background`) that runs at login and every three hours. A run that finds today's picture already in place does nothing and contacts nobody.
+
+**Only 4K is accepted.** Every download is measured, and a picture under 3840 x 2160, one taller than it is wide, or a file that is not an image is deleted and the desktop left as it was.
+
+The source is Bing's picture of the day: a credited photograph of a landscape, an animal or a place, published at 3840 x 2160. Its address is the one bing.com's own page uses rather than a documented API, so a reply in any other shape is refused, and if it stops working the desktop simply stays as it is. Bing's day turns over on its own clock, so a run early in your day can find yesterday's picture still up; that run changes nothing and a later one picks up the new picture.
+
+The pictures are kept in `~/.local/state/dotfiles/daily` (the newest 30, named by date) and `pick` and `list` show them under every theme (`next` and a theme switch cycle only the theme's own and yours, so an old picture of the day never comes back by itself). They are other people's photographs: fine on your own desktop, never committed. While the daily background is on and its picture is showing, a theme switch keeps it; choose another picture with `pick` or `set` and theme switches behave as before. The background job sets the picture with desktoppr or AppKit and never through System Events, since nobody is there to answer a permission dialog.
+
 ## Installing a theme from a git repository
 
 ```bash

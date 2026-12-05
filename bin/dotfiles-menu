@@ -58,6 +58,9 @@ rows_theme() {
     printf '%s\t%s\n' \
         "Background: pick from a list with previews" "dotfiles theme bg pick" \
         "Background: next" "dotfiles theme bg next" \
+        "Background: a new 4K picture every day (turn on)" "dotfiles theme bg daily --install" \
+        "Background: a new 4K picture every day (turn off)" "dotfiles theme bg daily --remove" \
+        "Background: today's picture and who made it" "dotfiles theme bg daily --status" \
         "Background: list" "dotfiles theme bg list" \
         "Background: open this theme's folder" "dotfiles theme bg dir" \
         "Background: open the folder for every theme" "dotfiles theme bg dir --shared" \

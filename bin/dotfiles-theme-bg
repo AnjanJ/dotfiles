@@ -14,7 +14,9 @@
 # Candidates, in cycling order: themes/<theme>/backgrounds/*, then your
 # own (never committed) in ~/.config/dotfiles/backgrounds/<theme>/* and in
 # ~/.config/dotfiles/backgrounds/* for every theme, then the gradient
-# `dotfiles theme` generates from the palette. The
+# `dotfiles theme` generates from the palette. list and pick also show the
+# pictures of the day `dotfiles theme bg daily` has fetched; next and a
+# theme switch leave those out of the cycle. The
 # desktop is set with desktoppr when it is installed, else through AppKit
 # (nothing to install, nothing to allow); leave it alone with
 # `dotfiles toggle background off`.
@@ -77,6 +79,7 @@ source_label() {
     local path="$1" where
     case "$path" in
         "$THEME_BG_STATE_DIR"/current/theme/*) where="made from the palette" ;;
+        "$THEME_BG_DAILY_DIR"/*) where="picture of the day" ;;
         "$THEME_BG_USER_DIR/$THEME"/*) where="yours, $THEME" ;;
         "$THEME_BG_USER_DIR"/*) where="yours, every theme" ;;
         *) where="comes with $THEME" ;;
@@ -135,7 +138,7 @@ case "${1:-}" in
             esac
         done
         command -v fzf >/dev/null 2>&1 || { echo "pick needs fzf (brew install fzf); dotfiles theme bg list and set work without it" >&2; exit 1; }
-        sources="$(theme_background_sources "$THEME")"
+        sources="$(theme_background_sources "$THEME" with-daily)"
         [[ -n "$sources" ]] || { echo "No background found for theme '$THEME' (run: dotfiles theme $THEME)" >&2; exit 1; }
         if [[ "$want_screen" == true ]]; then
             # Fail on a wrong screen before the list opens, not after a choice.
@@ -258,7 +261,7 @@ EOF_SCREENS
             found=true
             if [[ "$f" == "$cur" ]]; then echo "* $f"; else echo "  $f"; fi
         done <<EOF_SOURCES
-$(theme_background_sources "$THEME")
+$(theme_background_sources "$THEME" with-daily)
 EOF_SOURCES
         [[ "$found" == true ]] || { echo "No background found for theme '$THEME' (run: dotfiles theme $THEME)" >&2; exit 1; }
         ;;

@@ -480,7 +480,12 @@ _apply_theme_locked() {
     # Only when the theme actually changed (or nothing is set yet), so a
     # `dotfiles sync` re-apply never clobbers a background you picked
     # with `dotfiles theme bg set`.
-    if [[ "$previous_theme" != "$THEME" || ! -L "$THEME_BG_LINK" ]]; then
+    # With `dotfiles theme bg daily` on and its picture showing, the picture
+    # of the day outlives the switch: it belongs to the day, not the theme.
+    if theme_background_daily_on && theme_background_is_daily "$(theme_background_current)" \
+        && [[ -f "$(theme_background_current)" ]]; then
+        _theme_success "Background → kept (picture of the day)"
+    elif [[ "$previous_theme" != "$THEME" || ! -L "$THEME_BG_LINK" ]]; then
         local bg_rc=0
         theme_background_next "$THEME" || bg_rc=$?
         case "$bg_rc" in

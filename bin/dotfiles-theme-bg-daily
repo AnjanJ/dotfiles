@@ -1,0 +1,345 @@
+#!/usr/bin/env bash
+# dotfiles:summary=A new 4K desktop picture every day, fetched for you (Bing's picture of the day)
+# dotfiles:args=[--force] [--source <name>] | --install | --remove | --status
+#
+#   dotfiles theme bg daily            # fetch today's picture, if there is a new one, and set it
+#   dotfiles theme bg daily --install  # do that at login and every 3 hours until the day's picture is in
+#   dotfiles theme bg daily --remove   # stop; the pictures already fetched are kept
+#   dotfiles theme bg daily --status   # on or off, today's picture and who made it
+#
+# Off until --install, because it contacts another company's servers every
+# day. Nothing is sent but the request itself: a fixed client name, no
+# account, no key.
+#
+# Only 4K is accepted. A picture is measured after the download, and one
+# under 3840 x 2160 (or taller than wide, or not an image at all) is thrown
+# away and the desktop left as it was.
+#
+# Source: Bing's picture of the day, a credited photograph of a landscape,
+# an animal or a place, published at 3840 x 2160. Its address is the one
+# bing.com's own page uses, not a documented API, so a reply that does not
+# look as expected is refused rather than guessed at.
+#
+# One picture per day. A run that finds today's already in place does
+# nothing and contacts nobody. Bing's day turns over on its own clock, so a
+# run early in your day can find yesterday's picture still up: that is
+# "nothing new yet", the desktop stays, and the next run tries again.
+#
+# The pictures are kept in ~/.local/state/dotfiles/daily (the newest 30),
+# named by date. `dotfiles theme bg pick` and `list` show them under every
+# theme. They are other people's photographs: fine on your own
+# desktop, never committed. While this is on, a theme switch keeps the
+# picture of the day instead of moving to the theme's own.
+#
+# Overrides for tests: DOTFILES_DAILY_TODAY (YYYY-MM-DD),
+# DOTFILES_DAILY_BING_MARKET, DOTFILES_LAUNCH_AGENTS_DIR, DOTFILES_STATE_DIR.
+# Bash 3.2 compatible: launchd runs it with whatever bash comes first.
+
+set -euo pipefail
+
+DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$DOTFILES_DIR/scripts/theme-utils.sh"
+source "$DOTFILES_DIR/scripts/theme-render.sh"
+source "$DOTFILES_DIR/scripts/theme-background.sh"
+
+LABEL="com.dotfiles.daily-background"
+PLIST="$THEME_BG_DAILY_PLIST"
+DAILY_DIR="$THEME_BG_DAILY_DIR"
+SEEN="$DAILY_DIR/seen.tsv"
+LOG="$THEME_BG_STATE_DIR/daily-background.log"
+DOMAIN="gui/$(id -u)"
+INTERVAL=10800
+KEEP=30
+MIN_WIDTH=3840
+MIN_HEIGHT=2160
+CLIENT="dotfiles-daily-background"
+TODAY="${DOTFILES_DAILY_TODAY:-$(date +%F)}"
+BING_MARKET="${DOTFILES_DAILY_BING_MARKET:-en-US}"
+SOURCES="bing"
+
+usage() {
+    echo "Usage: dotfiles theme bg daily [--force] [--source <$(printf '%s' "$SOURCES" | tr ' ' '|')>] | --install | --remove | --status" >&2
+}
+
+note() { echo "daily background: $*"; }
+
+# ── Fetching ──────────────────────────────────
+
+# get <seconds> <curl arguments…> — https only, the fixed client name
+get() {
+    local seconds="$1"
+    shift
+    curl -fsS --proto '=https' --max-time "$seconds" -A "$CLIENT" "$@"
+}
+
+# size_of <file> — "WIDTH HEIGHT", or nothing when it is not an image.
+# Numbers only: for a file it cannot read sips prints "<nil>" where the
+# size goes, and a size that is not a number must not pass for a large one.
+size_of() {
+    sips -g pixelWidth -g pixelHeight "$1" 2>/dev/null \
+        | awk '$1 == "pixelWidth:" && $2 ~ /^[0-9]+$/ { w = $2 }
+               $1 == "pixelHeight:" && $2 ~ /^[0-9]+$/ { h = $2 }
+               END { if (w > 0 && h > 0) print w, h }'
+}
+
+# accept_4k <file> <what it is> — true for an image of at least 3840 x 2160.
+# Anything else is deleted, with the reason said.
+accept_4k() {
+    local file="$1" what="$2" size width height
+    size=$(size_of "$file")
+    if [[ -z "$size" ]]; then
+        note "$what is not an image: not used"
+        rm -f "$file"
+        return 1
+    fi
+    width="${size% *}"
+    height="${size#* }"
+    if [[ "$width" -lt "$MIN_WIDTH" || "$height" -lt "$MIN_HEIGHT" ]]; then
+        note "$what is $width x $height, under 4K ($MIN_WIDTH x $MIN_HEIGHT): not used"
+        rm -f "$file"
+        return 1
+    fi
+    return 0
+}
+
+# was_used <source> <id> — this picture has been the desktop before
+was_used() {
+    [[ -f "$SEEN" ]] || return 1
+    awk -F'\t' -v s="$1" -v i="$2" '$2 == s && $3 == i { found = 1 } END { exit !found }' "$SEEN"
+}
+
+# todays_row — the line recorded for today, when its picture is still there
+todays_row() {
+    local row file
+    [[ -f "$SEEN" ]] || return 1
+    row=$(awk -F'\t' -v d="$TODAY" '$1 == d' "$SEEN" | tail -n 1)
+    [[ -n "$row" ]] || return 1
+    file=$(printf '%s\n' "$row" | cut -f4)
+    [[ -f "$file" ]] || return 1
+    printf '%s\n' "$row"
+}
+
+# Each from_<source> leaves the picture in $PICKED_FILE with $PICKED_ID,
+# $PICKED_TITLE and $PICKED_CREDIT, and returns 0; 1 when the source failed
+# or had nothing fit to use; 2 when it has nothing new yet.
+PICKED_FILE="" PICKED_ID="" PICKED_TITLE="" PICKED_CREDIT=""
+
+from_bing() {
+    local json base incoming="$DAILY_DIR/.incoming-bing"
+    json=$(get 20 "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=$BING_MARKET" 2>/dev/null) || {
+        note "Bing did not answer"
+        return 1
+    }
+    base=$(printf '%s' "$json" | jq -r '.images[0].urlbase // empty' 2>/dev/null) || base=""
+    # The picture's address is this path on bing.com with a size appended;
+    # anything shaped differently is not followed.
+    if [[ ! "$base" =~ ^/th\?id=[A-Za-z0-9._-]+$ ]]; then
+        note "Bing's answer was not in the shape expected: not used"
+        return 1
+    fi
+    PICKED_ID="${base#/th?id=}"
+    if [[ "$FORCE" != true ]] && was_used bing "$PICKED_ID"; then
+        note "Bing's picture of the day has not changed yet"
+        return 2
+    fi
+    rm -f "$incoming"
+    get 120 --max-filesize 62914560 -o "$incoming" "https://www.bing.com${base}_UHD.jpg" 2>/dev/null || {
+        note "Bing's picture could not be downloaded"
+        rm -f "$incoming"
+        return 1
+    }
+    accept_4k "$incoming" "Bing's picture" || return 1
+    PICKED_FILE="$DAILY_DIR/$TODAY-bing.jpg"
+    mv -f "$incoming" "$PICKED_FILE"
+    # One line each: they are stored tab-separated, one picture per line.
+    PICKED_TITLE=$(printf '%s' "$json" | jq -r '(.images[0].title // "") | gsub("[\\t\\n\\r]"; " ")')
+    PICKED_CREDIT=$(printf '%s' "$json" | jq -r '(.images[0].copyright // "") | gsub("[\\t\\n\\r]"; " ")')
+}
+
+# prune — keep the newest $KEEP pictures, and whichever one is the desktop
+prune() {
+    local current pictures=() f count i=0
+    current="$(theme_background_current)"
+    for f in "$DAILY_DIR"/*; do
+        [[ -f "$f" ]] || continue
+        case "$f" in
+            *.jpg|*.png) pictures+=("$f") ;;
+        esac
+    done
+    count=${#pictures[@]}
+    while [[ $((count - i)) -gt $KEEP ]]; do
+        [[ "${pictures[$i]}" == "$current" ]] || rm -f "${pictures[$i]}"
+        i=$((i + 1))
+    done
+}
+
+fetch_and_set() {
+    local row source rc pending=false got=false set_rc=0
+    command -v jq >/dev/null 2>&1 || { note "needs jq (brew install jq)" >&2; return 1; }
+    if ! theme_background_enabled; then
+        note "the background toggle is off, so nothing was fetched (dotfiles toggle background on)"
+        return 0
+    fi
+    mkdir -p "$DAILY_DIR"
+    if [[ "$FORCE" != true ]] && row=$(todays_row); then
+        note "today's picture is already in: $(printf '%s\n' "$row" | cut -f4)"
+        return 0
+    fi
+
+    for source in $ORDER; do
+        rc=0
+        "from_$source" || rc=$?
+        case "$rc" in
+            0) got=true; break ;;
+            2) pending=true; break ;;
+        esac
+    done
+    if [[ "$got" != true ]]; then
+        if [[ "$pending" == true ]]; then
+            note "nothing new yet; the desktop stays as it is until the next run"
+            return 0
+        fi
+        note "no new picture could be fetched; the desktop stays as it is" >&2
+        return 1
+    fi
+
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$TODAY" "$source" "$PICKED_ID" "$PICKED_FILE" "$PICKED_TITLE" "$PICKED_CREDIT" >> "$SEEN"
+    theme_background_set "$PICKED_FILE" || set_rc=$?
+    prune
+    if [[ "$set_rc" -ne 0 ]]; then
+        note "fetched $PICKED_FILE, but the desktop could not be set" >&2
+        return 1
+    fi
+    note "$TODAY → ${PICKED_TITLE:-$PICKED_ID}${PICKED_CREDIT:+ ($PICKED_CREDIT)}"
+}
+
+# ── The LaunchAgent ───────────────────────────
+
+xml_escape() {
+    printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
+}
+
+install_agent() {
+    local program new_plist
+    program="$DOTFILES_DIR/bin/dotfiles-theme-bg-daily"
+    new_plist=$(cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>$LABEL</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>$(xml_escape "$program")</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>DOTFILES_BG_NO_AUTOMATION</key>
+        <string>1</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StartInterval</key>
+    <integer>$INTERVAL</integer>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>StandardOutPath</key>
+    <string>$(xml_escape "$LOG")</string>
+    <key>StandardErrorPath</key>
+    <string>$(xml_escape "$LOG")</string>
+</dict>
+</plist>
+EOF
+)
+    mkdir -p "$(dirname "$PLIST")" "$(dirname "$LOG")"
+    if [[ -f "$PLIST" ]] && [[ "$(cat "$PLIST")" == "$new_plist" ]] \
+        && launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
+        echo "Daily background is already on."
+        return 0
+    fi
+    launchctl bootout "$DOMAIN/$LABEL" >/dev/null 2>&1 || true
+    printf '%s\n' "$new_plist" > "$PLIST"
+    if ! launchctl bootstrap "$DOMAIN" "$PLIST" >/dev/null 2>&1 \
+        && ! launchctl load "$PLIST" >/dev/null 2>&1; then
+        echo "Wrote $PLIST but could not load it; try: launchctl bootstrap $DOMAIN $PLIST" >&2
+        return 1
+    fi
+    cat <<EOF
+Daily background is on: a run now, at each login, and every $((INTERVAL / 3600)) hours until the day's picture is in.
+  dotfiles theme bg daily --status   today's picture and who made it
+  dotfiles theme bg daily --remove   turn it off
+  log: $LOG
+EOF
+}
+
+remove_agent() {
+    launchctl bootout "$DOMAIN/$LABEL" >/dev/null 2>&1 \
+        || launchctl unload "$PLIST" >/dev/null 2>&1 || true
+    if [[ -f "$PLIST" ]]; then
+        rm -f "$PLIST"
+        echo "Daily background is off. The pictures in $DAILY_DIR are kept."
+    else
+        echo "Daily background was not on."
+    fi
+}
+
+status() {
+    local row count=0 f
+    if theme_background_daily_on; then
+        echo "Daily background: on (at login and every $((INTERVAL / 3600)) hours until the day's picture is in)"
+    else
+        echo "Daily background: off (dotfiles theme bg daily --install)"
+    fi
+    if row=$(todays_row); then
+        printf 'Today (%s): %s, from %s\n' "$TODAY" "$(printf '%s\n' "$row" | cut -f5)" "$(printf '%s\n' "$row" | cut -f2)"
+        printf '  %s\n' "$(printf '%s\n' "$row" | cut -f6)"
+        printf '  %s\n' "$(printf '%s\n' "$row" | cut -f4)"
+    else
+        echo "Today ($TODAY): no picture fetched yet"
+    fi
+    for f in "$DAILY_DIR"/*; do
+        case "$f" in
+            *.jpg|*.png) [[ -f "$f" ]] && count=$((count + 1)) ;;
+        esac
+    done
+    echo "Kept: $count of the newest $KEEP in $DAILY_DIR"
+    echo "Accepts: $MIN_WIDTH x $MIN_HEIGHT or larger only"
+}
+
+# ── Arguments ─────────────────────────────────
+
+FORCE=false
+ORDER="$SOURCES"
+ACTION=fetch
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --force) FORCE=true; shift ;;
+        --source)
+            [[ $# -ge 2 ]] || { usage; exit 1; }
+            case " $SOURCES " in
+                *" $2 "*) ORDER="$2" ;;
+                *) echo "No source '$2' (there is: $SOURCES)" >&2; exit 1 ;;
+            esac
+            shift 2
+            ;;
+        --install) ACTION=install; shift ;;
+        --remove) ACTION=remove; shift ;;
+        --status) ACTION=status; shift ;;
+        -h|--help)
+            sed -n '4,33p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *) usage; exit 1 ;;
+    esac
+done
+
+case "$ACTION" in
+    install) install_agent ;;
+    remove) remove_agent ;;
+    status) status ;;
+    fetch) fetch_and_set ;;
+esac
