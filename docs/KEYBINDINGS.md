@@ -4,7 +4,7 @@ All the muscle memory in one place. For a printable cheat sheet, see [QUICK_REFE
 
 ## Aerospace (window management)
 
-Uses `Ctrl+Shift` for international keyboard compatibility (DHH-inspired). Each app lands on its home workspace via `[[on-window-detected]]` rules, so a launcher only launches. Workspaces 8 and 9 are free; 10-12 are overflow reached by cycling.
+Uses `Ctrl+Shift` for international keyboard compatibility (DHH-inspired). Each app lands on its home workspace via `[[on-window-detected]]` rules, so a launcher only launches. Workspaces 3 and 9 are free; 10-12 are overflow reached by cycling.
 
 The tables below are generated from `.config/aerospace/aerospace.toml` by `dotfiles keys --update` (CI fails if they drift). `dotfiles keys` shows the same list in fzf, and `Ctrl+Shift+;` then `K` opens it in a Ghostty window. The command's flags: `--update` rewrites the generated block here, `--check` exits 1 when it is stale (CI), `--lint` exits 1 on a chord bound twice in a mode, a binding without a description or a script the repo does not ship, `--markdown` and `--tsv` print the tables instead of the fzf list, and `--config <aerospace.toml>` / `--doc <KEYBINDINGS.md>` point at other files.
 
@@ -16,7 +16,7 @@ The tables below are generated from `.config/aerospace/aerospace.toml` by `dotfi
 |-----|--------|-------------------|
 | `Ctrl+Shift+W` | Launch Warp (workspace 1) | `exec-and-forget open -a "Warp"` |
 | `Ctrl+Shift+X` | Launch Firefox (workspace 2) | `exec-and-forget open -a "Firefox"` |
-| `Ctrl+Shift+C` | Launch Chrome, new window (workspace 3) | `exec-and-forget open -na "Google Chrome" --args --new-window` |
+| `Ctrl+Shift+C` | Launch Chrome, new window (workspace 8) | `exec-and-forget open -na "Google Chrome" --args --new-window` |
 | `Ctrl+Shift+Z` | Launch Zed (workspace 4) | `exec-and-forget open -a "Zed"` |
 | `Ctrl+Shift+V` | Launch VS Code (workspace 4) | `exec-and-forget open -a "Visual Studio Code"` |
 | `Ctrl+Shift+M` | Launch Proton Mail (workspace 5) | `exec-and-forget open -a "Proton Mail"` |

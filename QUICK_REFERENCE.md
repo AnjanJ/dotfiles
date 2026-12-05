@@ -68,7 +68,7 @@ dotfiles dir          # Print dotfiles directory path
 **App Launchers** (full list in [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md)):
 | `Ctrl+Shift+W` | Warp (workspace 1) |
 | `Ctrl+Shift+X` | Firefox (workspace 2) |
-| `Ctrl+Shift+C` | Chrome (workspace 3) |
+| `Ctrl+Shift+C` | Chrome (workspace 8) |
 | `Ctrl+Shift+Z` | Zed (workspace 4) |
 | `Ctrl+Shift+O` | Obsidian (workspace 6) |
 | `Ctrl+Shift+;` | Service mode (reload, float, join) |

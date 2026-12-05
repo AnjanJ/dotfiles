@@ -8,7 +8,7 @@
 # declared explicitly below to keep the v1 behaviour these bindings had.
 config-version = 2
 
-# Keep all nine workspaces alive even when empty. 8 and 9 are deliberately
+# Keep all nine workspaces alive even when empty. 3 and 9 are deliberately
 # unassigned scratch space, so they are usually empty and would otherwise
 # disappear.
 # 1-9 are reachable directly from the number row. 10-12 are overflow,
@@ -99,7 +99,7 @@ automatically-unhide-macos-hidden-apps = false
 # Which screen each workspace lives on. Switching to a workspace always shows
 # it on its own screen, never on the one you are looking at.
 #
-# 1-4 (terminal, both browsers, editors) belong to the BenQ while it is
+# 1-4 (terminal, Firefox, a free one, editors) belong to the BenQ while it is
 # connected. Patterns are tried in order and the first that matches wins, so
 # with the BenQ unplugged 'main' takes them: they move to the laptop screen
 # with their windows, and move back when it is plugged in again.
@@ -108,7 +108,8 @@ automatically-unhide-macos-hidden-apps = false
 # screens are connected: AirPlaying to a TV next to the BenQ would send 1-4 to
 # the laptop, and a TV on its own would receive them.
 #
-# 5-12 are not listed, so they stay on the main display (the default).
+# 5-12 (Chrome's 8 among them) are not listed, so they stay on the main
+# display (the default).
 # move-workspace-to-monitor (ctrl-alt-tab) does nothing to a listed
 # workspace, so leaving them out keeps them movable, to a TV for instance.
 # See: https://nikitabobko.github.io/AeroSpace/guide#assign-workspaces-to-monitors
@@ -160,8 +161,8 @@ automatically-unhide-macos-hidden-apps = false
     #
     #   ws 1  Warp          ws 5  Proton Mail
     #   ws 2  Firefox       ws 6  Obsidian + Slack/Ente (floating)
-    #   ws 3  Chrome        ws 7  Claude + ChatGPT (floating)
-    #   ws 4  Zed / VSCode  ws 8  (free)   ws 9  (free)
+    #   ws 3  (free)        ws 7  Claude + ChatGPT (floating)
+    #   ws 4  Zed / VSCode  ws 8  Chrome   ws 9  (free)
     #
     # 1Password has no home workspace: it floats where you open it, so its
     # Touch ID prompt appears on the workspace you are actually looking at.
@@ -170,7 +171,7 @@ automatically-unhide-macos-hidden-apps = false
     ctrl-shift-w = '''exec-and-forget open -a "Warp"'''
     # desc: Launch Firefox (workspace 2)
     ctrl-shift-x = '''exec-and-forget open -a "Firefox"'''
-    # desc: Launch Chrome, new window (workspace 3)
+    # desc: Launch Chrome, new window (workspace 8)
     ctrl-shift-c = '''exec-and-forget open -na "Google Chrome" --args --new-window'''
     # desc: Launch Zed (workspace 4)
     ctrl-shift-z = '''exec-and-forget open -a "Zed"'''
@@ -364,11 +365,6 @@ run = 'move-node-to-workspace 1'
 if.app-id = 'org.mozilla.firefox'
 run = 'move-node-to-workspace 2'
 
-# --- Workspace 3: Work browser ---
-[[on-window-detected]]
-if.app-id = 'com.google.Chrome'
-run = 'move-node-to-workspace 3'
-
 # --- Workspace 4: Editors ---
 [[on-window-detected]]
 if.app-id = 'dev.zed.Zed'
@@ -434,7 +430,15 @@ run = ['layout floating', 'move-node-to-workspace 7']
 if.app-id = 'com.openai.codex'
 run = ['layout floating', 'move-node-to-workspace 7']
 
-# Workspaces 8 and 9 are deliberately unassigned: free scratch space for
+# --- Workspace 8: Chrome ---
+# On the laptop screen (8 is not in workspace-to-monitor-force-assignment).
+# Stays below the launcher block at the top: a web app is a Chrome window
+# too, and its own rule has to match before this one does.
+[[on-window-detected]]
+if.app-id = 'com.google.Chrome'
+run = 'move-node-to-workspace 8'
+
+# Workspaces 3 and 9 are deliberately unassigned: free scratch space for
 # whatever a given day needs. Anything without a rule above opens on the
 # workspace you are currently viewing.
 

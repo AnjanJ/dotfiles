@@ -7,7 +7,7 @@
 
 ## 🎯 My Workspace Layout
 
-### TERMINAL, BROWSERS, EDITOR (Workspaces 1-4)
+### TERMINAL, BROWSER, EDITOR (Workspaces 1-4)
 
 ```
 ┌─────────────────────────────────────┐
@@ -27,11 +27,9 @@
 └─────────────────────────────────────┘
 
 ┌─────────────────────────────────────┐
-│ WORKSPACE 3: Work Browser           │
-│ → Google Chrome                     │
-│ → Work tabs, docs, web apps         │
+│ WORKSPACE 3: Unassigned             │
+│ → Free space on the BenQ            │
 │ Shortcut: Ctrl+Shift+3              │
-│ Launch: Ctrl+Shift+C (new window)   │
 └─────────────────────────────────────┘
 
 ┌─────────────────────────────────────┐
@@ -46,7 +44,7 @@
 
 ---
 
-### MAIL, NOTES, CHAT, AI (Workspaces 5-7)
+### MAIL, NOTES, CHAT, AI, WORK BROWSER (Workspaces 5-8)
 
 ```
 ┌─────────────────────────────────────┐
@@ -73,18 +71,26 @@
 │ Launch: Ctrl+Shift+A (Claude)       │
 │         Ctrl+Shift+T (ChatGPT)      │
 └─────────────────────────────────────┘
+
+┌─────────────────────────────────────┐
+│ WORKSPACE 8: Work Browser           │
+│ → Google Chrome                     │
+│ → Work tabs, docs, web apps         │
+│ Shortcut: Ctrl+Shift+8              │
+│ Launch: Ctrl+Shift+C (new window)   │
+└─────────────────────────────────────┘
 ```
 
 ---
 
-### SCRATCH (Workspaces 8-9) AND FLOATERS
+### SCRATCH (Workspace 9) AND FLOATERS
 
 ```
 ┌─────────────────────────────────────┐
-│ WORKSPACES 8-9: Unassigned          │
+│ WORKSPACE 9: Unassigned             │
 │ → Free space for whatever the day   │
 │   needs; 10-12 are overflow         │
-│ Shortcut: Ctrl+Shift+8 / 9          │
+│ Shortcut: Ctrl+Shift+9              │
 │ Overflow: Ctrl+Shift+0 (next),      │
 │           Ctrl+Alt+0 (previous)     │
 └─────────────────────────────────────┘
@@ -112,7 +118,7 @@ TERMINAL, BROWSERS, EDITOR
 --------------------------
 Ctrl+Shift+W  →  Warp (terminal, workspace 1)
 Ctrl+Shift+X  →  Firefox (personal browser, workspace 2)
-Ctrl+Shift+C  →  Chrome (work browser, opens NEW window, workspace 3) 🆕
+Ctrl+Shift+C  →  Chrome (work browser, opens NEW window, workspace 8) 🆕
 Ctrl+Shift+Z  →  Zed (editor, workspace 4)
 Ctrl+Shift+V  →  VS Code (editor, workspace 4)
 
@@ -143,22 +149,22 @@ Alt+Shift+B   →  Previous Firefox window (all workspaces)
 ### Workspace Switching
 
 ```
-TERMINAL, BROWSERS, EDITOR
---------------------------
+TERMINAL, BROWSER, EDITOR
+-------------------------
 Ctrl+Shift+1  →  Terminal (Warp)
 Ctrl+Shift+2  →  Personal Browser (Firefox)
-Ctrl+Shift+3  →  Work Browser (Chrome)
+Ctrl+Shift+3  →  Free
 Ctrl+Shift+4  →  Code Editor (Zed/VS Code)
 
-MAIL, NOTES, CHAT, AI
----------------------
+MAIL, NOTES, CHAT, AI, WORK BROWSER
+-----------------------------------
 Ctrl+Shift+5  →  Email (Proton Mail)
 Ctrl+Shift+6  →  Notes, Chat, 2FA (Obsidian, Slack, Ente Auth)
 Ctrl+Shift+7  →  AI (Claude, ChatGPT)
+Ctrl+Shift+8  →  Work Browser (Chrome)
 
 SCRATCH
 -------
-Ctrl+Shift+8  →  Free
 Ctrl+Shift+9  →  Free
 Ctrl+Shift+0  →  Cycle forward through overflow workspaces 10-12 (Ctrl+Alt+0 backward)
 
@@ -175,7 +181,7 @@ Ctrl+Shift+Tab  →  Toggle between last 2 workspaces ⭐
 
 ```bash
 # Start work context (or Ctrl+Shift+R to relaunch the whole session at once)
-Ctrl+Shift+3    # Chrome (check calendar, work docs)
+Ctrl+Shift+8    # Chrome (check calendar, work docs)
 Ctrl+Shift+4    # Zed or VS Code (open work project)
 Ctrl+Shift+1    # Warp (start dev server)
 Ctrl+Shift+6    # Slack (check messages)
@@ -206,7 +212,7 @@ Check output
 Repeat!
 
 # Need to check docs?
-Ctrl+Shift+3 (Chrome)
+Ctrl+Shift+8 (Chrome)
 # Back to coding
 Ctrl+Shift+4 (editor)
 
@@ -362,7 +368,7 @@ Cmd+\           # Autofill (1Password shortcut)
 ```
 
 **Or use browser extension:**
-- Chrome: Cmd+\ in workspace 3
+- Chrome: Cmd+\ in workspace 8
 - Firefox: Cmd+\ in workspace 2
 
 ---
@@ -373,7 +379,7 @@ Cmd+\           # Autofill (1Password shortcut)
 
 ```bash
 # Working on work project
-Workspaces 1, 3, 4 (Warp, Chrome, editor)
+Workspaces 1, 4, 8 (Warp, editor, Chrome)
 
 # Break time, check personal stuff
 Ctrl+Shift+2 (Firefox)
@@ -418,11 +424,11 @@ F11             # Full-screen
 ```bash
 # Use same browser in multiple workspaces
 
-# Chrome's home is workspace 3, so a new window lands there wherever
+# Chrome's home is workspace 8, so a new window lands there wherever
 # you pressed the chord; move it afterwards with Ctrl+Alt+<n>.
 
-# Work research (workspace 3)
-Ctrl+Shift+C    # Open NEW Chrome window (lands on workspace 3)
+# Work research (workspace 8)
+Ctrl+Shift+C    # Open NEW Chrome window (lands on workspace 8)
 # Browse work docs, Rails guides, etc.
 
 # Reference next to the editor (workspace 4)
@@ -431,9 +437,9 @@ Ctrl+Alt+4      # Move it to the editor workspace
 # Browse API docs beside the code
 
 # Cycle between browser windows (no workspace switching!)
-Ctrl+Shift+N    # Next Chrome window → jumps to workspace 3
+Ctrl+Shift+N    # Next Chrome window → jumps to workspace 8
 Ctrl+Shift+N    # Next Chrome window → jumps to workspace 4
-Ctrl+Shift+N    # Wraps around → back to workspace 3
+Ctrl+Shift+N    # Wraps around → back to workspace 8
 
 # Same for Firefox
 Ctrl+Shift+X    # Open Firefox (lands on workspace 2)
@@ -444,8 +450,8 @@ Alt+Shift+N     # Cycle through Firefox windows
 **Why this is powerful:**
 - Same browser extensions in both work & personal contexts
 - No need to remember which workspace has which tab
-- Faster than `Ctrl+Shift+3` or `Ctrl+Shift+2` for switching
-- Perfect for tutorials: docs in workspace 3, video in workspace 2
+- Faster than `Ctrl+Shift+8` or `Ctrl+Shift+2` for switching
+- Perfect for tutorials: docs in workspace 8, video in workspace 2
 
 ---
 
@@ -673,15 +679,15 @@ Ctrl+Shift+; → R → Esc
 **Rules** (set in `[workspace-to-monitor-force-assignment]` in `aerospace.toml`):
 - Each screen shows one workspace at a time, and every workspace belongs to one screen.
 - `Ctrl+Shift+1-9` shows that workspace **on its own screen** and focuses it there. It never pulls the workspace onto the screen you are looking at; that is where AeroSpace differs from i3.
-- Workspaces **1-4** (Warp, Firefox, Chrome, Zed / VS Code) belong to the **BenQ** while it is connected.
-- Workspaces **5-12** belong to the **main display**, the laptop screen.
+- Workspaces **1-4** (Warp, Firefox, the free workspace 3, Zed / VS Code) belong to the **BenQ** while it is connected.
+- Workspaces **5-12** (Chrome's 8 among them) belong to the **main display**, the laptop screen.
 - Any other screen (the TV, a different monitor) has no workspace of its own and shows an empty one until you send something there.
 
 ```
 BenQ connected                               BenQ unplugged
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ━━━━━━━━━━━━━━━━━━━━━━
-BenQ:   1 Warp  2 Firefox  3 Chrome  4 Zed   Laptop: 1-12
-Laptop: 5 Mail  6 Obsidian  7 AI  8-12
+BenQ:   1 Warp  2 Firefox  3 (free)  4 Zed   Laptop: 1-12
+Laptop: 5 Mail  6 Obsidian  7 AI  8 Chrome  9-12
 ```
 
 ---
@@ -732,11 +738,11 @@ Ctrl+Alt+Tab         # Move the focused workspace to the next screen
 ### Presenting on the TV (AirPlay)
 
 ```bash
-# Put the presentation on scratch workspace 8, then send 8 to the TV
-Ctrl+Shift+3         # Chrome (on the BenQ, or the laptop when unplugged)
-Ctrl+Alt+8           # Move the Chrome window to workspace 8
-Ctrl+Shift+8         # Go to 8 (laptop)
-Ctrl+Alt+Tab         # Move workspace 8 to the next screen; repeat until it is on the TV
+# Put the presentation on scratch workspace 9, then send 9 to the TV
+Ctrl+Shift+8         # Chrome (on the laptop)
+Ctrl+Alt+9           # Move the Chrome window to workspace 9
+Ctrl+Shift+9         # Go to 9 (laptop)
+Ctrl+Alt+Tab         # Move workspace 9 to the next screen; repeat until it is on the TV
 
 # Keep working while it plays
 Ctrl+Shift+6         # Notes on the laptop
@@ -786,15 +792,16 @@ R → Restore session
 1-4  → Build (the tools you code with)
   1 → Terminal (Warp)
   2 → Personal browser (Firefox)
-  3 → Work browser (Chrome)
+  3 → Free
   4 → Editor (Zed / VS Code)
 
-5-7  → Communicate and think
+5-8  → Communicate, think and browse
   5 → Mail
   6 → Notes, chat, 2FA
   7 → AI
+  8 → Work browser (Chrome)
 
-8-9  → Scratch (nothing assigned; 10-12 overflow via Ctrl+Shift+0)
+9    → Scratch (nothing assigned; 10-12 overflow via Ctrl+Shift+0)
 ```
 
 ---
@@ -809,7 +816,7 @@ R → Restore session
 - ❌ Park work web apps in Firefox
 
 **Do:**
-- ✅ Chrome = workspace 3 (work browsing only)
+- ✅ Chrome = workspace 8 (work browsing only)
 - ✅ Firefox = workspace 2 (personal browsing only)
 - ✅ Work web apps as their own launchers: `dotfiles webapp install <name> <url> --workspace 3`
 - ✅ Warp on workspace 1 for both; the git identity is per directory (`work-setup`), not per terminal
@@ -822,7 +829,7 @@ Code ↔ Terminal
   Workspace 4 ↔ Workspace 1
 
 Browse ↔ Code
-  Workspace 3 ↔ Workspace 4 (work)
+  Workspace 8 ↔ Workspace 4 (work)
   Workspace 2 ↔ Workspace 4 (personal)
 
 Notes ↔ Browser
@@ -834,10 +841,10 @@ Notes ↔ Browser
 **Workflow:**
 ```bash
 # Every app has a home workspace, so the launcher does the placing:
-Ctrl+Shift+C    # Launch Chrome; the window lands on workspace 3 wherever you are
+Ctrl+Shift+C    # Launch Chrome; the window lands on workspace 8 wherever you are
 
 # Even better:
-Ctrl+Shift+3    # Just switch (Chrome already open)
+Ctrl+Shift+8    # Just switch (Chrome already open)
 
 # Want it somewhere else this once?
 Ctrl+Alt+4      # Move the focused window to workspace 4
@@ -847,7 +854,7 @@ Ctrl+Alt+4      # Move the focused window to workspace 4
 
 **Week 1: Learn numbers**
 ```
-Ctrl+Shift+1/3/4  (terminal, work browser, editor)
+Ctrl+Shift+1/4/8  (terminal, editor, work browser)
 Ctrl+Shift+2/5/6  (personal browser, mail, notes)
 ```
 
@@ -891,9 +898,9 @@ A web app or terminal program needs no TOML at all: `dotfiles webapp install Lin
 ### Changing Workspace Assignments
 
 **Current:**
-- 1-4: Terminal, personal browser, work browser, editor
-- 5-7: Mail, notes/chat/2FA, AI
-- 8-9: Scratch (10-12 overflow)
+- 1-4: Terminal, personal browser, a free workspace, editor
+- 5-8: Mail, notes/chat/2FA, AI, work browser
+- 9: Scratch (10-12 overflow)
 
 **Want different layout?**
 Edit this file and reorganize!
@@ -923,18 +930,18 @@ Edit this file and reorganize!
 ### My Workspace Organization
 
 ```
-BUILD               COMMUNICATE, THINK          SCRATCH
-────────────────    ─────────────────────────   ─────────
-1. Warp             5. Proton Mail              8. (free)
+BUILD               COMMUNICATE, THINK          BROWSE, SCRATCH
+────────────────    ─────────────────────────   ───────────────
+1. Warp             5. Proton Mail              8. Chrome
 2. Firefox          6. Obsidian, Slack, Ente    9. (free)
-3. Chrome           7. Claude, ChatGPT
+3. (free)           7. Claude, ChatGPT
 4. Zed / VS Code    (1Password floats anywhere)
 ```
 
 ### Most Used Shortcuts
 
 ```
-Ctrl+Shift+1/3/4  →  Terminal, work browser, editor
+Ctrl+Shift+1/4/8  →  Terminal, editor, work browser
 Ctrl+Shift+2/5/6  →  Personal browser, mail, notes
 Ctrl+Shift+Tab    →  Quick toggle ⭐
 Ctrl+Shift+W      →  Warp
@@ -953,7 +960,7 @@ Ctrl+Shift+Space  →  dotfiles menu
 
 ### Day 1: Work Context
 ```
-□ Learn Ctrl+Shift+1/3/4 (terminal, work browser, editor)
+□ Learn Ctrl+Shift+1/4/8 (terminal, editor, work browser)
 □ Practice Ctrl+Shift+W (Warp)
 □ Practice Ctrl+Shift+C (Chrome)
 □ Practice Ctrl+Shift+Z (Zed) and Ctrl+Shift+V (VS Code)
@@ -1006,7 +1013,7 @@ Track your progress:
 ```bash
 Ctrl+Shift+W    # Should launch Warp
 Ctrl+Shift+1    # Should go to workspace 1
-Ctrl+Shift+C    # Should launch Chrome on workspace 3
+Ctrl+Shift+C    # Should launch Chrome on workspace 8
 Ctrl+Shift+Z    # Should launch Zed on workspace 4
 Ctrl+Shift+X    # Should launch Firefox on workspace 2
 Ctrl+Shift+M    # Should launch Proton Mail on workspace 5

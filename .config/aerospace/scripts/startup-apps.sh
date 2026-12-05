@@ -33,7 +33,6 @@ sleep "${AEROSPACE_STARTUP_DELAY:-2}"
 APPS=(
   "Warp"          # ws 1 — terminal
   "Firefox"       # ws 2 — personal browser
-  "Google Chrome" # ws 3 — work browser
   "Zed"           # ws 4 — editor
   "Proton Mail"   # ws 5 — mail
   "Obsidian"      # ws 6 — notes
@@ -43,6 +42,7 @@ APPS=(
   "Ente Auth"     # ws 6 — 2FA (floating)
   "Claude"        # ws 7 — AI (floating)
   "ChatGPT"       # ws 7 — AI (floating)
+  "Google Chrome" # ws 8 — work browser
 )
 
 for app in "${APPS[@]}"; do

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: AeroSpace — follow-auth-prompts.sh under `/bin/bash` 3.2 against a fake `aerospace`: an open Touch ID / password prompt moves to the workspace switched to and is floated, other windows and a prompt already there are left alone, the workspace comes from the argument or `$AEROSPACE_FOCUSED_WORKSPACE`, and a missing workspace, a stopped AeroSpace or a failed move never errors; aerospace.toml runs it on every workspace change, puts workspaces 1-4 on the BenQ and gives every assigned workspace a 'main' fallback for when the BenQ is unplugged
+# doc: AeroSpace — follow-auth-prompts.sh under `/bin/bash` 3.2 against a fake `aerospace`: an open Touch ID / password prompt moves to the workspace switched to and is floated, other windows and a prompt already there are left alone, the workspace comes from the argument or `$AEROSPACE_FOCUSED_WORKSPACE`, and a missing workspace, a stopped AeroSpace or a failed move never errors; aerospace.toml runs it on every workspace change, puts workspaces 1-4 on the BenQ, gives every assigned workspace a 'main' fallback for when the BenQ is unplugged and keeps Chrome's app-wide rule below the launcher block
 
 # ============================================
 # AEROSPACE TEST SUITE
@@ -110,3 +110,11 @@ assert_contains "$assign" "4 = ['benq', 'main']" "workspace 4 lives on the BenQ,
 no_fallback=$(printf '%s\n' "$assign" | /usr/bin/grep -vE "'main'\][[:space:]]*$" || true)
 assert_eq "$no_fallback" "" "every assigned workspace falls back to 'main' when its screen is unplugged"
 assert_not_contains "$assign" "5 = " "workspace 5 is unassigned, so ctrl-alt-tab can still move it"
+
+# AeroSpace runs only the first matching [[on-window-detected]] rule, and a
+# web app launcher is a Chrome window with a title rule of its own between
+# the markers. The rule that claims every Chrome window has to come after
+# them, wherever Chrome's home workspace is moved to.
+below_launchers=$(sed -n '/^# DOTFILES_LAUNCHERS_END/,$p' "$CONFIG")
+chrome_rules=$(/usr/bin/grep -c "^if.app-id = 'com.google.Chrome'" <<< "$below_launchers" || true)
+assert_eq "$chrome_rules" "1" "Chrome's app-wide rule sits below the launcher block, so a web app's own rule matches first"

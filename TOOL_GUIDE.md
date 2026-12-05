@@ -384,7 +384,7 @@ zc                # Close tab
 | `Ctrl+Shift+-/=` | Resize window |
 | `Ctrl+Shift+W` | Warp (workspace 1) |
 | `Ctrl+Shift+X` | Firefox (workspace 2) |
-| `Ctrl+Shift+C` | Chrome, new window (workspace 3) |
+| `Ctrl+Shift+C` | Chrome, new window (workspace 8) |
 | `Ctrl+Shift+Z` / `Ctrl+Shift+V` | Zed / VS Code (workspace 4) |
 | `Ctrl+Shift+O` | Obsidian (workspace 6) |
 | `Ctrl+Shift+R` | Re-launch the whole startup session (`restore-session`) |
