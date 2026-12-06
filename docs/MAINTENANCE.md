@@ -210,7 +210,7 @@ Every push and PR runs 52 test suites, an end-to-end install, shellcheck, `dotfi
 - **Work identity** (`work-nuke`) — setup, nuke and switch lifecycle
 - **Work status** (`work-status`) — status diagnostics for the work identity
 <!-- SUITES_END -->
-- **End-to-end install** (`tests/e2e/install-e2e.sh`) — the real `install.sh` under `/bin/bash` 3.2 into a fresh `HOME` with `--groups core`: the Brewfile's taps trusted, every mapped symlink, rendered theme, core formulae, a clean interactive zsh, and an idempotent second run
+- **End-to-end install** (`tests/e2e/install-e2e.sh`) — the real `install.sh` under `/bin/bash` 3.2 into a fresh `HOME` with `--groups core`: the Brewfile's taps trusted, every mapped symlink, rendered theme, the editors as a new machine gets them (generated Zed and VS Code settings carrying the Markdown, CSV and TSV rules, and Sublime Text's setup linked with Package Control in place before the app has been opened, against a stand-in app), core formulae, a clean interactive zsh, and an idempotent second run
 
 Every suite sources `tests/base-test.sh`: it gets a fresh temporary `HOME`, TAP `ok`/`not ok` output, and `fail` ends the file at the first broken assertion while `tests/run` continues with the next file. Run locally (needs bash 4+, i.e. `brew install bash` — macOS ships 3.2):
 

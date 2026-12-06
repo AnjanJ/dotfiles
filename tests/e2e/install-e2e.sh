@@ -37,6 +37,18 @@ git -C "$E2E_ROOT" clean -fdXq 2>/dev/null || true
 # the "install rewrote a tracked file" check below only sees new drift.
 DIRTY_BEFORE=$(git -C "$E2E_ROOT" status --porcelain 2>/dev/null || true)
 
+# Sublime Text is a cask outside the core group, so nothing installs it
+# here. A stand-in app and a stand-in for the Package Control download
+# (read from disk, with its own checksum) let the install go through what
+# it does on a machine where the app is installed and has never been
+# opened, without the app or the network.
+export SUBLIME_APP="$TEST_TMP/Applications/Sublime Text.app"
+mkdir -p "$SUBLIME_APP"
+printf 'stand-in for the package\n' > "$TEST_TMP/pc.sublime-package"
+export SUBLIME_PC_URL="file://$TEST_TMP/pc.sublime-package"
+SUBLIME_PC_SHA256="$(shasum -a 256 "$TEST_TMP/pc.sublime-package" | cut -d' ' -f1)"
+export SUBLIME_PC_SHA256
+
 # Never block on a password prompt; CI has passwordless sudo, a laptop
 # does not. Keep the runner's login shell alone (install.sh only calls
 # chsh when $SHELL is not zsh). Skip the brew self-update: it is slow
@@ -108,6 +120,36 @@ for rendered in ghostty zellij.kdl starship.toml sketchybar-colors.sh claude.jso
 done
 assert_file_not_exists "$HOME/.local/state/dotfiles/next-theme" "no staging directory left behind"
 
+section "Editors on a new machine"
+# What the editors are told about Markdown, CSV and TSV has to be there
+# after the first install, not after a later sync: the generated settings
+# with the rules in them, and Sublime Text's setup linked before the app
+# has ever been opened. tests/editors-test.sh checks the rules in the
+# tracked files; this checks they reach a new HOME.
+ZED_LIVE="$E2E_ROOT/.config/zed/settings.json"
+VSCODE_LIVE="$E2E_ROOT/.config/vscode/settings.json"
+assert_symlink "$HOME/.config/zed/settings.json" "$ZED_LIVE" "Zed reads the generated settings.json"
+assert_eq "$(jq -r '.languages.Markdown.format_on_save' "$ZED_LIVE")" "off" "Zed: Markdown is not formatted on save"
+assert_eq "$(jq -r '.languages["Rainbow TSV (⭲)"] | "\(.hard_tabs) \(.remove_trailing_whitespace_on_save) \(.ensure_final_newline_on_save)"' "$ZED_LIVE")" "true false false" "Zed: a TSV keeps its tabs and is not rewritten on save"
+assert_eq "$(jq -r '.auto_install_extensions["rainbow-csv"]' "$ZED_LIVE")" "true" "Zed: the CSV extension is set to install itself"
+assert_eq "$(jq -r '.theme | .[.mode]' "$ZED_LIVE")" "Tokyo Night" "Zed: with the theme filled in"
+assert_file_contains "$VSCODE_LIVE" '"\[markdown\]": {' "VS Code: the generated settings carry the Markdown block"
+assert_file_contains "$VSCODE_LIVE" '"\[csv\]\[tsv\]' "VS Code: and the CSV and TSV block"
+assert_file_not_contains "$VSCODE_LIVE" '{{' "VS Code: with the theme and font filled in"
+for copy in zed-settings.rendered.json vscode-settings.rendered.json; do
+    assert_file_exists "$HOME/.local/state/dotfiles/$copy" "$copy is kept for the next render to compare against"
+done
+ST="$HOME/Library/Application Support/Sublime Text"
+assert_file_contains "$LOG" "Sublime Text: created its Packages folders" "Sublime Text: its folders are made during the install"
+assert_symlink "$ST/Packages/Dotfiles" "$E2E_ROOT/.config/sublime-text/Dotfiles" "Sublime Text: the package is linked before the first launch"
+for syntax in "Markdown" "CSV (Rainbow)" "TSV (Rainbow)"; do
+    assert_symlink "$ST/Packages/User/$syntax.sublime-settings" "$E2E_ROOT/.config/sublime-text/User/$syntax.sublime-settings" "Sublime Text: $syntax settings are linked"
+done
+assert_file_exists "$ST/Installed Packages/Package Control.sublime-package" "Sublime Text: Package Control is in place"
+for generated in Reading.sublime-color-scheme Code.sublime-color-scheme Preferences.sublime-settings; do
+    assert_file_exists "$E2E_ROOT/.config/sublime-text/Dotfiles/$generated" "Sublime Text: $generated is rendered into the package"
+done
+
 section "Core packages"
 
 _formulae="$(brew list --formula -1)"
@@ -149,6 +191,8 @@ fi
 assert_file_contains "$LOG.2" "Answers from $ANSWERS: name, email, ssh, groups, macos_defaults=false, runtimes=false" "answers file read and applied"
 assert_file_contains "$LOG.2" "Every selected package installed cleanly" "groups from the answers file honoured"
 assert_file_not_contains "$LOG.2" "replaced existing directory" "re-run replaced nothing"
+assert_file_not_contains "$LOG.2" "Sublime Text: " "re-run has nothing to prepare for Sublime Text"
+assert_file_not_contains "$LOG.2" "adopted into" "re-run takes no generated editor settings for an in-app edit"
 assert_file_contains "$LOG.2" "Personal Git identity: CI Tester <ci@example.com>" "re-run keeps the git identity"
 assert_eq "$(git config --file "$E2E_ROOT/.gitconfig" user.name)" "CI Tester" "identity written through ~/.gitconfig"
 
