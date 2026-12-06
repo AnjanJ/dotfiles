@@ -249,12 +249,14 @@
   "[tsv]": {
     "editor.tabSize": 8,
   },
-  // Columns are lined up on screen only, from the status bar's Align
-  // button or "Rainbow CSV: Virtual Align CSV Columns"; the file is not
-  // touched. The extension's other "Align" and "Shrink" commands pad or
-  // strip cells in the file itself: leave those alone.
-  "rainbow_csv.virtual_alignment_mode": "manual",
+  // Every CSV and TSV opens as a table: columns lined up, with a line
+  // between them, so nobody has to count commas. It is drawn on screen
+  // only and the file is not touched ("Rainbow CSV: Undo Virtual Align"
+  // shows the raw text again). The extension's other "Align" and "Shrink"
+  // commands pad or strip cells in the file itself: leave those alone.
+  "rainbow_csv.virtual_alignment_mode": "always",
   "rainbow_csv.virtual_alignment_char": "space",
+  "rainbow_csv.virtual_alignment_vertical_grid": true,
 
   // File Associations
   "files.associations": {

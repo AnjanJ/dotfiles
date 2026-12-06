@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Editors — the rules for Markdown, CSV and TSV that every editor's tracked config must keep: in Zed's `settings.base.json`, Markdown is not formatted or trimmed on save and is soft-wrapped, the CSV and TSV languages of the Rainbow CSV extension (auto-installed) and Plain Text are never trimmed or given a final newline, CSV and TSV do not wrap and keep tabs; in VS Code's `settings.base.json` (parsed as JSON with comments), the same for `[markdown]` and for every language id Rainbow CSV registers, with no key bound to the extension's commands that rewrite the file; in Neovim, `after/ftplugin` sets the same for `csv`, `tsv` and `markdown` and keeps a project's `.editorconfig` off them, format on save names none of the three, and (where `nvim` is installed) a real save beside a hostile `.editorconfig` leaves a CSV, a TSV and a Markdown file byte for byte while a control text file is rewritten
+# doc: Editors — the rules for Markdown, CSV and TSV that every editor's tracked config must keep: in Zed's `settings.base.json`, Markdown is not formatted or trimmed on save and is soft-wrapped, the CSV and TSV languages of the Rainbow CSV extension (auto-installed) and Plain Text are never trimmed or given a final newline, CSV and TSV do not wrap and keep tabs; in VS Code's `settings.base.json` (parsed as JSON with comments), the same for `[markdown]` and for every language id Rainbow CSV registers, columns lined up on screen as soon as the file opens, with no key bound to the extension's commands that rewrite the file; in Neovim, `after/ftplugin` sets the same for `csv`, `tsv` and `markdown` and keeps a project's `.editorconfig` off them, format on save names none of the three, and (where `nvim` is installed) a real save beside a hostile `.editorconfig` leaves a CSV, a TSV and a Markdown file byte for byte while a control text file is rewritten
 # ============================================
 # EDITORS SUITE — the same rules in every editor
 # ============================================
@@ -150,7 +150,8 @@ for id in "csv" "tsv" "csv (semicolon)" "csv (pipe)" "csv (whitespace)" "dynamic
     assert_eq "$(jq -c '."editor.insertSpaces"' <<<"$block")" "false" "$id: Tab types a tab"
     assert_eq "$(jq -c '."editor.detectIndentation"' <<<"$block")" "false" "$id: indentation is not guessed from the data"
 done
-assert_eq "$(vscode '."rainbow_csv.virtual_alignment_mode" | IN("manual", "always")')" "true" "columns are lined up on screen, not in the file"
+assert_eq "$(vscode '."rainbow_csv.virtual_alignment_mode"')" '"always"' "a CSV or TSV opens with its columns lined up, on screen and not in the file"
+assert_eq "$(vscode '."rainbow_csv.virtual_alignment_vertical_grid"')" "true" "with a line between the columns"
 assert_file_not_contains "$ROOT/.config/vscode/keybindings.json" 'rainbow-csv\.\(Align\|Shrink\)"' "no key is bound to the commands that pad or strip cells in the file"
 
 # ── Neovim ────────────────────────────────────
