@@ -14,7 +14,7 @@ themes/_templates/<file>.tpl       ← one template per app ({{ accent }}, {{ mi
 ~/.local/state/dotfiles/current/theme/<file>   ← rendered output (never edit)
 ```
 
-Apps read the rendered directory: Starship (`$STARSHIP_CONFIG`), lazygit (`$LG_CONFIG_FILE`), WezTerm and Neovim (`dofile`), git-delta (`[include]`), fzf (`~/.zshrc-theme-env`), Claude Code (`~/.claude/themes/dotfiles.json`). Ghostty, Zellij, sketchybar and borders get a gitignored generated copy inside their config dir. Zed and VS Code have their theme *name* written into their settings.
+Apps read the rendered directory: Starship (`$STARSHIP_CONFIG`), lazygit (`$LG_CONFIG_FILE`), WezTerm and Neovim (`dofile`), git-delta (`[include]`), fzf (`~/.zshrc-theme-env`), Claude Code (`~/.claude/themes/dotfiles.json`). Ghostty, Zellij, sketchybar and borders get a gitignored generated copy inside their config dir. Zed and VS Code have their theme *name* written into their settings. Sublime Text gets `Reading.sublime-color-scheme` (the softened colours its Markdown, CSV and TSV settings name) and `Preferences.sublime-settings` (the font family) generated into `.config/sublime-text/Dotfiles/`, the package linked into its `Packages` folder; code files there keep the scheme chosen in Sublime.
 
 Themes: `tokyo-night`, `aura`, `catppuccin` (dark) and `catppuccin-latte`, `flexoki-light` (light). A theme's `mode` drives `{{ is_light }}` in templates, Zed's `theme.mode` and slot, and the macOS appearance (`dark-mode` CLI, else `osascript`; off with `dotfiles toggle appearance off` or `DOTFILES_NO_APPEARANCE=1`).
 
@@ -33,7 +33,7 @@ Palette keys (same schema as Omarchy themes): `mode`, `accent`, `selection`, `mu
 ## Do not
 
 - Put a hex colour in `ghostty/config`, `zellij/config.kdl`, `sketchybarrc`, `bordersrc`, `starship.toml`, `lazygit/config.yml`, `wezterm.lua`, `.gitconfig`. The theme switch will not know about it and the next theme will look wrong.
-- Edit `~/.config/ghostty/theme.generated`, `~/.config/zellij/themes/dotfiles.kdl`, `~/.config/sketchybar/colors.sh`, `~/.config/borders/colors.sh`, or anything under `~/.local/state/dotfiles/`.
+- Edit `~/.config/ghostty/theme.generated`, `~/.config/zellij/themes/dotfiles.kdl`, `~/.config/sketchybar/colors.sh`, `~/.config/borders/colors.sh`, Sublime Text's `Packages/Dotfiles/Reading.sublime-color-scheme` or `Packages/Dotfiles/Preferences.sublime-settings`, or anything under `~/.local/state/dotfiles/`. For Sublime's colours edit `themes/_templates/sublime-reading.sublime-color-scheme.tpl`.
 - Change `theme "dotfiles"` in `zellij/config.kdl` or `palette = "dotfiles"` in the starship template; those names are fixed on purpose.
 
 ## After applying
@@ -44,4 +44,4 @@ Palette keys (same schema as Omarchy themes): `mode`, `accent`, `selection`, `mu
 
 ## Fonts
 
-The monospace family is one setting: `dotfiles font set <family>` (default Fira Code, `dotfiles font current`/`list`). It reaches Ghostty and WezTerm through the rendered theme dir (`{{ font_family }}` in `ghostty-font.tpl`, installed as `~/.config/ghostty/font.generated`, and `wezterm-font.lua.tpl`), and Zed (`buffer_font_family`) and VS Code (`editor.fontFamily`) through their generated `settings.json`; do not edit the family in those files, it is overwritten at the next render. Sizes stay per app: Ghostty `font-size` in `~/.config/ghostty/config`, WezTerm `config.font_size` in `~/.wezterm.lua`, Zed `buffer_font_size` in `~/.config/zed/settings.json`. sketchybar: `icon.font`/`label.font` in `sketchybarrc`. Fonts are installed from the Brewfile `fonts` group.
+The monospace family is one setting: `dotfiles font set <family>` (default Fira Code, `dotfiles font current`/`list`). It reaches Ghostty and WezTerm through the rendered theme dir (`{{ font_family }}` in `ghostty-font.tpl`, installed as `~/.config/ghostty/font.generated`, and `wezterm-font.lua.tpl`), Zed (`buffer_font_family`) and VS Code (`editor.fontFamily`) through their generated `settings.json`, and Sublime Text (`font_face`) through the generated `Preferences.sublime-settings` in its `Dotfiles` package; do not edit the family in those files, it is overwritten at the next render. Sizes stay per app: Ghostty `font-size` in `~/.config/ghostty/config`, WezTerm `config.font_size` in `~/.wezterm.lua`, Zed `buffer_font_size` in `~/.config/zed/settings.json`. sketchybar: `icon.font`/`label.font` in `sketchybarrc`. Fonts are installed from the Brewfile `fonts` group.

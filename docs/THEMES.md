@@ -2,13 +2,13 @@
 
 Choose between **[Tokyo Night](https://github.com/folke/tokyonight.nvim)** (dark blue), **[Aura Dark](https://github.com/daltonmenezes/aura-theme)** (deep purple), or **[Catppuccin Mocha](https://github.com/catppuccin/catppuccin)** (warm pastels) during install, and switch anytime after. Two light themes, **Catppuccin Latte** and **[Flexoki Light](https://stephango.com/flexoki)**, switch macOS to light appearance along with every app.
 
-The theme is applied across **22 apps**: 17 configured automatically, 5 with manual one-click instructions.
+The theme is applied across **23 apps**: 18 configured automatically, 5 with manual one-click instructions.
 
-| Auto-configured (17) | Manual — links provided (5) |
+| Auto-configured (18) | Manual — links provided (5) |
 |----------------------|------------------------------|
-| Ghostty, WezTerm, Zellij, Starship, Neovim, Zed, VS Code, Warp, bat, git-delta, fzf, lazygit, eza, borders, sketchybar, Claude Code, Xcode/Sublime Text (when installed and the theme ships a file for them) | Slack, Chrome, Zen/Firefox, Telegram, Raycast |
+| Ghostty, WezTerm, Zellij, Starship, Neovim, Zed, VS Code, Warp, bat, git-delta, fzf, lazygit, eza, borders, sketchybar, Claude Code, Sublime Text, Xcode (when installed and the theme ships a file for it) | Slack, Chrome, Zen/Firefox, Telegram, Raycast |
 
-Xcode and Sublime Text are the two exceptions to "automatic": they get a file only when the app is installed *and* the theme carries `xcode/*.xccolortheme` or `sublime-text/*.tmTheme`. Of the bundled themes only `aura` does; the others leave both editors untouched.
+Sublime Text gets two things from every theme: `Reading`, a softened colour scheme that its Markdown, CSV and TSV settings use, and the font family (the setup is described under Editors in [TOOL_GUIDE.md](../TOOL_GUIDE.md)). Xcode is the exception to "automatic": it gets a file only when the app is installed *and* the theme carries `xcode/*.xccolortheme`. The colour scheme Sublime Text uses for code files works the same way, from `sublime-text/*.tmTheme`. Of the bundled themes only `aura` carries either; with the others Xcode and Sublime's code files keep the colours they had.
 
 > Browse the full galleries: [Tokyo Night](https://github.com/folke/tokyonight.nvim#readme) | [Aura Dark](https://github.com/daltonmenezes/aura-theme#readme) | [Catppuccin](https://github.com/catppuccin/catppuccin#-showcase)
 
@@ -21,7 +21,8 @@ themes/
 ├── _templates/               # one template per rendered file ({{ accent }}, {{ mix bg fg 10% }} …)
 │   ├── ghostty.tpl  ghostty-font.tpl  wezterm.lua.tpl  wezterm-font.lua.tpl  zellij.kdl.tpl
 │   ├── starship.toml.tpl  lazygit.yml.tpl  nvim.lua.tpl  claude.json.tpl  fzf.zsh.tpl
-│   └── eza.yml.tpl  bat.conf.tpl  sketchybar-colors.sh.tpl  borders-colors.sh.tpl  delta.gitconfig.tpl
+│   ├── eza.yml.tpl  bat.conf.tpl  sketchybar-colors.sh.tpl  borders-colors.sh.tpl  delta.gitconfig.tpl
+│   └── sublime-reading.sublime-color-scheme.tpl  sublime-preferences.sublime-settings.tpl
 ├── _shared/
 │   ├── nvim/dotfiles-theme.lua   # lazy.nvim spec used when a theme has no nvim/ spec of its own
 │   └── nvim-dotfiles-theme/      # the palette-driven `dotfiles` colorscheme it loads
@@ -35,7 +36,7 @@ themes/
     └── bat/ zed/ warp/ xcode/ sublime-text/ telegram/   # optional per-app assets
 ```
 
-The two `*-font.tpl` templates carry only `{{ font_family }}` (see Fonts below), so a font change and a theme change go through the same render. The per-app asset directories are: `bat/*.tmTheme` (installed into `~/.config/bat/themes/`, cache rebuilt), `zed/*.json` (copied to `~/.config/zed/themes/`, for themes Zed's registry lacks), `warp/*.yaml` (the file named by `warp_custom_file` in `theme.conf`, copied to `~/.warp/themes/`), `xcode/*.xccolortheme` and `sublime-text/*.tmTheme` (copied only when that app is installed). Those five plus `backgrounds/` are the directories a cloned theme may contribute. `telegram/` (only `aura` has one) is never copied anywhere; `manual-instructions.txt` points at it.
+The two `*-font.tpl` templates carry only `{{ font_family }}` (see Fonts below), so a font change and a theme change go through the same render; `sublime-preferences.sublime-settings.tpl` carries it too, beside Sublime Text's font size and line spacing. The per-app asset directories are: `bat/*.tmTheme` (installed into `~/.config/bat/themes/`, cache rebuilt), `zed/*.json` (copied to `~/.config/zed/themes/`, for themes Zed's registry lacks), `warp/*.yaml` (the file named by `warp_custom_file` in `theme.conf`, copied to `~/.warp/themes/`), `xcode/*.xccolortheme` and `sublime-text/*.tmTheme` (copied only when that app is installed). Those five plus `backgrounds/` are the directories a cloned theme may contribute. `telegram/` (only `aura` has one) is never copied anywhere; `manual-instructions.txt` points at it.
 
 Applying a theme:
 
@@ -49,13 +50,13 @@ Nothing tracked in git changes when you switch themes. Each app gets its colours
 | Mechanism | Apps |
 |-----------|------|
 | Reads the rendered file directly | Starship (`$STARSHIP_CONFIG`), lazygit (`$LG_CONFIG_FILE`), WezTerm (`dofile`), Neovim (`dofile` in `astroui.lua` and `plugins/theme.lua`), git-delta (`[include]`), fzf (`~/.zshrc-theme-env`) |
-| Gitignored generated copy inside its config dir | Ghostty (`theme.generated`), Zellij (`themes/dotfiles.kdl`), sketchybar and borders (`colors.sh`) |
+| Gitignored generated copy inside its config dir | Ghostty (`theme.generated`), Zellij (`themes/dotfiles.kdl`), sketchybar and borders (`colors.sh`), Sublime Text (`Reading.sublime-color-scheme` and `Preferences.sublime-settings` in `.config/sublime-text/Dotfiles/`, which is linked into Sublime's `Packages` folder as a package; a running Sublime Text picks both up) |
 | Generated from a tracked base | Zed and VS Code: `settings.base.json` is tracked, `settings.json` is rendered next to it with the theme name filled in (Zed's `theme.mode` and slot, VS Code's `workbench.colorTheme` placeholder), and anything changed in the editor's own settings UI is copied back into the base on the next `dotfiles theme` |
-| Own settings edited, best-effort | Warp (`defaults write`), bat (`~/.config/bat/config` + custom `.tmTheme`), eza (`~/.config/eza/theme.yml`), Claude Code (`~/.claude/themes/dotfiles.json`), Xcode and Sublime Text (only when installed and the theme ships `xcode/` or `sublime-text/` files) |
+| Own settings edited, best-effort | Warp (`defaults write`), bat (`~/.config/bat/config` + custom `.tmTheme`), eza (`~/.config/eza/theme.yml`), Claude Code (`~/.claude/themes/dotfiles.json`), Xcode, and Sublime Text's scheme for code files (only when installed and the theme ships `xcode/` or `sublime-text/` files) |
 
 ## Fonts
 
-The monospace family is one setting, not per theme: `dotfiles font set "JetBrainsMono Nerd Font"` records it in `~/.local/state/dotfiles/font`, re-renders the active theme so Ghostty (`font-family` in `font.generated`, included by its config), WezTerm (`wezterm-font.lua`), Zed (`buffer_font_family`) and VS Code (`editor.fontFamily`) pick it up, and fires the `font-set` hook. `dotfiles font list` shows the installed monospace families (fontconfig), `dotfiles font reset` returns to Fira Code. Sizes stay in each app's config.
+The monospace family is one setting, not per theme: `dotfiles font set "JetBrainsMono Nerd Font"` records it in `~/.local/state/dotfiles/font`, re-renders the active theme so Ghostty (`font-family` in `font.generated`, included by its config), WezTerm (`wezterm-font.lua`), Zed (`buffer_font_family`), VS Code (`editor.fontFamily`) and Sublime Text (`font_face` in its generated `Preferences.sublime-settings`) pick it up, and fires the `font-set` hook. `dotfiles font list` shows the installed monospace families (fontconfig), `dotfiles font reset` returns to Fira Code. Sizes stay in each app's config.
 
 ## Palettes
 

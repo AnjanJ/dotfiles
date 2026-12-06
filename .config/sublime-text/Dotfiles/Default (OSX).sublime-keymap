@@ -1,0 +1,16 @@
+[
+	// Markdown: render the file in the browser (MarkdownPreview, local parser).
+	{
+		"keys": ["cmd+shift+m"],
+		"command": "markdown_preview",
+		"args": {"target": "browser", "parser": "markdown"}
+	},
+
+	// CSV/TSV: open the table with its columns lined up, as a read-only copy
+	// in a new tab. The file itself is not changed (see table_view.py).
+	{
+		"keys": ["ctrl+alt+a"],
+		"command": "csv_table_view",
+		"context": [{"key": "selector", "operator": "equal", "operand": "text.csv"}]
+	}
+]

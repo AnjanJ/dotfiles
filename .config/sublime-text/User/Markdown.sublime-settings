@@ -1,0 +1,40 @@
+// Markdown in Sublime Text (the MarkdownEditing syntax).
+// Linked into Packages/User, the one place Sublime reads settings for a
+// syntax it does not own.
+{
+	// Rendered from the active theme by `dotfiles theme` (softened colours
+	// for prose and tables); it lives in the Dotfiles package.
+	"color_scheme": "Reading.sublime-color-scheme",
+
+	// A centred column of comfortable width instead of edge-to-edge lines.
+	// Lines are wrapped on screen only; the file keeps its full lines.
+	"word_wrap": true,
+	"wrap_width": 88,
+	"wrap_width_style": "min",
+	"draw_centered": true,
+
+	// Larger type and more air between lines than code gets.
+	"font_size": 15,
+	"line_padding_top": 5,
+	"line_padding_bottom": 5,
+
+	// Less furniture around the text.
+	"line_numbers": false,
+	"rulers": [],
+	"draw_indent_guides": false,
+	"highlight_line": false,
+	"highlight_gutter": false,
+	"margin": 8,
+	"scroll_past_end": true,
+	"scroll_context_lines": 2,
+
+	"tab_size": 4,
+	"translate_tabs_to_spaces": true,
+
+	// Table Editor (when installed): inside a pipe table, Tab moves to the
+	// next cell and re-aligns the table; Enter moves down a row.
+	"enable_table_editor": true,
+
+	// Two trailing spaces are a line break in Markdown, so leave them alone.
+	"trim_trailing_white_space_on_save": "none"
+}

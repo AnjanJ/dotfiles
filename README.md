@@ -43,7 +43,7 @@
 | **Databases** | PostgreSQL, MySQL, Redis, SQLite |
 | **Git** | lazygit, GitHub CLI, per-directory work/personal identity, 1Password SSH agent |
 | **AI tooling** | Claude Code, `llm` + Ollama (local models), Copilot CLI — see [docs/AI_TOOLS.md](docs/AI_TOOLS.md) |
-| **Theme system** | One `colors.toml` per theme rendered through templates into 17 apps (Ghostty, Zellij, Starship, Neovim, Claude Code, sketchybar…) plus 5 manual; switching never touches a tracked file |
+| **Theme system** | One `colors.toml` per theme rendered through templates into 18 apps (Ghostty, Zellij, Starship, Neovim, Claude Code, sketchybar…) plus 5 manual; switching never touches a tracked file |
 
 ## Install
 
@@ -102,7 +102,7 @@ Full CLI reference, Brewfile recovery stories, and troubleshooting: [docs/MAINTE
 1. **One command, idempotent** — from zero to productive in minutes; safe to re-run forever
 2. **Single source of truth** — every managed symlink is declared once ([scripts/symlink-map.sh](scripts/symlink-map.sh)); install, update, sync, doctor, and health all read the same map, so nothing drifts silently
 3. **Recovery stories everywhere** — Brewfile backups, themes staged then swapped atomically, migrations for cross-machine repairs, git-history restore paths
-4. **Tested like software** — 49 CI suites, a real end-to-end install, and shellcheck on every push, because more than 12k lines of shell deserves tests
+4. **Tested like software** — 50 CI suites, a real end-to-end install, and shellcheck on every push, because more than 12k lines of shell deserves tests
 5. **Keyboard-first, unified aesthetics** — vim motions, tiling windows, one palette across every tool
 
 ## Credits

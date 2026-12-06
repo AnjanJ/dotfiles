@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# doc: Sublime Text — `.config/sublime-text`: every settings, key binding and command file parses, the CSV and TSV settings never rewrite data on save, the table-view plugin compiles and is what the key binding calls, the symlink map links the `Dotfiles` package and the three per-syntax settings only where Sublime Text has run, the `Reading` colour scheme renders as valid JSON for every theme with every variable defined and no colour of its own, and a theme apply installs it and the font preferences into the package
+# ============================================
+# SUBLIME TEXT SUITE — .config/sublime-text
+# ============================================
+# What Sublime Text reads is plain files, and Sublime skips a file it
+# cannot parse, and a rule naming a variable that does not exist, without
+# saying so. So the files and the rendered colour scheme are parsed here,
+# the links are made in the sandbox HOME, and the real theme apply runs
+# against a copy of the theme machinery.
+# Usage: tests/run sublime   (or /opt/homebrew/bin/bash tests/sublime-test.sh)
+# ============================================
+set -euo pipefail
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
+
+PKG="$ROOT/.config/sublime-text/Dotfiles"
+SYNTAX="$ROOT/.config/sublime-text/User"
+SCHEME_TPL="$ROOT/themes/_templates/sublime-reading.sublime-color-scheme.tpl"
+PREFS_TPL="$ROOT/themes/_templates/sublime-preferences.sublime-settings.tpl"
+require_command python3
+
+# Sublime's JSON allows comments and trailing commas. The files here keep
+# to whole-line // comments, so dropping those lines leaves strict JSON
+# and a typo fails here. (Sublime writes trailing commas when it saves a
+# settings file itself, so this also catches one it has rewritten.)
+strict_json() { /usr/bin/grep -v -E '^[[:space:]]*//' "$1"; }
+json_ok() { strict_json "$1" | python3 -c 'import json, sys; json.load(sys.stdin)' 2>/dev/null; }
+
+echo ""
+echo "╔═══════════════════════════════════════════════════════════╗"
+echo "║   Sublime Text Tests                                      ║"
+echo "╚═══════════════════════════════════════════════════════════╝"
+echo ""
+
+section "the tracked files parse"
+for f in "$SYNTAX"/*.sublime-settings "$PKG"/*.sublime-keymap "$PKG"/*.sublime-commands; do
+    assert_succeeds "$(basename "$f") is JSON once its comment lines are dropped" json_ok "$f"
+done
+printf '{\n\t"word_wrap": false\n\t"tab_size": 8\n}\n' > "$TEST_TMP/broken.sublime-settings"
+assert_fails "a file with a missing comma fails the same check" json_ok "$TEST_TMP/broken.sublime-settings"
+
+section "data files are never rewritten on save"
+for syntax in "CSV (Rainbow)" "TSV (Rainbow)"; do
+    f="$SYNTAX/$syntax.sublime-settings"
+    assert_file_contains "$f" '"trim_trailing_white_space_on_save": "none"' "$syntax: trailing spaces in a cell are kept"
+    assert_file_contains "$f" '"ensure_newline_at_eof_on_save": false' "$syntax: no newline is added at the end"
+    assert_file_contains "$f" '"translate_tabs_to_spaces": false' "$syntax: a typed tab stays a tab"
+    assert_file_contains "$f" '"word_wrap": false' "$syntax: one record per line"
+done
+assert_file_contains "$SYNTAX/Markdown.sublime-settings" '"trim_trailing_white_space_on_save": "none"' "Markdown: the two trailing spaces of a line break are kept"
+
+section "the table view"
+assert_succeeds "table_view.py compiles" python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$PKG/table_view.py"
+assert_file_contains "$PKG/table_view.py" '^class CsvTableViewCommand(' "the plugin defines csv_table_view"
+assert_file_contains "$PKG/Default (OSX).sublime-keymap" '"command": "csv_table_view"' "which is what the key binding calls"
+assert_file_contains "$PKG/Default.sublime-commands" '"command": "csv_table_view"' "and what the command palette lists"
+assert_file_contains "$PKG/table_view.py" 'set_scratch(True)' "the copy is a scratch view, so closing it never asks to save"
+assert_file_contains "$PKG/table_view.py" 'set_read_only(True)' "and read-only"
+assert_eq "$(cat "$PKG/.python-version")" "3.8" "the plugin asks for Sublime's current plugin host"
+
+section "linked only where Sublime Text has run"
+DOTFILES_DIR="$ROOT"
+# shellcheck source=/dev/null
+source "$ROOT/scripts/_helpers.sh"
+# shellcheck source=/dev/null
+source "$ROOT/scripts/symlink-map.sh"
+ST="$HOME/Library/Application Support/Sublime Text"
+_print_link() { printf '%s -> %s\n' "$1" "$2"; }
+out=$(dotfiles_for_each_link _print_link)
+assert_not_contains "$out" "Sublime Text" "no link on a machine without Sublime Text's folder"
+assert_dir_not_exists "$ST" "and the folder is not created for it"
+mkdir -p "$ST/Packages/User"
+echo '{"font_size": 13}' > "$ST/Packages/User/Preferences.sublime-settings"
+out=$(dotfiles_for_each_link _print_link)
+assert_contains "$out" "$PKG -> $ST/Packages/Dotfiles" "the package is linked once the folder exists"
+for syntax in "Markdown" "CSV (Rainbow)" "TSV (Rainbow)"; do
+    assert_contains "$out" "$SYNTAX/$syntax.sublime-settings -> $ST/Packages/User/$syntax.sublime-settings" "$syntax settings are linked into Packages/User"
+done
+assert_eq "$(/usr/bin/grep -c "Sublime Text/Packages/User/" <<<"$out")" "3" "and nothing else in Packages/User is"
+_make_sublime_link() {
+    case "$2" in
+        "$ST"/*) dotfiles_link "$1" "$2" ;;
+    esac
+}
+dotfiles_for_each_link _make_sublime_link
+assert_symlink "$ST/Packages/Dotfiles" "$PKG" "the package is one directory link named Dotfiles"
+assert_symlink "$ST/Packages/User/Markdown.sublime-settings" "$SYNTAX/Markdown.sublime-settings" "the Markdown settings are a file link"
+assert_file_contains "$ST/Packages/User/Preferences.sublime-settings" '"font_size": 13' "the machine's own Preferences are left alone"
+for syntax in "Markdown" "CSV (Rainbow)" "TSV (Rainbow)"; do
+    assert_file_contains "$SYNTAX/$syntax.sublime-settings" '"color_scheme": "Reading.sublime-color-scheme"' "$syntax names the rendered colour scheme"
+done
+
+section "the colour scheme template carries no colour of its own"
+assert_file_not_contains "$SCHEME_TPL" '#[0-9a-fA-F]\{3,8\}' "no hex value: every colour is a palette token"
+for scope in rainbow1 keyword.rainbow2 entity.name.rainbow3 comment.rainbow4 string.rainbow5 \
+    entity.name.tag.rainbow6 storage.type.rainbow7 support.rainbow8 constant.language.rainbow9 variable.language.rainbow10; do
+    assert_file_contains "$SCHEME_TPL" "\"scope\": \"$scope\"" "a rule for Rainbow CSV's $scope"
+done
+
+section "the scheme renders for every theme"
+for theme_dir in "$ROOT"/themes/*/; do
+    theme=$(basename "$theme_dir")
+    [[ "$theme" == _* ]] && continue
+    [[ -f "$theme_dir/colors.toml" ]] || continue
+    out="$TEST_TMP/$theme.sublime-color-scheme"
+    printf 'theme_name="%s"\nfont_family="Fira Code"\n' "$theme" > "$TEST_TMP/vars"
+    assert_succeeds "$theme: renders" bash "$ROOT/scripts/theme-render.sh" "$theme_dir/colors.toml" "$TEST_TMP/vars" "$SCHEME_TPL" "$out"
+    assert_succeeds "$theme: the result is JSON" json_ok "$out"
+    bg=$(sed -n 's/^background *= *"\(#[0-9A-Fa-f]*\)".*/\1/p' "$theme_dir/colors.toml")
+    assert_file_contains "$out" "\"bg\": *\"$bg\"" "$theme: on the theme's background ($bg)"
+    mode=dark
+    /usr/bin/grep -q '^mode *= *"light"' "$theme_dir/colors.toml" && mode=light
+    assert_file_contains "$out" "\"shade\": *\"var(shade_$mode)\"" "$theme: accents shaded for a $mode theme"
+    # A rule that names an undefined variable is dropped by Sublime in silence.
+    undefined=$(strict_json "$out" | python3 -c '
+import json, re, sys
+text = sys.stdin.read()
+defined = set(json.loads(text)["variables"])
+print(" ".join(sorted(set(re.findall(r"var\(([A-Za-z0-9_]+)\)", text)) - defined)))')
+    assert_eq "$undefined" "" "$theme: every var() the scheme uses is defined"
+done
+
+section "a theme apply installs the scheme and the font into the package"
+MOCK="$TEST_TMP/dotfiles"
+mkdir -p "$MOCK/scripts" "$MOCK/bin" "$MOCK/.config/ghostty" "$MOCK/.config/zed" "$MOCK/.config/vscode"
+cp -R "$ROOT/themes" "$MOCK/themes"
+for f in theme-utils.sh theme-render.sh theme-background.sh apply-theme.sh _helpers.sh; do
+    cp "$ROOT/scripts/$f" "$MOCK/scripts/"
+done
+for b in dotfiles-hook dotfiles-toggle; do
+    cp "$ROOT/bin/$b" "$MOCK/bin/"
+done
+echo '{"theme": {"mode": "dark", "dark": "old"}}' > "$MOCK/.config/zed/settings.base.json"
+printf '{\n  "workbench.colorTheme": "{{ vscode_theme }}"\n}\n' > "$MOCK/.config/vscode/settings.base.json"
+export DOTFILES_DIR="$MOCK"
+export DOTFILES_STATE_DIR="$HOME/.local/state/dotfiles"
+INSTALLED="$MOCK/.config/sublime-text/Dotfiles"
+
+bash "$MOCK/scripts/apply-theme.sh" tokyo-night true >/dev/null 2>&1
+assert_file_contains "$INSTALLED/Reading.sublime-color-scheme" '"bg": *"#1a1b26"' "Reading.sublime-color-scheme carries Tokyo Night's background"
+assert_file_contains "$INSTALLED/Reading.sublime-color-scheme" '"accent": *"#7aa2f7"' "and its accent"
+assert_file_not_contains "$INSTALLED/Reading.sublime-color-scheme" '{{' "with no token left unresolved"
+assert_succeeds "Preferences.sublime-settings is JSON" json_ok "$INSTALLED/Preferences.sublime-settings"
+assert_file_contains "$INSTALLED/Preferences.sublime-settings" '"font_face": "Fira Code"' "the preferences carry the default font family"
+
+mkdir -p "$DOTFILES_STATE_DIR"
+echo "Menlo" > "$DOTFILES_STATE_DIR/font"
+bash "$MOCK/scripts/apply-theme.sh" catppuccin-latte true >/dev/null 2>&1
+assert_file_contains "$INSTALLED/Reading.sublime-color-scheme" '"bg": *"#eff1f5"' "a theme switch replaces the scheme (Latte's background)"
+assert_file_contains "$INSTALLED/Reading.sublime-color-scheme" '"shade": *"var(shade_light)"' "shaded for a light theme"
+assert_file_contains "$INSTALLED/Preferences.sublime-settings" '"font_face": "Menlo"' "and the font follows dotfiles font set"
+assert_file_contains "$ROOT/.gitignore" '^\.config/sublime-text/Dotfiles/Reading\.sublime-color-scheme$' "the generated scheme is gitignored"
+assert_file_contains "$ROOT/.gitignore" '^\.config/sublime-text/Dotfiles/Preferences\.sublime-settings$' "and so are the generated preferences"
+assert_file_contains "$PREFS_TPL" '"font_face": "{{ font_family }}"' "the family is a token in the template, not a name"

@@ -79,14 +79,26 @@ DOTFILES_LINK_DIRS=(
     ".config/zed/snippets:$HOME/.config/zed/snippets"
 )
 
-# Links made only when the agent that reads them is set up on this
+# Links made only when the tool that reads them is set up on this
 # machine (its config directory, the target's grandparent, exists), so a
-# machine without Codex never grows a ~/.codex. The Claude link above is
-# unconditional because Claude Code is this repo's default agent.
+# machine without Codex never grows a ~/.codex, and one that has never
+# run Sublime Text never grows its Application Support folder. The Claude
+# link above is unconditional because Claude Code is this repo's default
+# agent.
 DOTFILES_OPTIONAL_LINKS=(
     "agents/skills/dotfiles:$HOME/.agents/skills/dotfiles"
     "agents/skills/dotfiles:$HOME/.codex/skills/dotfiles"
     "agents/skills/dotfiles:$HOME/.gemini/config/skills/dotfiles"
+    # Sublime Text reads key bindings, plugins and colour schemes from any
+    # package, so those are linked in as a package named "Dotfiles", and
+    # Packages/User stays the machine's own (Sublime and Package Control
+    # rewrite files there). Settings for one syntax are the exception:
+    # Sublime reads them only from beside the syntax or from Packages/User,
+    # so those three are linked there file by file.
+    ".config/sublime-text/Dotfiles:$HOME/Library/Application Support/Sublime Text/Packages/Dotfiles"
+    ".config/sublime-text/User/Markdown.sublime-settings:$HOME/Library/Application Support/Sublime Text/Packages/User/Markdown.sublime-settings"
+    ".config/sublime-text/User/CSV (Rainbow).sublime-settings:$HOME/Library/Application Support/Sublime Text/Packages/User/CSV (Rainbow).sublime-settings"
+    ".config/sublime-text/User/TSV (Rainbow).sublime-settings:$HOME/Library/Application Support/Sublime Text/Packages/User/TSV (Rainbow).sublime-settings"
 )
 
 # dotfiles_for_each_link <callback>

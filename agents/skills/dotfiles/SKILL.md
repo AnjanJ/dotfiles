@@ -16,6 +16,7 @@ This machine is configured by the dotfiles repo at `~/code/dotfiles` (fall back 
 ## When this skill MUST be used
 
 - Editing any file under `~/.config/{aerospace,ghostty,zellij,nvim,lazygit,sketchybar,borders,wezterm,zed,mise}/`, `~/.zshrc*`, `~/.gitconfig`, `~/.wezterm.lua`
+- Sublime Text's Markdown, CSV or TSV setup (`.config/sublime-text/` in the repo, linked into `~/Library/Application Support/Sublime Text/Packages/`)
 - Themes, colours, fonts, prompt appearance
 - Keybindings, workspaces, window rules
 - Installing or removing packages (the Brewfile is the source of truth; packages Homebrew dropped and the user kept live in `homebrew-tap/`)
@@ -29,7 +30,7 @@ This machine is configured by the dotfiles repo at `~/code/dotfiles` (fall back 
 
 ## Critical rules
 
-1. **Never edit generated files.** `~/.local/state/dotfiles/**`, `~/.config/ghostty/theme.generated`, `~/.config/zellij/themes/dotfiles.kdl`, `~/.config/sketchybar/colors.sh`, `~/.config/borders/colors.sh`, and the generated block in `docs/KEYBINDINGS.md` are overwritten by `dotfiles theme` / `dotfiles keys --update`. Change the source (`themes/<name>/colors.toml`, `aerospace.toml`) instead.
+1. **Never edit generated files.** `~/.local/state/dotfiles/**`, `~/.config/ghostty/theme.generated`, `~/.config/zellij/themes/dotfiles.kdl`, `~/.config/sketchybar/colors.sh`, `~/.config/borders/colors.sh`, Sublime Text's `Packages/Dotfiles/Reading.sublime-color-scheme` and `Packages/Dotfiles/Preferences.sublime-settings`, and the generated block in `docs/KEYBINDINGS.md` are overwritten by `dotfiles theme` / `dotfiles keys --update`. Change the source (`themes/<name>/colors.toml`, `aerospace.toml`) instead.
 2. **Never put a hex colour in a tracked config.** Colours live in `themes/<name>/colors.toml`; apps read the rendered theme. See `theming.md`.
 3. **Packages go in the Brewfile**, under the right `# @group`, then `python3 scripts/catalog/build-catalog.py --fetch` rebuilds `docs/PACKAGE_CATALOG.md` (CI fails when it lags). `brew install` alone is undone by `dotfiles cleanup --force`. The exception is a package Homebrew deprecated or disabled: `dotfiles update` asks the user to keep or remove it, and a kept one lives in `homebrew-tap/` instead of the Brewfile. Never hand-edit a version or checksum there; `dotfiles tap update` rewrites them.
 4. **Validate after editing:** `aerospace reload-config`, `ghostty +validate-config` (binary in `/Applications/Ghostty.app/Contents/MacOS/`), `zellij setup --check`, `sketchybar --reload`, `nvim --headless +qa`, then `dotfiles health`.
@@ -56,7 +57,7 @@ Common ones: `dotfiles debug --print` (the first thing to run when asked to diag
 | Terminal | `~/.config/ghostty/config`, `~/.wezterm.lua`, `~/.config/zellij/config.kdl` + `layouts/` |
 | Shell | `~/.zshrc` (env, core), `~/.zshrc-terminal-enhancements` (fzf, zoxide, aliases), `~/.zshrc-dhh-additions` (Rails), `~/.zshrc-elixir-additions` (Phoenix), `~/.zshrc.local` (machine-only, untracked) |
 | Prompt | template `themes/_templates/starship.toml.tpl` in the repo (rendered per theme; `$STARSHIP_CONFIG` points at the result) |
-| Editors | `~/.config/nvim/lua/plugins/*.lua` (AstroNvim), `.config/zed/settings.base.json` and `.config/vscode/settings.base.json` in the repo (the `settings.json` next to each is generated with the theme; `dotfiles theme` copies in-app edits back into the base) via `~/Library/Application Support/Code/User/` |
+| Editors | `~/.config/nvim/lua/plugins/*.lua` (AstroNvim), `.config/zed/settings.base.json` and `.config/vscode/settings.base.json` in the repo (the `settings.json` next to each is generated with the theme; `dotfiles theme` copies in-app edits back into the base) via `~/Library/Application Support/Code/User/`; Sublime Text (Markdown, CSV, TSV): `.config/sublime-text/User/*.sublime-settings` for the three per-syntax settings and `.config/sublime-text/Dotfiles/` for key bindings and the table-view plugin, both linked into Sublime's `Packages` folder. Sublime's own `Packages/User/Preferences.sublime-settings` is the machine's and is not tracked |
 | Git | `~/.gitconfig` (tracked), `~/.gitconfig-work` (untracked, from `dotfiles work setup`) |
 | Runtimes | `~/.config/mise/config.toml` |
 | Packages | `Brewfile` in the repo |

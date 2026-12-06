@@ -1,0 +1,31 @@
+// .csv files in Sublime Text (the "CSV (Rainbow)" syntax from Rainbow CSV).
+// Linked into Packages/User, the one place Sublime reads settings for a
+// syntax it does not own.
+{
+	// Rendered from the active theme by `dotfiles theme` (softened colours
+	// for prose and tables); it lives in the Dotfiles package.
+	"color_scheme": "Reading.sublime-color-scheme",
+
+	// One record per line: scroll sideways instead of wrapping.
+	"word_wrap": false,
+
+	// A band on the caret's row, to follow a record across a wide table.
+	"highlight_line": true,
+
+	"line_padding_top": 3,
+	"line_padding_bottom": 3,
+
+	// Show the data as written: no ligatures turning "->" or "1x2" into symbols.
+	"font_options": ["no_liga", "no_clig", "no_calt"],
+
+	// Saving must never rewrite the data.
+	"trim_trailing_white_space_on_save": "none",
+	"ensure_newline_at_eof_on_save": false,
+	"translate_tabs_to_spaces": false,
+	"detect_indentation": false,
+
+	"rulers": [],
+	"draw_indent_guides": false,
+	"spell_check": false,
+	"auto_complete": false
+}
