@@ -24,7 +24,7 @@ return {
     },
     -- enable servers that you already have installed without mason
     servers = {},
-    -- customize language server configuration options passed to `lspconfig`
+    -- customize language server configuration passed to `vim.lsp.config`
     config = {
       -- Ruby LSP configuration (using ruby-lsp as default)
       ruby_lsp = {
@@ -56,10 +56,7 @@ return {
       solargraph = {
         cmd = { "solargraph", "stdio" },
         filetypes = { "ruby" },
-        root_dir = function(fname)
-          local util = require "lspconfig.util"
-          return util.root_pattern("Gemfile", ".git")(fname)
-        end,
+        root_markers = { "Gemfile", ".git" },
         settings = {
           solargraph = {
             diagnostics = true,
@@ -84,7 +81,7 @@ return {
           event = { "InsertLeave", "BufEnter" },
           desc = "Refresh codelens (buffer)",
           callback = function(args)
-            if require("astrolsp").config.features.codelens then vim.lsp.codelens.refresh { bufnr = args.buf } end
+            if require("astrolsp").config.features.codelens then vim.lsp.codelens.enable(true, { bufnr = args.buf }) end
           end,
         },
       },
@@ -138,11 +135,11 @@ return {
           desc = "Show line diagnostics",
         },
         ["[d"] = {
-          function() vim.diagnostic.goto_prev() end,
+          function() vim.diagnostic.jump { count = -1, float = true } end,
           desc = "Previous diagnostic",
         },
         ["]d"] = {
-          function() vim.diagnostic.goto_next() end,
+          function() vim.diagnostic.jump { count = 1, float = true } end,
           desc = "Next diagnostic",
         },
         ["<Leader>lq"] = {
@@ -158,7 +155,7 @@ return {
           function() require("astrolsp.toggles").buffer_semantic_tokens() end,
           desc = "Toggle LSP semantic highlight (buffer)",
           cond = function(client)
-            return client.supports_method "textDocument/semanticTokens/full" and vim.lsp.semantic_tokens ~= nil
+            return client:supports_method "textDocument/semanticTokens/full" and vim.lsp.semantic_tokens ~= nil
           end,
         },
       },

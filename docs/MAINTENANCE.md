@@ -153,7 +153,7 @@ The hub is what lets several Claude Code sessions use MemPalace at once. Without
 
 ## Testing
 
-Every push and PR runs 52 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
+Every push and PR runs 53 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
 
 - **Shellcheck** — lints all shell scripts
 <!-- SUITES_START -->
@@ -183,6 +183,7 @@ Every push and PR runs 52 test suites, an end-to-end install, shellcheck, `dotfi
 - **MemPalace** (`mempalace`) — `dotfiles health` warns about a missing install, registration or hub and fails on a palace inside a git work tree; `dotfiles mempalace setup`: installs the uv tool when missing, registers the MCP server with Claude Code once, writes and loads the shared-hub LaunchAgent and leaves a healthy hub alone, --no-hub and --remove-hub, a hub that is slow to start, `dotfiles restart mempalace-hub`, bash 3.2
 - **Menu** (`menu`) — `dotfiles menu`: rows per route, active theme and toggle state, launcher rows from installed bundles, user rows from `menu.d/*.tsv` (root rows, nested submenus, overrides, malformed lines), the commands route, `--run`, prompt rows, the numbered fallback picker
 - **Migrate** (`migrate`) — `dotfiles migrate` against a fake repo: pending list and exit codes, filename order, each migration once with DOTFILES_DIR exported, a failing one kept pending while the rest run, `--dry-run` running and marking nothing, `--new` and its slug check, bash 3.2; and the repo's own migrations: every one parses, and the private-state-dir and drop-lsd-colors repairs do what they say and are idempotent
+- **Neovim** (`nvim`) — `.config/nvim`: the config tracks AstroNvim `^7`, treesitter is configured through AstroCore (where v6 and later read it) and not through options nvim-treesitter ignores, no call Neovim 0.12 deprecates is left, the incremental-selection keys are kept on the built-in, and every Lua file parses
 - **Packages** (`packages`) — Brewfile group parsing, filtering, saved selections, tap trust (one `brew trust` call, a tap that cannot be trusted named, Homebrew without `brew trust`, `/bin/bash` 3.2)
 - **Private words** (`private-words`) — `scripts/git-hooks`: a commit whose added lines, file names or message contain a word from ~/.config/dotfiles/private-words or a shared list in private-words.d/ is stopped; `range` mode for pull requests, with a quiet report that never prints the matched text; removals, comments, `-v` diffs and --no-verify pass; the migration that turns the hooks on
 - **Reminder** (`reminder`) — `dotfiles reminder`: the launchd agent plist, scheduling via a launchctl stub, show/clear, the `--fire` path (notification, self-removal, unload), validation

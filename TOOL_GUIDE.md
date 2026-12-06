@@ -109,7 +109,7 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 - The CSV and TSV rules sit under the extension's language names in the base (`Rainbow CSV (,)`, `Rainbow TSV (⭲)` and the `;` and `|` variants), with Plain Text covered as well for the moment before the extension loads. One thing settings cannot stop: a project whose `.editorconfig` asks for `insert_final_newline = true` still gets one added by Zed
 
 ### Neovim + AstroNvim (Terminal Editor)
-**What**: Vim fork with full IDE features via AstroNvim distribution.
+**What**: Vim fork with full IDE features via the AstroNvim distribution (v7, which needs Neovim 0.12 or later; `lua/lazy_setup.lua` tracks `^7`).
 **When**: Quick edits in terminal, remote servers, or when you want vim motions everywhere.
 **Key features**:
 - 30+ plugins: Telescope, Harpoon, neo-tree, vim-rails, vim-test, toggleterm
@@ -131,6 +131,7 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 | `K` | Hover documentation |
 | `Space la` | Code actions |
 | `Space e` | Toggle file explorer |
+| `Ctrl+Space` / `Backspace` | Select the syntax node under the cursor and grow the selection / shrink it (Neovim's built-in `an` and `in`) |
 
 **Tips**:
 - Open with `v` (aliased to `nvim`)
