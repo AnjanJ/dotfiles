@@ -31,6 +31,7 @@ dotfiles toggle <f>   # Flip a feature flag: startup-apps, borders, auto-commit,
 dotfiles keys         # AeroSpace keybinding cheatsheet (fzf; --markdown, --tsv, --update, --check, --lint)
 dotfiles commands     # List every command from its metadata (--json, --plain, --all, --check)
 dotfiles default agent # Which agent the `a` shell function launches (claude|oclaude|codex|gemini|copilot|llm)
+dotfiles default app   # Which app opens .csv and .tsv files; --set makes it Sublime Text
 dotfiles agent usage  # Claude plan usage, 5-hour and 7-day windows (--json, --bar, --notify, --refresh)
 dotfiles agent browser # Opt-in: make the Chrome profile named Claude that agents browse in
 dotfiles webapp install <name> <url> # Chrome --app launcher with an AeroSpace rule; webapp remove <name>
@@ -152,7 +153,7 @@ The hub is what lets several Claude Code sessions use MemPalace at once. Without
 
 ## Testing
 
-Every push and PR runs 51 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
+Every push and PR runs 52 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
 
 - **Shellcheck** — lints all shell scripts
 <!-- SUITES_START -->
@@ -167,6 +168,7 @@ Every push and PR runs 51 test suites, an end-to-end install, shellcheck, `dotfi
 - **Cleanup** (`cleanup`) — `dotfiles cleanup` against a fake brew: the dry run never passes `--force`, `--force` does and then runs `brew cleanup`, packages kept in the personal tap reach the Brewfile brew is handed so they are never removed, a clean system says so, a missing Brewfile stops it, and bash 3.2
 - **CLI router** (`cli`) — route resolution, `--help` never executes, required-arg guard, metadata lint, JSON
 - **Debug** (`debug`) — `dotfiles debug`: every section of the report, link states, the written file and clipboard copy, `--print`, `--no-copy`
+- **Default app** (`default-app`) — `dotfiles default app` under /bin/bash with a stubbed `swift`: what opens `.csv` and `.tsv` is shown, `--set` hands them to Sublime Text, does nothing (and asks macOS nothing) when they are already right or the app is not installed, gives up after `--timeout` when the confirmation dialog goes unanswered, reports a refusal; the Swift helper type-checks; install runs it inside the macOS defaults step
 - **Docs** (`docs`) — suite counts in README/STRUCTURE/MAINTENANCE, this list, the THEMES.md app table, the skill's command table, toggles and hook events, all derived from the code, and `docs/PACKAGE_CATALOG.md` matching the Brewfile with every package described (`build-catalog.py --check`)
 - **Doctor** (`doctor`) — auto-fix symlinks, permissions, dry-run mode
 - **Editors** (`editors`) — the rules for Markdown, CSV and TSV that every editor's tracked config must keep: in Zed's `settings.base.json`, Markdown is not formatted or trimmed on save and is soft-wrapped, the CSV and TSV languages of the Rainbow CSV extension (auto-installed) and Plain Text are never trimmed or given a final newline, CSV and TSV do not wrap and keep tabs; in VS Code's `settings.base.json` (parsed as JSON with comments), the same for `[markdown]` and for every language id Rainbow CSV registers, with no key bound to the extension's commands that rewrite the file

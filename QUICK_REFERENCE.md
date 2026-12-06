@@ -40,6 +40,7 @@ dotfiles keys         # AeroSpace keybinding cheatsheet (fzf); --update after ed
 dotfiles hook --list  # User hooks in ~/.config/dotfiles/hooks/; --seed copies the samples there
 dotfiles migrate --pending   # One-off per-machine repairs not yet run (sync and update run them)
 dotfiles default agent <name>   # Which agent `a` launches: claude | oclaude | codex | gemini | copilot | llm
+dotfiles default app [--set]    # Which app opens .csv and .tsv; --set makes it Sublime Text (macOS asks you to confirm)
 dotfiles agent usage  # Claude plan usage: the 5-hour session and 7-day windows
 dotfiles agent browser  # Opt-in: make the Chrome profile named Claude that agents browse in
 dotfiles webapp install <name> <url>   # Chrome --app launcher + AeroSpace rule (`webapp remove <name>`)

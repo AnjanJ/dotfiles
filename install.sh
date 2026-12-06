@@ -947,6 +947,14 @@ if [[ "$APPLY_MACOS_DEFAULTS" == true ]]; then
     killall Dock 2>/dev/null || true
 
     print_success "macOS defaults applied (24 settings)"
+
+    # .csv and .tsv open with Sublime Text, where it is installed. Unlike
+    # the settings above, macOS (26.4 and later) asks the person at the
+    # machine to confirm a change of default app, so this waits a short
+    # while for the answer and then moves on; nothing is asked when the
+    # defaults are already right.
+    bash "$DOTFILES_DIR/bin/dotfiles-default-app" --set --timeout 30 \
+        || print_warning "CSV and TSV files do not open with Sublime Text yet. Later: dotfiles default app --set"
     print_warning "Some settings require logout/restart to take effect"
 else
     print_success "macOS defaults skipped"

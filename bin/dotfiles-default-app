@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# dotfiles:summary=Show or set the app that opens CSV and TSV files (Sublime Text)
+# dotfiles:args=[--set] [--timeout <seconds>]
+#
+# Default app for data files — can be run from anywhere
+# Usage: dotfiles default app                  # what opens .csv and .tsv now
+#        dotfiles default app --set            # make it Sublime Text
+#        dotfiles default app --set --timeout 30
+#
+# .csv and .tsv belong to Sublime Text in this setup (a colour per column,
+# a table view, a save that changes nothing); a new Mac hands them to
+# Numbers. .md is not touched: it stays with whatever opens it.
+#
+# This is the one part of the setup that cannot be fully hands-off. From
+# macOS 26.4 the system asks the user to confirm a change of default app
+# in a dialog, whichever tool makes it, and the call waits for the answer.
+# So --set does nothing when the defaults are already right (running it
+# again never raises the dialog), waits a limited time when they are not,
+# and says how to finish when nobody answers. install.sh runs it in its
+# macOS defaults step.
+#
+# No extra tool: scripts/default-app.swift calls NSWorkspace, the API duti
+# and utiluti wrap. It needs `swift`, which comes with the Xcode command
+# line tools Homebrew already requires.
+#
+# Overrides for tests: SUBLIME_APP (the one app path to look for) and a
+# `swift` on PATH. Bash 3.2 compatible: install.sh runs it.
+set -euo pipefail
+
+DOTFILES_DIR="${DOTFILES_DIR:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
+HELPER="$DOTFILES_DIR/scripts/default-app.swift"
+EXTENSIONS="csv tsv"
+APP_NAME="Sublime Text"
+TIMEOUT=60
+MODE="show"
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --set) MODE="set"; shift ;;
+        --timeout)
+            if [[ ! "${2:-}" =~ ^[0-9]+$ ]]; then
+                echo "Usage: dotfiles default app [--set] [--timeout <seconds>]" >&2
+                exit 1
+            fi
+            TIMEOUT="$2"; shift 2 ;;
+        --help|-h)
+            echo "Usage: dotfiles default app [--set] [--timeout <seconds>]"
+            echo ""
+            echo "  (no args)    show which app opens .csv and .tsv files"
+            echo "  --set        make it $APP_NAME (macOS may ask you to confirm)"
+            echo "  --timeout N  with --set: give up after N seconds without an answer (default $TIMEOUT)"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            echo "Usage: dotfiles default app [--set] [--timeout <seconds>]" >&2
+            exit 1
+            ;;
+    esac
+done
+
+app_path() {
+    local candidate
+    if [[ -n "${SUBLIME_APP:-}" ]]; then
+        [[ -d "$SUBLIME_APP" ]] && echo "$SUBLIME_APP"
+        return 0
+    fi
+    for candidate in "/Applications/$APP_NAME.app" "$HOME/Applications/$APP_NAME.app"; do
+        if [[ -d "$candidate" ]]; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+}
+
+# One "<ext>\t<app path or ->" line per extension
+# shellcheck disable=SC2086  # EXTENSIONS is a word list
+current() { swift "$HELPER" get $EXTENSIONS 2>/dev/null; }
+
+# all_set <app> <output of current>: true when every extension opens with <app>
+all_set() {
+    local app="$1" lines="$2" ext path
+    [[ -n "$lines" ]] || return 1
+    while IFS=$'\t' read -r ext path; do
+        [[ "$path" == "$app" ]] || return 1
+    done <<< "$lines"
+}
+
+APP="$(app_path)"
+
+if ! command -v swift >/dev/null 2>&1; then
+    echo "swift is not installed (xcode-select --install), so default apps cannot be read or set here" >&2
+    exit 1
+fi
+
+if [[ "$MODE" == "show" ]]; then
+    lines="$(current)"
+    while IFS=$'\t' read -r ext path; do
+        [[ -n "$ext" ]] || continue
+        if [[ "$path" == "-" ]]; then
+            name="nothing"
+        else
+            name="$(basename "$path" .app)"
+        fi
+        if [[ -n "$APP" && "$path" == "$APP" ]]; then
+            printf '  .%-4s %s\n' "$ext" "$name"
+        else
+            printf '  .%-4s %s  (this setup uses %s)\n' "$ext" "$name" "$APP_NAME"
+        fi
+    done <<< "$lines"
+    if [[ -z "$APP" ]]; then
+        echo "$APP_NAME is not installed."
+    elif ! all_set "$APP" "$lines"; then
+        echo "Run: dotfiles default app --set"
+    fi
+    exit 0
+fi
+
+# ── --set ─────────────────────────────────────
+if [[ -z "$APP" ]]; then
+    echo "$APP_NAME is not installed; .csv and .tsv keep their current app"
+    exit 0
+fi
+if all_set "$APP" "$(current)"; then
+    echo ".csv and .tsv already open with $APP_NAME"
+    exit 0
+fi
+
+echo "Setting $APP_NAME as the app for .csv and .tsv. If macOS asks you to confirm, choose \"Use $APP_NAME\"."
+out="$(mktemp)"
+# shellcheck disable=SC2086  # EXTENSIONS is a word list
+swift "$HELPER" set "$APP" $EXTENSIONS > "$out" 2>/dev/null &
+pid=$!
+# The call waits on that dialog for as long as it stays open, and an
+# install must not wait with it: stop after TIMEOUT seconds.
+ticks=0
+while kill -0 "$pid" 2>/dev/null && [[ $ticks -lt $((TIMEOUT * 5)) ]]; do
+    sleep 0.2
+    ticks=$((ticks + 1))
+done
+if kill -0 "$pid" 2>/dev/null; then
+    # `swift` may run the helper in a child of its own, which would stay
+    # behind waiting on the dialog. Note the children, stop the parent
+    # first (so it cannot carry on when a child ends), then the children.
+    children=$(pgrep -P "$pid" 2>/dev/null || true)
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    for child in $children; do
+        kill "$child" 2>/dev/null || true
+    done
+    rm -f "$out"
+    echo "No answer after ${TIMEOUT}s, so nothing was changed. When you are at the machine, run: dotfiles default app --set" >&2
+    echo "(or in Finder: select a .csv file, File → Get Info → Open with → $APP_NAME → Change All)" >&2
+    exit 1
+fi
+rc=0
+wait "$pid" || rc=$?
+
+# The new default is not always visible in the same instant
+ok=false
+for _ in 1 2 3 4 5; do
+    if all_set "$APP" "$(current)"; then
+        ok=true
+        break
+    fi
+    sleep 0.4
+done
+if [[ "$ok" == true ]]; then
+    rm -f "$out"
+    echo ".csv and .tsv now open with $APP_NAME"
+    exit 0
+fi
+echo "macOS did not make the change (exit $rc):" >&2
+sed 's/^/  ./' "$out" >&2
+rm -f "$out"
+echo "Run it again and confirm the dialog, or use Finder: File → Get Info → Open with → $APP_NAME → Change All" >&2
+exit 1
