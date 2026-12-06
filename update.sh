@@ -14,7 +14,8 @@
 #      (rebuilding bat's theme cache when the new bat refuses the old one) &
 #      snapshot diff (preserves organized Brewfile)
 #   3. Refresh symlinks, run pending migrations, render the Claude Code
-#      settings from the tracked base
+#      settings from the tracked base, and render the current theme again
+#      so generated files (editor settings included) follow what was pulled
 #   4. Upgrade mise tools (config auto-syncs via symlink)
 #   5. Restart only what was marked (dotfiles restart --pending), run hooks
 #   6. Commit & push package changes (Brewfile, mise config, homebrew-tap/)
@@ -446,6 +447,23 @@ bash "$DOTFILES_DIR/bin/dotfiles-migrate" || print_warning "Some migrations fail
 bash "$DOTFILES_DIR/scripts/claude-settings.sh" || print_warning "Claude settings not rendered"
 
 print_success "Symlinks refreshed"
+
+# Everything `dotfiles theme` generates is built from files step 1 may
+# have just pulled: the rendered theme, the Zed and VS Code settings.json
+# (from their settings.base.json), Sublime Text's colour scheme and
+# preferences. Render the current theme again so they follow, as `dotfiles
+# sync` does; without this a machine that only ever ran update kept old
+# generated files until the next sync or theme switch. Run as its own
+# process, the way `dotfiles theme` runs it: a failed render must not end
+# the update.
+if [[ -d "$DOTFILES_DIR/themes/_templates" ]]; then
+    _current_theme=$(source "$DOTFILES_DIR/scripts/theme-utils.sh" && get_current_theme)
+    if bash "$DOTFILES_DIR/scripts/apply-theme.sh" "$_current_theme" "true"; then
+        print_success "Theme rendered"
+    else
+        print_warning "Theme not rendered (try: dotfiles theme)"
+    fi
+fi
 
 # ============================================
 # 4. UPDATE MISE TOOLS

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
 # shellcheck disable=SC2034
 
 # ============================================
@@ -486,6 +486,45 @@ test_37l_claude_settings_rendered() {
         " M .config/claude/settings.base.json" "which the snapshot commit leaves for you to review"
 }
 
+test_37m_theme_rendered_after_pull() {
+    echo ""
+    section "Test 37m: the theme is rendered again, so generated files follow the pull"
+    require_command jq
+    setup_pipeline_sandbox
+    local base="$MOCK/.config/zed/settings.base.json" live="$MOCK/.config/zed/settings.json"
+    local out
+    out=$(run_update --no-snapshot)
+    assert_not_contains "$out" "Theme" "a checkout with no themes has nothing to render and says nothing"
+
+    # The themes, a Zed base, and the real ignore list for what a render generates
+    cp -R "$DOTFILES_DIR/themes" "$MOCK/themes"
+    cp "$DOTFILES_DIR/.gitignore" "$MOCK/.gitignore"
+    mkdir -p "$MOCK/.config/zed" "$HOME/.config/zed"
+    echo '{"theme": {"mode": "dark", "dark": "old-theme"}, "tab_size": 2}' > "$base"
+    (cd "$MOCK" && git add -A && git commit -qm "themes and a Zed base" && git push -q origin main)
+    echo "aura" > "$HOME/.dotfiles-theme"
+    out=$(run_update --no-snapshot)
+    assert_contains "$out" "Theme rendered" "update renders the current theme"
+    assert_file_exists "$STATE/current/theme/ghostty" "the rendered theme is in the state dir"
+    assert_eq "$(jq -r .theme.dark "$live")" "Aura Soft Dark" "Zed's settings.json is generated with the theme"
+    assert_eq "$(git -C "$MOCK" status --porcelain)" "" "and the render leaves the checkout clean"
+
+    push_to_origin ".config/zed/settings.base.json" '{"theme": {"mode": "dark", "dark": "old-theme"}, "tab_size": 2, "languages": {"CSV": {"hard_tabs": true}}}'
+    out=$(run_update --no-snapshot)
+    assert_eq "$(jq -c .languages.CSV "$live")" '{"hard_tabs":true}' "a Zed setting pulled in step 1 reaches Zed in the same run"
+    assert_eq "$(jq -c .languages.CSV "$base")" '{"hard_tabs":true}' "and stays in the base"
+    assert_not_contains "$out" "adopted" "the older settings.json is not taken for an in-app edit"
+
+    # A render that fails is a warning, not the end of the update
+    echo "no-such-theme" > "$HOME/.dotfiles-theme"
+    local rc=0
+    out=$(run_update --no-snapshot) || rc=$?
+    assert_eq "$rc" "0" "an update whose theme cannot be rendered still exits 0"
+    assert_contains "$out" "Theme not rendered" "and says the theme was not rendered"
+    assert_contains "$out" "Update Complete" "after finishing the other steps"
+    rm -f "$HOME/.dotfiles-theme"
+}
+
 test_37d_snapshot_publishes_only_packages() {
     echo ""
     section "Test 37d: the snapshot publishes package files and nothing else"
@@ -638,4 +677,5 @@ test_37i_brew_failure_does_not_stop_the_run
 test_37j_stash_lock_and_self_update
 test_37k_stale_bat_cache_is_rebuilt
 test_37l_claude_settings_rendered
+test_37m_theme_rendered_after_pull
 test_38_transcript
