@@ -82,6 +82,11 @@ _check_link() {
     CHANGES=$((CHANGES + 1))
 }
 
+# Sublime Text installed but never opened has no folder to link into yet
+if [[ "$DRY_RUN" != true ]]; then
+    bash "$DOTFILES_DIR/scripts/sublime-setup.sh" || print_warning "Sublime Text folders not prepared"
+fi
+
 # The full list of managed links lives in scripts/symlink-map.sh —
 # the single source of truth shared with install/update/doctor/health.
 source "$DOTFILES_DIR/scripts/symlink-map.sh"

@@ -16,13 +16,13 @@ Homebrew ships no description for taps or font casks, so those two columns state
 more useful instead: what the tap actually gives you, and whether a font is really in use.
 Taps flagged **REDUNDANT** supply nothing you use — their formulae moved into homebrew/core.
 
-Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py` · last built 2026-12-05
+Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py` · last built 2026-12-06
 
 ## Contents
 
 - [Taps](#taps) — 5
 - [Core CLI](#core-cli) — 22
-- [Editors & Terminals](#editors--terminals) — 6
+- [Editors & Terminals](#editors--terminals) — 7
 - [Window Management](#window-management) — 6
 - [Terminal Tools](#terminal-tools) — 14
 - [AI Tooling](#ai-tooling) — 7
@@ -86,12 +86,13 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 
 ## Editors & Terminals
 
-`@group editors` · 6 entries
+`@group editors` · 7 entries
 
 | Package | What it is | Learn more |
 |---|---|---|
 | `neovim` | Ambitious Vim-fork focused on extensibility and agility | [docs](https://neovim.io/) |
 | `ghostty` | Terminal emulator that uses platform-native UI and GPU acceleration | [docs](https://ghostty.org/) |
+| `sublime-text` | Text editor for code, markup and prose | [docs](https://www.sublimetext.com/) |
 | `visual-studio-code` | Open-source code editor | [docs](https://code.visualstudio.com/) |
 | `wezterm` | GPU-accelerated cross-platform terminal emulator and multiplexer | [docs](https://wezterm.org/) |
 | `zed` | Multiplayer code editor | [docs](https://zed.dev/) |

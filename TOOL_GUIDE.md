@@ -155,7 +155,7 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 **Markdown, CSV and TSV**: Markdown wraps on screen at 88 columns with more room between lines, and a save neither formats it (Prettier would rewrite bullets, emphasis and tables) nor trims the two trailing spaces that make a line break; `Cmd+Shift+V` opens the built-in preview, which now renders Mermaid and math as well. CSV and TSV get one colour per column from Rainbow CSV, no wrapping, real tabs, and a save that changes nothing. To line the columns up, click `Align` in the status bar or run `Rainbow CSV: Virtual Align CSV Columns`: the padding is drawn on screen and the file is not touched. Avoid the extension's `Align CSV Columns with whitespaces` and `Shrink CSV table`, which pad or strip cells in the file itself. A project's `.editorconfig` still wins over these settings (the EditorConfig extension is installed), so a project that asks for trimming gets it.
 
 ### Sublime Text (Markdown, CSV and TSV)
-**What**: A fast text editor, set up here for reading and editing Markdown notes and CSV/TSV data. It is not in the Brewfile: install it yourself and the setup below is linked in by the next `dotfiles sync`.
+**What**: A fast text editor, set up here for reading and editing Markdown notes and CSV/TSV data. It is in the Brewfile's editors group (`cask "sublime-text"`, which also puts `subl` on the PATH), and the setup below is linked in by install, update or sync even before its first launch.
 **When**: A long Markdown file you want to read comfortably, or a CSV or TSV you want to look through without opening a spreadsheet.
 **Key features**:
 - Markdown in a centred 88-character column, soft-wrapped (the file keeps its full lines), in larger type with no line numbers; markup symbols and link addresses are faded so the words stand out
@@ -172,7 +172,7 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 | `F5` | CSV/TSV: run a query over the file (Rainbow CSV) |
 | hover | CSV/TSV: the column's number and name |
 
-**Setup on a new machine**: install Sublime Text and open it once, install Package Control (Tools → Install Package Control), then install `MarkdownEditing`, `MarkdownPreview`, `rainbow_csv` and `Table Editor` from the Command Palette (Package Control: Install Package). Run `dotfiles sync`, then restart Sublime Text once: it reads a newly linked package's preferences only at startup. After that, theme and font changes reach it while it is running.
+**Setup on a new machine**: the Brewfile installs Sublime Text, and `scripts/sublime-setup.sh` (run by install, update and sync) creates its `Packages` folders when the app is there, so the setup is linked before the first launch. Open it, install Package Control (Tools → Install Package Control), then install `MarkdownEditing`, `MarkdownPreview`, `rainbow_csv` and `Table Editor` from the Command Palette (Package Control: Install Package). On a machine where Sublime Text was already open when the setup was linked, restart it once: it reads a newly linked package's preferences only at startup. After that, theme and font changes reach it while it is running.
 
 **Tips**:
 - The table view leaves the file alone. Rainbow CSV's own Align command pads the cells inside the file and its Shrink trims every cell, so the table view runs Align on a throwaway copy instead.

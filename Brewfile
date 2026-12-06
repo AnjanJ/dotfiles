@@ -46,6 +46,7 @@ brew "zsh-syntax-highlighting"
 # @group editors — Code editors & terminals
 brew "neovim"
 cask "ghostty"
+cask "sublime-text"
 cask "visual-studio-code"
 cask "wezterm"
 cask "zed"

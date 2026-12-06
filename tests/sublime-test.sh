@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Sublime Text — `.config/sublime-text`: every settings, key binding and command file parses, the CSV and TSV settings never rewrite data on save, the table-view plugin compiles and is what the key binding calls, the symlink map links the `Dotfiles` package and the three per-syntax settings only where Sublime Text has run, the `Reading` colour scheme renders as valid JSON for every theme with every variable defined and no colour of its own, and a theme apply installs it and the font preferences into the package
+# doc: Sublime Text — `.config/sublime-text`: every settings, key binding and command file parses, the CSV and TSV settings never rewrite data on save, the table-view plugin compiles and is what the key binding calls, the symlink map links the `Dotfiles` package and the three per-syntax settings only where Sublime Text's folder exists, `scripts/sublime-setup.sh` creates that folder ahead of the first launch when the app is installed (and install, update and sync run it before they link), the `Reading` colour scheme renders as valid JSON for every theme with every variable defined and no colour of its own, and a theme apply installs it and the font preferences into the package
 # ============================================
 # SUBLIME TEXT SUITE — .config/sublime-text
 # ============================================
@@ -58,7 +58,7 @@ assert_file_contains "$PKG/table_view.py" 'set_scratch(True)' "the copy is a scr
 assert_file_contains "$PKG/table_view.py" 'set_read_only(True)' "and read-only"
 assert_eq "$(cat "$PKG/.python-version")" "3.8" "the plugin asks for Sublime's current plugin host"
 
-section "linked only where Sublime Text has run"
+section "linked only where Sublime Text is installed or has run"
 DOTFILES_DIR="$ROOT"
 # shellcheck source=/dev/null
 source "$ROOT/scripts/_helpers.sh"
@@ -69,7 +69,25 @@ _print_link() { printf '%s -> %s\n' "$1" "$2"; }
 out=$(dotfiles_for_each_link _print_link)
 assert_not_contains "$out" "Sublime Text" "no link on a machine without Sublime Text's folder"
 assert_dir_not_exists "$ST" "and the folder is not created for it"
-mkdir -p "$ST/Packages/User"
+# A new machine: the app is installed (the Brewfile's cask) and has never
+# been opened, so nothing has made its folder yet.
+SETUP="$ROOT/scripts/sublime-setup.sh"
+out=$(SUBLIME_APP="$TEST_TMP/no-such.app" /bin/bash "$SETUP")
+assert_eq "$out" "" "the setup step does nothing where the app is not installed"
+assert_dir_not_exists "$ST" "and still creates no folder"
+mkdir -p "$TEST_TMP/Sublime Text.app"
+out=$(SUBLIME_APP="$TEST_TMP/Sublime Text.app" /bin/bash "$SETUP")
+assert_contains "$out" "created its Packages folders" "with the app installed but never opened, its folders are made"
+assert_dir_exists "$ST/Packages/User" "Packages/User exists before the first launch"
+assert_dir_exists "$ST/Installed Packages" "and so does Installed Packages"
+out=$(SUBLIME_APP="$TEST_TMP/Sublime Text.app" /bin/bash "$SETUP")
+assert_eq "$out" "" "a second run has nothing to do"
+for f in install.sh update.sh bin/dotfiles-sync; do
+    setup_line=$(/usr/bin/grep -n 'scripts/sublime-setup.sh' "$ROOT/$f" | head -1 | cut -d: -f1)
+    link_line=$(/usr/bin/grep -n 'dotfiles_for_each_link ' "$ROOT/$f" | head -1 | cut -d: -f1)
+    assert_eq "$(( ${setup_line:-999999} < ${link_line:-0} ))" "1" "$f prepares the folders before it links"
+done
+assert_file_contains "$ROOT/Brewfile" '^cask "sublime-text"$' "the Brewfile installs Sublime Text"
 echo '{"font_size": 13}' > "$ST/Packages/User/Preferences.sublime-settings"
 out=$(dotfiles_for_each_link _print_link)
 assert_contains "$out" "$PKG -> $ST/Packages/Dotfiles" "the package is linked once the folder exists"

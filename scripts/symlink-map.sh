@@ -81,8 +81,10 @@ DOTFILES_LINK_DIRS=(
 
 # Links made only when the tool that reads them is set up on this
 # machine (its config directory, the target's grandparent, exists), so a
-# machine without Codex never grows a ~/.codex, and one that has never
-# run Sublime Text never grows its Application Support folder. The Claude
+# machine without Codex never grows a ~/.codex, and one without Sublime
+# Text never grows its Application Support folder (where the app is
+# installed, scripts/sublime-setup.sh makes that folder ahead of the
+# first launch, before install, update and sync link). The Claude
 # link above is unconditional because Claude Code is this repo's default
 # agent.
 DOTFILES_OPTIONAL_LINKS=(

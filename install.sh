@@ -660,6 +660,11 @@ print_step "Step 3: Creating configuration directories..."
 mkdir -p ~/.config/zed/snippets
 mkdir -p ~/bin
 
+# Sublime Text makes its own folder at first launch, and step 4 links into
+# it only when it exists. With the app installed, make it now, so a new
+# machine is linked in this run rather than after a launch and a sync.
+bash "$DOTFILES_DIR/scripts/sublime-setup.sh" || print_warning "Sublime Text folders not prepared; open it once, then run: dotfiles sync"
+
 print_success "Directories created"
 
 # ============================================

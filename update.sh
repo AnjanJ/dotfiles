@@ -431,6 +431,10 @@ create_symlink() {
     fi
 }
 
+# Sublime Text may have been installed since the last run (step 2, or by
+# hand) without ever being opened: give it its folders so it is linked now.
+bash "$DOTFILES_DIR/scripts/sublime-setup.sh" || print_warning "Sublime Text folders not prepared"
+
 # The full list of managed links lives in scripts/symlink-map.sh —
 # the single source of truth shared with install/sync/doctor/health.
 source "$DOTFILES_DIR/scripts/symlink-map.sh"
