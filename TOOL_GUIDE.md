@@ -152,6 +152,8 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 
 **Tips**: Extensions are managed in your Brewfile — `brew bundle install` restores them all. Settings work like Zed's: edit `.config/vscode/settings.base.json`, never the generated `settings.json` beside it.
 
+**Markdown, CSV and TSV**: Markdown wraps on screen at 88 columns with more room between lines, and a save neither formats it (Prettier would rewrite bullets, emphasis and tables) nor trims the two trailing spaces that make a line break; `Cmd+Shift+V` opens the built-in preview, which now renders Mermaid and math as well. CSV and TSV get one colour per column from Rainbow CSV, no wrapping, real tabs, and a save that changes nothing. To line the columns up, click `Align` in the status bar or run `Rainbow CSV: Virtual Align CSV Columns`: the padding is drawn on screen and the file is not touched. Avoid the extension's `Align CSV Columns with whitespaces` and `Shrink CSV table`, which pad or strip cells in the file itself. A project's `.editorconfig` still wins over these settings (the EditorConfig extension is installed), so a project that asks for trimming gets it.
+
 ### Sublime Text (Markdown, CSV and TSV)
 **What**: A fast text editor, set up here for reading and editing Markdown notes and CSV/TSV data. It is not in the Brewfile: install it yourself and the setup below is linked in by the next `dotfiles sync`.
 **When**: A long Markdown file you want to read comfortably, or a CSV or TSV you want to look through without opening a spreadsheet.
