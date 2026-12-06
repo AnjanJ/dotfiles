@@ -268,3 +268,5 @@ zizmor	Find security issues in GitHub Actions setups	https://docs.zizmor.sh/
 cocoapods	Dependency manager for Cocoa projects	https://cocoapods.org/
 gradle	Open-source build automation tool based on the Groovy and Kotlin DSL	https://www.gradle.org/
 chafa	Versatile and fast Unicode/ASCII/ANSI graphics renderer	https://hpjansson.org/chafa/
+csvlens	Command-line csv viewer	https://github.com/YS-L/csvlens
+glow	Render markdown on the CLI	https://github.com/charmbracelet/glow

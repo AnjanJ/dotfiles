@@ -63,7 +63,9 @@ brew "chafa"                     # `dotfiles theme bg pick` draws each image bes
 
 # @group terminal-tools — Terminal enhancements & TUI tools
 brew "cliclick"
+brew "csvlens"
 brew "git-delta"
+brew "glow"
 brew "grip"
 brew "httpie"
 brew "lazydocker"

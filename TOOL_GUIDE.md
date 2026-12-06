@@ -246,6 +246,28 @@ catt file.txt            # Original cat
 ```
 **Tips**: bat is also used by fzf for preview windows — that's why previews are syntax-highlighted.
 
+### csvlens (CSV and TSV viewer)
+**What**: A pager for tabular data: columns lined up, the header row pinned, sideways scrolling. It only reads; nothing in it can change the file.
+**When**: Looking through a `.csv` or `.tsv` without leaving the terminal, or at the end of a pipe.
+**Usage**:
+```bash
+csvlens data.csv             # comma-separated
+csvlens -t data.tsv          # tab-separated (-d auto guesses the delimiter)
+psql -c '...' --csv | csvlens
+```
+**Keys**: arrows or `hjkl` scroll, `/regex` finds, `&regex` keeps matching rows, `*regex` keeps matching columns, `Tab` switches between row, column and cell selection, `J` sorts by the selected column, `y` copies the row or cell, `-S` toggles wrapping, `?` lists the rest, `q` quits.
+
+### glow (Markdown reader)
+**What**: Renders Markdown in the terminal: headings, lists, tables and code blocks drawn, not shown as markup. A reader only. It picks its dark or light style from the terminal's background.
+**When**: Reading a README or a note where it sits. `cat` (bat) shows the source; this shows the document.
+**Usage**:
+```bash
+glow notes.md                # rendered, straight to the terminal
+glow -p notes.md             # the same through the pager
+glow -w 88 notes.md          # wrap at 88 columns, the width the editors use
+glow                         # browse the Markdown files under this folder
+```
+
 ### eza (`ls` replacement)
 **What**: Modern `ls` with icons, colors, git status, and tree view.
 **When**: Listing files. Always active as your `ls`.

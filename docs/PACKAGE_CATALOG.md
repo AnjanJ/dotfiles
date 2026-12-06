@@ -24,7 +24,7 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 - [Core CLI](#core-cli) — 22
 - [Editors & Terminals](#editors--terminals) — 7
 - [Window Management](#window-management) — 6
-- [Terminal Tools](#terminal-tools) — 14
+- [Terminal Tools](#terminal-tools) — 16
 - [AI Tooling](#ai-tooling) — 7
 - [Databases](#databases) — 11
 - [Cloud & Deploy](#cloud--deploy) — 4
@@ -113,12 +113,14 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 
 ## Terminal Tools
 
-`@group terminal-tools` · 14 entries
+`@group terminal-tools` · 16 entries
 
 | Package | What it is | Learn more |
 |---|---|---|
 | `cliclick` | Tool for emulating mouse and keyboard events | [docs](https://www.bluem.net/jump/cliclick/) |
+| `csvlens` | Command-line csv viewer | [docs](https://github.com/YS-L/csvlens) |
 | `git-delta` | Syntax-highlighting pager for git and diff output | [docs](https://dandavison.github.io/delta/) |
+| `glow` | Render markdown on the CLI | [docs](https://github.com/charmbracelet/glow) |
 | `grip` | GitHub Markdown previewer | [docs](https://github.com/joeyespo/grip) |
 | `httpie` | User-friendly cURL replacement (command-line HTTP client) | [docs](https://httpie.io/) |
 | `lazydocker` | Lazier way to manage everything docker | [docs](https://github.com/jesseduffield/lazydocker) |
