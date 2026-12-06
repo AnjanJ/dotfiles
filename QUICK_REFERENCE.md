@@ -98,6 +98,18 @@ dotfiles dir          # Print dotfiles directory path
 | `<Leader>la` | Code actions |
 | `K` | Hover docs |
 
+### CSV and TSV as a table
+
+Every tool shows a `.csv` or `.tsv` as a table, and none of them changes the file.
+
+| Where | What you do | What you get |
+|-------|-------------|--------------|
+| Neovim | Nothing, it opens that way (`,t` shows the raw text and back) | Columns lined up with borders, header kept in view |
+| VS Code | Nothing, it opens that way | Columns lined up with a line between them |
+| Sublime Text | Nothing, a `Table: <file>` tab opens beside the file (`Cmd+Shift+V` makes a fresh one) | A lined-up, read-only copy |
+| Zed | `Cmd+Shift+V`, or the eye button at the top right of the editor | A read-only grid, sortable and resizable |
+| Terminal | `csvlens file.csv` (`-t` for TSV); `cat file.csv` prints the command as a reminder | A scrollable grid with a pinned header |
+
 ### Zellij
 | Key | Action |
 |-----|--------|
