@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Editors — the rules for Markdown, CSV and TSV that every editor's tracked config must keep: in Zed's `settings.base.json`, Markdown is not formatted or trimmed on save and is soft-wrapped, the CSV and TSV languages of the Rainbow CSV extension (auto-installed) and Plain Text are never trimmed or given a final newline, CSV and TSV do not wrap and keep tabs; in VS Code's `settings.base.json` (parsed as JSON with comments), the same for `[markdown]` and for every language id Rainbow CSV registers, with no key bound to the extension's commands that rewrite the file
+# doc: Editors — the rules for Markdown, CSV and TSV that every editor's tracked config must keep: in Zed's `settings.base.json`, Markdown is not formatted or trimmed on save and is soft-wrapped, the CSV and TSV languages of the Rainbow CSV extension (auto-installed) and Plain Text are never trimmed or given a final newline, CSV and TSV do not wrap and keep tabs; in VS Code's `settings.base.json` (parsed as JSON with comments), the same for `[markdown]` and for every language id Rainbow CSV registers, with no key bound to the extension's commands that rewrite the file; in Neovim, `after/ftplugin` sets the same for `csv`, `tsv` and `markdown` and keeps a project's `.editorconfig` off them, format on save names none of the three, and (where `nvim` is installed) a real save beside a hostile `.editorconfig` leaves a CSV, a TSV and a Markdown file byte for byte while a control text file is rewritten
 # ============================================
 # EDITORS SUITE — the same rules in every editor
 # ============================================
@@ -13,7 +13,9 @@
 #
 # This suite reads the tracked configs and fails when one of them stops
 # saying so. Sublime Text's own files are covered by tests/sublime-test.sh.
-# It cannot see an editor save a file; it pins what the editor is told.
+# For Zed and VS Code it cannot see the editor save a file; it pins what
+# the editor is told. Neovim runs without a window, so there it also
+# saves real files and compares the bytes.
 # Usage: tests/run editors   (or /opt/homebrew/bin/bash tests/editors-test.sh)
 # ============================================
 set -euo pipefail
@@ -150,3 +152,68 @@ for id in "csv" "tsv" "csv (semicolon)" "csv (pipe)" "csv (whitespace)" "dynamic
 done
 assert_eq "$(vscode '."rainbow_csv.virtual_alignment_mode" | IN("manual", "always")')" "true" "columns are lined up on screen, not in the file"
 assert_file_not_contains "$ROOT/.config/vscode/keybindings.json" 'rainbow-csv\.\(Align\|Shrink\)"' "no key is bound to the commands that pad or strip cells in the file"
+
+# ── Neovim ────────────────────────────────────
+# The rules are plain filetype files (after/ftplugin), which Neovim reads
+# with or without AstroNvim's plugins, so they can be exercised here with
+# `nvim --clean` and nothing downloaded.
+NVIM_CFG="$ROOT/.config/nvim"
+FT="$NVIM_CFG/after/ftplugin"
+
+section "Neovim: what the filetype files say"
+assert_file_contains "$FT/csv.lua" '^vim.opt_local.wrap = false$' "csv: one record per line, no wrapping"
+assert_file_contains "$FT/csv.lua" '^vim.opt_local.expandtab = false$' "csv: Tab types a tab"
+assert_file_contains "$FT/csv.lua" '^vim.opt_local.fixendofline = false$' "csv: no final newline is added"
+assert_file_contains "$FT/csv.lua" '^vim.b.editorconfig = false$' "csv: a project's .editorconfig is not applied (it can trim and add a newline)"
+assert_file_contains "$FT/tsv.lua" '^vim.cmd "runtime! after/ftplugin/csv.lua"$' "tsv: takes the csv rules"
+assert_file_contains "$FT/markdown.lua" '^vim.opt_local.wrap = true$' "markdown: soft-wrapped on screen"
+assert_file_contains "$FT/markdown.lua" '^vim.opt_local.linebreak = true$' "markdown: at word boundaries"
+assert_file_contains "$FT/markdown.lua" '^vim.opt_local.textwidth = 0$' "markdown: never hard-wrapped"
+assert_file_contains "$FT/markdown.lua" '^vim.b.editorconfig = false$' "markdown: a project's .editorconfig is not applied (it can trim the trailing spaces)"
+# Format on save runs for an allow-list of code filetypes; the three are
+# also named in the ignore list, so dropping the allow-list later does not
+# quietly start formatting them.
+fos=$(sed -n '/format_on_save = {/,/^      },/p' "$NVIM_CFG/lua/plugins/astrolsp.lua")
+for ft in markdown csv tsv; do
+    assert_eq "$(/usr/bin/grep -c "^          \"$ft\",\$" <<<"$fos")" "1" "$ft is in format-on-save's ignore list"
+done
+allow=$(sed -n '/allow_filetypes = {/,/},/p' <<<"$fos")
+assert_not_contains "$allow" "markdown" "and Markdown is not in its allow list"
+
+section "Neovim: a save leaves the bytes alone"
+if command -v nvim >/dev/null 2>&1; then
+    W="$TEST_TMP/nvim-save"
+    mkdir -p "$W"
+    # An .editorconfig that asks for everything the rules forbid. The
+    # control file shows it is honoured for a filetype with no rule.
+    printf 'root = true\n\n[*]\ntrim_trailing_whitespace = true\ninsert_final_newline = true\nindent_style = space\nmax_line_length = 40\n' > "$W/.editorconfig"
+    printf 'id,name  ,note \n1,a\tb,   \n2,c,last line without newline' > "$W/data.csv"
+    printf 'id\tname\t\n1\tpear\t  \n2\tfig\t' > "$W/data.tsv"
+    printf '# Title\n\nA line with a hard break  \nnext line that is long enough to be wrapped if anything were to hard wrap it at forty columns\n' > "$W/note.md"
+    printf 'plain text  \nno newline at the end' > "$W/control.txt"
+    for f in data.csv data.tsv note.md control.txt; do cp "$W/$f" "$W/$f.orig"; done
+    cat > "$W/probe.lua" <<'LUA'
+local out = {}
+for _, f in ipairs { "data.csv", "data.tsv", "note.md", "control.txt" } do
+  vim.cmd.edit(f)
+  local b = vim.bo
+  out[#out + 1] = string.format("%s ft=%s wrap=%s linebreak=%s expandtab=%s fixeol=%s tw=%d",
+    f, b.filetype, tostring(vim.wo.wrap), tostring(vim.wo.linebreak), tostring(b.expandtab), tostring(b.fixendofline), b.textwidth)
+  vim.cmd "write!"
+end
+local fh = io.open("state.txt", "w")
+fh:write(table.concat(out, "\n"), "\n")
+fh:close()
+vim.cmd "qa!"
+LUA
+    (cd "$W" && nvim --clean --headless --cmd "set rtp^=$NVIM_CFG" --cmd "set rtp+=$NVIM_CFG/after" -c 'luafile probe.lua' >/dev/null 2>&1) || true
+    assert_file_contains "$W/state.txt" '^data.csv ft=csv wrap=false linebreak=false expandtab=false fixeol=false tw=0$' "a .csv opens unwrapped, with real tabs and no end-of-file fixing"
+    assert_file_contains "$W/state.txt" '^data.tsv ft=tsv wrap=false linebreak=false expandtab=false fixeol=false tw=0$' "so does a .tsv"
+    assert_file_contains "$W/state.txt" '^note.md ft=markdown wrap=true linebreak=true .* tw=0$' "a .md opens soft-wrapped with no text width, whatever the .editorconfig asks"
+    assert_succeeds "the saved .csv is byte for byte the file it was (trailing spaces, tab, no final newline)" cmp -s "$W/data.csv" "$W/data.csv.orig"
+    assert_succeeds "the saved .tsv is byte for byte the file it was" cmp -s "$W/data.tsv" "$W/data.tsv.orig"
+    assert_succeeds "the saved .md keeps its two trailing spaces and its long line" cmp -s "$W/note.md" "$W/note.md.orig"
+    assert_fails "the control .txt is rewritten, so the .editorconfig was in force and the filetype rules are what held" cmp -s "$W/control.txt" "$W/control.txt.orig"
+else
+    pass "nvim is not installed here; the save test is left to a machine that has it"
+fi

@@ -18,6 +18,13 @@ return {
           "ruby",
           "elixir",
         },
+        -- Never these, whatever the allow list becomes: a formatter would
+        -- rewrite Markdown's markup and has no business in data files.
+        ignore_filetypes = {
+          "markdown",
+          "csv",
+          "tsv",
+        },
       },
       disabled = {},
       timeout_ms = 1000,

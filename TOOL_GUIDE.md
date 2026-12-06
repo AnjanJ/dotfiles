@@ -117,6 +117,9 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 - Git integration (gitsigns, fugitive)
 - DAP (Debug Adapter Protocol) support
 - Tokyo Night / Aura / Catppuccin themes (synced with dotfiles theme)
+- Markdown rendered in place by render-markdown.nvim (headings, lists, tables and code blocks drawn while you read, the raw text back on the line you edit), soft-wrapped at word boundaries and never hard-wrapped or formatted on save
+- CSV and TSV opened as a table by csvview.nvim: columns lined up with virtual text and the header kept in view, while the buffer holds the file exactly as it is on disk. Tab types a tab, nothing wraps, and a save changes nothing
+- For Markdown, CSV and TSV a project's `.editorconfig` is not applied: its trimming, final newline and line length are what would rewrite them (`after/ftplugin/` in the config holds these rules)
 
 **Essential keybindings** (Leader = Space):
 | Key | Action |
@@ -132,6 +135,8 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 | `Space la` | Code actions |
 | `Space e` | Toggle file explorer |
 | `Ctrl+Space` / `Backspace` | Select the syntax node under the cursor and grow the selection / shrink it (Neovim's built-in `an` and `in`) |
+| `,t` | CSV/TSV: table view on/off (`:CsvViewToggle`) |
+| `if` / `af` | CSV/TSV: a field as a text object (`dif` empties a cell, `vaf` selects it with its separator) |
 
 **Tips**:
 - Open with `v` (aliased to `nvim`)
