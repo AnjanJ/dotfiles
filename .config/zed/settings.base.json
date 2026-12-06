@@ -478,8 +478,14 @@
       "show_whitespaces": "none",
       "hard_tabs": false,
       "tab_size": 2,
-      "format_on_save": "on",
-      "soft_wrap": "editor_width"
+      "format_on_save": "off",
+      "soft_wrap": "bounded",
+      "remove_trailing_whitespace_on_save": false,
+      "preferred_line_length": 88,
+      "show_wrap_guides": false,
+      "indent_guides": {
+        "enabled": false
+      }
     },
     "HTML": {
       "colorize_brackets": true,
@@ -559,6 +565,59 @@
         "show_parameter_hints": true,
         "show_other_hints": true
       }
+    },
+    "Plain Text": {
+      "remove_trailing_whitespace_on_save": false,
+      "ensure_final_newline_on_save": false
+    },
+    "Rainbow CSV (,)": {
+      "soft_wrap": "none",
+      "format_on_save": "off",
+      "remove_trailing_whitespace_on_save": false,
+      "ensure_final_newline_on_save": false,
+      "hard_tabs": true,
+      "show_wrap_guides": false,
+      "indent_guides": {
+        "enabled": false
+      },
+      "show_completions_on_input": false
+    },
+    "Rainbow CSV (;)": {
+      "soft_wrap": "none",
+      "format_on_save": "off",
+      "remove_trailing_whitespace_on_save": false,
+      "ensure_final_newline_on_save": false,
+      "hard_tabs": true,
+      "show_wrap_guides": false,
+      "indent_guides": {
+        "enabled": false
+      },
+      "show_completions_on_input": false
+    },
+    "Rainbow CSV (|)": {
+      "soft_wrap": "none",
+      "format_on_save": "off",
+      "remove_trailing_whitespace_on_save": false,
+      "ensure_final_newline_on_save": false,
+      "hard_tabs": true,
+      "show_wrap_guides": false,
+      "indent_guides": {
+        "enabled": false
+      },
+      "show_completions_on_input": false
+    },
+    "Rainbow TSV (⭲)": {
+      "soft_wrap": "none",
+      "format_on_save": "off",
+      "remove_trailing_whitespace_on_save": false,
+      "ensure_final_newline_on_save": false,
+      "hard_tabs": true,
+      "show_wrap_guides": false,
+      "indent_guides": {
+        "enabled": false
+      },
+      "show_completions_on_input": false,
+      "tab_size": 8
     }
   },
   "lsp": {
@@ -825,6 +884,10 @@
     "toml": true,
     "dockerfile": true,
     "scss": true,
-    "zig": true
+    "zig": true,
+    "rainbow-csv": true,
+    "sql": true,
+    "xml": true,
+    "log": true
   }
 }
