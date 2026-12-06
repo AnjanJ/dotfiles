@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Sublime Text — `.config/sublime-text`: every settings, key binding and command file parses, the CSV and TSV settings never rewrite data on save, the table-view plugin compiles and is what the key binding calls, the symlink map links the `Dotfiles` package and the three per-syntax settings only where Sublime Text's folder exists, `scripts/sublime-setup.sh` creates that folder ahead of the first launch when the app is installed (and install, update and sync run it before they link), the `Reading` colour scheme renders as valid JSON for every theme with every variable defined and no colour of its own, and a theme apply installs it and the font preferences into the package
+# doc: Sublime Text — `.config/sublime-text`: every settings, key binding and command file parses, the CSV and TSV settings never rewrite data on save, the table-view plugin compiles and is what the key binding calls, the symlink map links the `Dotfiles` package and the three per-syntax settings only where Sublime Text's folder exists, `scripts/sublime-setup.sh` creates that folder ahead of the first launch when the app is installed (and install, update and sync run it before they link) and installs Package Control from a versioned release only when the download matches the pinned checksum, the `Dotfiles` package lists the packages Package Control then fetches, the health check reports a missing Package Control, the `Reading` colour scheme renders as valid JSON for every theme with every variable defined and no colour of its own, and a theme apply installs it and the font preferences into the package
 # ============================================
 # SUBLIME TEXT SUITE — .config/sublime-text
 # ============================================
@@ -18,6 +18,7 @@ SYNTAX="$ROOT/.config/sublime-text/User"
 SCHEME_TPL="$ROOT/themes/_templates/sublime-reading.sublime-color-scheme.tpl"
 PREFS_TPL="$ROOT/themes/_templates/sublime-preferences.sublime-settings.tpl"
 require_command python3
+require_command jq
 
 # Sublime's JSON allows comments and trailing commas. The files here keep
 # to whole-line // comments, so dropping those lines leaves strict JSON
@@ -33,7 +34,7 @@ echo "╚═══════════════════════�
 echo ""
 
 section "the tracked files parse"
-for f in "$SYNTAX"/*.sublime-settings "$PKG"/*.sublime-keymap "$PKG"/*.sublime-commands; do
+for f in "$SYNTAX"/*.sublime-settings "$PKG/Package Control.sublime-settings" "$PKG"/*.sublime-keymap "$PKG"/*.sublime-commands; do
     assert_succeeds "$(basename "$f") is JSON once its comment lines are dropped" json_ok "$f"
 done
 printf '{\n\t"word_wrap": false\n\t"tab_size": 8\n}\n' > "$TEST_TMP/broken.sublime-settings"
@@ -72,16 +73,48 @@ assert_dir_not_exists "$ST" "and the folder is not created for it"
 # A new machine: the app is installed (the Brewfile's cask) and has never
 # been opened, so nothing has made its folder yet.
 SETUP="$ROOT/scripts/sublime-setup.sh"
-out=$(SUBLIME_APP="$TEST_TMP/no-such.app" /bin/bash "$SETUP")
+APP="$TEST_TMP/Sublime Text.app"
+PC="$ST/Installed Packages/Package Control.sublime-package"
+# A stand-in for the release file, read from disk: the suite needs no network.
+printf 'stand-in for the package\n' > "$TEST_TMP/pc.sublime-package"
+PC_SHA=$(shasum -a 256 "$TEST_TMP/pc.sublime-package" | cut -d' ' -f1)
+# setup <app> [file to serve] [checksum to expect]
+setup() {
+    SUBLIME_APP="$1" SUBLIME_PC_URL="file://$TEST_TMP/${2:-pc.sublime-package}" SUBLIME_PC_SHA256="${3:-$PC_SHA}" \
+        /bin/bash "$SETUP" 2>&1
+}
+out=$(setup "$TEST_TMP/no-such.app")
 assert_eq "$out" "" "the setup step does nothing where the app is not installed"
 assert_dir_not_exists "$ST" "and still creates no folder"
-mkdir -p "$TEST_TMP/Sublime Text.app"
-out=$(SUBLIME_APP="$TEST_TMP/Sublime Text.app" /bin/bash "$SETUP")
+mkdir -p "$APP"
+out=$(setup "$APP" pc.sublime-package "0000")
 assert_contains "$out" "created its Packages folders" "with the app installed but never opened, its folders are made"
 assert_dir_exists "$ST/Packages/User" "Packages/User exists before the first launch"
 assert_dir_exists "$ST/Installed Packages" "and so does Installed Packages"
-out=$(SUBLIME_APP="$TEST_TMP/Sublime Text.app" /bin/bash "$SETUP")
-assert_eq "$out" "" "a second run has nothing to do"
+assert_contains "$out" "does not match its pinned checksum" "a download that is not the pinned file is refused"
+assert_contains "$out" "Tools → Install Package Control" "with the step to take by hand"
+assert_file_not_exists "$PC" "and is not installed"
+out=$(setup "$APP" no-such-file.sublime-package)
+assert_contains "$out" "could not be downloaded" "a failed download is a warning"
+assert_file_not_exists "$PC" "and installs nothing"
+out=$(setup "$APP")
+assert_contains "$out" "Package Control 4.2.8 installed" "the pinned file is installed into Installed Packages"
+assert_eq "$(cat "$PC")" "stand-in for the package" "as downloaded"
+assert_perm "$PC" "644" "readable like any other package"
+out=$(setup "$APP" pc.sublime-package "0000")
+assert_eq "$out" "" "a second run has nothing to do, whatever the pin says by then"
+# shellcheck disable=SC2016  # the pattern is the script's own text, variable name included
+assert_file_contains "$SETUP" 'releases/download/\$SUBLIME_PC_VERSION/' "the real download is a versioned release, not a file that changes under the pin"
+assert_eq "$(/usr/bin/grep -c -E '^SUBLIME_PC_SHA256="\$\{SUBLIME_PC_SHA256:-[0-9a-f]{64}\}"$' "$SETUP")" "1" "and its checksum is a full SHA-256"
+assert_eq "$(strict_json "$PKG/Package Control.sublime-settings" | jq -c .installed_packages)" '["MarkdownEditing","MarkdownPreview","rainbow_csv","Table Editor"]' "the Dotfiles package lists the packages Package Control is to fetch"
+
+# The health check says so when Package Control is missing
+health_sublime() { { SUBLIME_APP="$APP" bash "$ROOT/scripts/health-check.sh" 2>&1 || true; } | sed $'s/\x1b\\[[0-9;]*m//g' | /usr/bin/grep "Sublime Text Package Control" || true; }
+assert_contains "$(health_sublime)" "Sublime Text Package Control: installed" "the health check sees Package Control"
+mv "$PC" "$TEST_TMP/pc.aside"
+assert_contains "$(health_sublime)" "Sublime Text Package Control: not installed" "and warns when it is missing"
+mv "$TEST_TMP/pc.aside" "$PC"
+assert_eq "$({ bash "$ROOT/scripts/health-check.sh" 2>&1 || true; } | /usr/bin/grep -c "Sublime Text Package Control" || true)" "0" "and says nothing on a machine without the app"
 for f in install.sh update.sh bin/dotfiles-sync; do
     setup_line=$(/usr/bin/grep -n 'scripts/sublime-setup.sh' "$ROOT/$f" | head -1 | cut -d: -f1)
     link_line=$(/usr/bin/grep -n 'dotfiles_for_each_link ' "$ROOT/$f" | head -1 | cut -d: -f1)

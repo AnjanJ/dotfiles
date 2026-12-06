@@ -1,0 +1,19 @@
+// Packages this setup is written for: the Markdown syntax and preview,
+// the "CSV (Rainbow)" and "TSV (Rainbow)" syntaxes the settings in
+// Packages/User are named after, and the table editing inside Markdown.
+//
+// Package Control reads "installed_packages" from every package's own
+// Package Control.sublime-settings (all but Packages/User) and, when
+// Sublime Text starts, installs whichever of them is missing. So a new
+// machine has these after its first launch, with nothing to click, and a
+// name added here reaches every machine with the next pull. Sublime Text
+// and Package Control rewrite the file in Packages/User; they leave this
+// one alone. Names are the catalogue's: "rainbow_csv", not "Rainbow CSV".
+{
+	"installed_packages": [
+		"MarkdownEditing",
+		"MarkdownPreview",
+		"rainbow_csv",
+		"Table Editor"
+	]
+}

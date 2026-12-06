@@ -205,6 +205,21 @@ fi
 
 # Zed config links are covered by the managed-symlink sweep in section 5.
 
+# Sublime Text, where it is installed: its links are in the same sweep.
+# Package Control is what fetches the packages the setup is written for
+# (the list is in .config/sublime-text/Dotfiles/); without it Markdown,
+# CSV and TSV open as plain text.
+if [[ -d "${SUBLIME_APP:-/Applications/Sublime Text.app}" || -d "$HOME/Applications/Sublime Text.app" ]]; then
+    _st_data="$HOME/Library/Application Support/Sublime Text"
+    if [[ -f "$_st_data/Installed Packages/Package Control.sublime-package" || -d "$_st_data/Packages/Package Control" ]]; then
+        echo -e "${GREEN}✓${NC} Sublime Text Package Control: ${GREEN}installed${NC}"
+        PASSED=$((PASSED + 1))
+    else
+        echo -e "${YELLOW}⚠${NC} Sublime Text Package Control: ${YELLOW}not installed (run: dotfiles sync, or Tools → Install Package Control)${NC}"
+        WARNINGS=$((WARNINGS + 1))
+    fi
+fi
+
 # ============================================
 # 5. MANAGED SYMLINKS
 # ============================================

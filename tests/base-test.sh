@@ -46,6 +46,12 @@ export HOME="$TEST_TMP/home"
 # dark-mode/desktoppr/osascript.
 export DOTFILES_NO_APPEARANCE=1
 export DOTFILES_NO_BACKGROUND=1
+# scripts/sublime-setup.sh (run by install, update and sync) looks for the
+# Sublime Text app and, where it finds it, makes folders and downloads
+# Package Control. Aim it at a path that does not exist, so a suite does
+# the same on a machine with the app as on one without and never reaches
+# the network; the suites that test the step name their own app.
+export SUBLIME_APP="$TEST_TMP/not-installed/Sublime Text.app"
 mkdir -p "$HOME"
 
 _TEST_PASSED=0
