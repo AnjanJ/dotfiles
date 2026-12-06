@@ -59,13 +59,23 @@ _install_rendered() {
 # ── Editor settings: base file tracked, live file generated ──
 # Zed and VS Code have no include mechanism and both rewrite their own
 # settings file when a setting changes in-app. So the repo tracks
-# settings.base.json, `dotfiles theme` writes settings.json (gitignored)
-# next to it with the theme filled in, and before every render anything
-# that changed in the live file outside the theme keys is copied back
-# into the base. Theme switches never dirty the repo; in-app edits still
-# land in git. When nothing sits at the app's path yet, the link the
-# symlink map would have made is created here, so a fresh install whose
-# link step ran before the first render is not left without one.
+# settings.base.json and `dotfiles theme` writes settings.json (gitignored)
+# next to it with the theme filled in. Theme switches never dirty the
+# repo; in-app edits still land in git.
+#
+# Each render is a three-way merge against a copy of what was written last
+# time (kept in the state dir), as for the Claude Code settings:
+#   - what differs between the live file and that copy was changed in the
+#     app, so it is adopted into the base;
+#   - everything else takes the base's value, so a base pulled from another
+#     machine, or edited by hand, is not undone by a stale live file.
+# With no copy yet, the base stands in for it and every difference counts
+# as an in-app edit; a migration seeds the copy on machines set up before
+# the copies existed.
+#
+# When nothing sits at the app's path yet, the link the symlink map would
+# have made is created here, so a fresh install whose link step ran before
+# the first render is not left without one.
 
 # _link_generated <generated file> <app path>
 _link_generated() {
@@ -75,6 +85,25 @@ _link_generated() {
     ln -s "$src" "$dst"
 }
 
+# jq function for the Zed merge. Input: the base. A value that differs
+# between $live and $prev was changed in Zed and is adopted (dropped, if it
+# was deleted there); every other value stays as the base has it. Objects
+# are merged key by key, because most of Zed's settings sit under one
+# top-level key ("languages") that a pull and an in-app edit can both
+# touch; arrays and scalars are taken whole.
+# shellcheck disable=SC2016  # jq program: $prev, $live and $k are jq variables
+_THEME_JQ_MERGE3='
+def merge3($prev; $live):
+  reduce ((($live | keys_unsorted) + ($prev | keys_unsorted)) | unique[]) as $k (.;
+    if ($live | has($k)) and ($prev | has($k)) and $live[$k] == $prev[$k] then .
+    elif (($live | has($k)) | not) then del(.[$k])
+    elif has($k) and (.[$k] | type) == "object" and ($live[$k] | type) == "object" then
+      .[$k] |= merge3(
+        (if ($prev | has($k)) and ($prev[$k] | type) == "object" then $prev[$k] else {} end);
+        $live[$k])
+    else .[$k] = $live[$k] end);
+'
+
 # _render_zed_settings <zed theme name or empty> <light|dark> <font family>
 # Managed keys (.theme and .buffer_font_family) come from the pipeline;
 # the base keeps its own defaults for them across an adopt.
@@ -82,31 +111,50 @@ _render_zed_settings() {
     local zed_theme="$1" mode="$2" font="$3"
     local base="$DOTFILES_DIR/.config/zed/settings.base.json"
     local live="$DOTFILES_DIR/.config/zed/settings.json"
+    local rendered="$DOTFILES_STATE_DIR/zed-settings.rendered.json"
     [[ -f "$base" ]] || return 0
     if ! command -v jq &>/dev/null; then
         [[ -f "$live" ]] || cp "$base" "$live"
         _theme_warning "jq not installed: Zed settings copied without the theme"
         return 0
     fi
-    local tmp
+    local tmp have_live=false
     tmp=$(mktemp)
-    if [[ -f "$live" ]] && ! cmp -s <(jq -S 'del(.theme, .buffer_font_family)' "$live" 2>/dev/null) <(jq -S 'del(.theme, .buffer_font_family)' "$base"); then
-        if jq --slurpfile b "$base" '.theme = $b[0].theme | .buffer_font_family = $b[0].buffer_font_family' "$live" > "$tmp" 2>/dev/null; then
-            mv "$tmp" "$base"
-            _theme_success "Zed settings changed in Zed → adopted into .config/zed/settings.base.json"
+    if [[ -f "$live" ]]; then
+        if jq -e 'type == "object"' "$live" >/dev/null 2>&1; then
+            have_live=true
         else
             _theme_warning "Zed settings.json is not valid JSON; not adopted"
         fi
     fi
-    # The other mode's slot keeps its last value so "system" mode still
-    # has a pair; a first render takes the base file's defaults.
-    local src="$base"
-    [[ -f "$live" ]] && jq -e . "$live" >/dev/null 2>&1 && src="$live"
+    if [[ "$have_live" == true ]]; then
+        local prev="$base"
+        if [[ -f "$rendered" ]] && jq -e 'type == "object"' "$rendered" >/dev/null 2>&1; then
+            prev="$rendered"
+        fi
+        # shellcheck disable=SC2016  # jq program: $p and $l are jq variables
+        if jq --slurpfile l "$live" --slurpfile p "$prev" "$_THEME_JQ_MERGE3"'
+                merge3($p[0] | del(.theme, .buffer_font_family);
+                       $l[0] | del(.theme, .buffer_font_family))' "$base" > "$tmp" 2>/dev/null \
+            && ! cmp -s <(jq -S . "$tmp") <(jq -S . "$base"); then
+            # In place: the base keeps its mode, and mktemp's 0600 stays out of the repo
+            cat "$tmp" > "$base"
+            _theme_success "Zed settings changed in Zed → adopted into .config/zed/settings.base.json"
+        fi
+    fi
+    # The theme block comes from the live file, so the other mode's slot
+    # keeps its last value and "system" mode still has a pair; a first
+    # render takes the base file's defaults.
+    local theme_src="$base"
+    [[ "$have_live" == true ]] && theme_src="$live"
+    # shellcheck disable=SC2016  # jq program: $t, $theme, $mode and $font are jq variables
+    local keep_theme='(if ($t[0] | has("theme")) then .theme = $t[0].theme else . end)'
     if [[ -n "$zed_theme" && "$zed_theme" != "-" ]]; then
-        jq --arg theme "$zed_theme" --arg mode "$mode" --arg font "$font" \
-            '.theme.mode = $mode | .theme[$mode] = $theme | .buffer_font_family = $font' "$src" > "$tmp"
+        jq --slurpfile t "$theme_src" --arg theme "$zed_theme" --arg mode "$mode" --arg font "$font" \
+            "$keep_theme"' | .theme.mode = $mode | .theme[$mode] = $theme | .buffer_font_family = $font' "$base" > "$tmp"
     else
-        jq --arg font "$font" '.buffer_font_family = $font' "$src" > "$tmp"
+        jq --slurpfile t "$theme_src" --arg font "$font" \
+            "$keep_theme"' | .buffer_font_family = $font' "$base" > "$tmp"
     fi
     if [[ ! -f "$live" ]] || ! cmp -s "$tmp" "$live"; then
         mv "$tmp" "$live"
@@ -114,23 +162,60 @@ _render_zed_settings() {
         [[ -n "$zed_theme" && "$zed_theme" != "-" ]] && _theme_success "Zed → $zed_theme ($mode)"
     fi
     rm -f "$tmp"
+    mkdir -p "$DOTFILES_STATE_DIR"
+    cp "$live" "$rendered"
     _link_generated "$live" "$HOME/.config/zed/settings.json"
+}
+
+# _vscode_placeholders: stdin to stdout, with the two managed lines put
+# back to the placeholders the base carries, so a rendered file can be
+# compared with the base and adopted into it.
+_vscode_placeholders() {
+    sed 's/"workbench\.colorTheme": *"[^"]*"/"workbench.colorTheme": "{{ vscode_theme }}"/; s/"editor\.fontFamily": *"[^"]*"/"editor.fontFamily": "{{ font_family }}"/'
 }
 
 # _render_vscode_settings <vscode theme name or empty> <font family>
 # VS Code's file is JSONC (comments, trailing commas), so this works on
 # lines: the base carries "workbench.colorTheme": "{{ vscode_theme }}"
-# and "editor.fontFamily": "{{ font_family }}".
+# and "editor.fontFamily": "{{ font_family }}", and the three-way merge is
+# git's line merge. When VS Code and the base changed the same lines, the
+# base is kept and the VS Code version is set aside, since a half-merged
+# JSONC file would be worse than either.
 _render_vscode_settings() {
     local vscode_theme="$1" font="$2"
     local base="$DOTFILES_DIR/.config/vscode/settings.base.json"
     local live="$DOTFILES_DIR/.config/vscode/settings.json"
+    local rendered="$DOTFILES_STATE_DIR/vscode-settings.rendered.json"
+    local conflict="$DOTFILES_STATE_DIR/vscode-settings.conflict.json"
     [[ -f "$base" ]] || return 0
-    local placeholder='"workbench.colorTheme": "{{ vscode_theme }}"'
-    local font_placeholder='"editor.fontFamily": "{{ font_family }}"'
-    if [[ -f "$live" ]] && ! cmp -s <(grep -vE '"(workbench\.colorTheme|editor\.fontFamily)"' "$live") <(grep -vE '"(workbench\.colorTheme|editor\.fontFamily)"' "$base"); then
-        sed 's/"workbench\.colorTheme": *"[^"]*"/'"$placeholder"'/; s/"editor\.fontFamily": *"[^"]*"/'"$font_placeholder"'/' "$live" > "$base"
-        _theme_success "VS Code settings changed in VS Code → adopted into .config/vscode/settings.base.json"
+    local adopted="VS Code settings changed in VS Code → adopted into .config/vscode/settings.base.json"
+    if [[ -f "$live" ]]; then
+        local live_n prev_n merged
+        live_n=$(mktemp)
+        prev_n=$(mktemp)
+        merged=$(mktemp)
+        _vscode_placeholders < "$live" > "$live_n"
+        if [[ -f "$rendered" ]]; then
+            _vscode_placeholders < "$rendered" > "$prev_n"
+        else
+            cp "$base" "$prev_n"
+        fi
+        if cmp -s "$live_n" "$prev_n"; then
+            :   # untouched in VS Code: the base stands, a pulled change included
+        elif cmp -s "$base" "$prev_n"; then
+            cat "$live_n" > "$base"
+            _theme_success "$adopted"
+        elif git merge-file -p "$base" "$prev_n" "$live_n" > "$merged" 2>/dev/null; then
+            if ! cmp -s "$merged" "$base"; then
+                cat "$merged" > "$base"
+                _theme_success "$adopted"
+            fi
+        else
+            mkdir -p "$DOTFILES_STATE_DIR"
+            cp "$live" "$conflict"
+            _theme_warning "VS Code settings changed in VS Code and in settings.base.json on the same lines: the base is kept, the VS Code version is saved in $conflict"
+        fi
+        rm -f "$live_n" "$prev_n" "$merged"
     fi
     if [[ -z "$vscode_theme" || "$vscode_theme" == "-" ]]; then
         # Keep whatever the live file already selects; a first render
@@ -147,6 +232,8 @@ _render_vscode_settings() {
         _theme_success "VS Code → $vscode_theme"
     fi
     rm -f "$tmp"
+    mkdir -p "$DOTFILES_STATE_DIR"
+    cp "$live" "$rendered"
     _link_generated "$live" "$HOME/Library/Application Support/Code/User/settings.json"
 }
 

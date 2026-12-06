@@ -17,7 +17,7 @@
 #   - LOCAL_KEYS never enter the base and are kept in the live file as they
 #     are.
 # With no copy yet (first run), every difference counts as a Claude Code
-# edit, which is how the Zed and VS Code bases adopt too.
+# edit. The Zed and VS Code renders in apply-theme.sh follow the same rules.
 #
 # Usage: claude-settings.sh [--quiet]
 # Overrides for tests: DOTFILES_DIR, DOTFILES_STATE_DIR.

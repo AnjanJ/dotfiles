@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Theme system — render, overrides, atomic swap, render lock, palette preview, failure leaves previous theme, editor settings generated from `settings.base.json` with in-app edits adopted, scaffolding, light-theme mode outputs and the macOS appearance switch
+# doc: Theme system — render, overrides, atomic swap, render lock, palette preview, failure leaves previous theme, editor settings generated from `settings.base.json` by a three-way merge (in-app edits adopted, a pulled base not undone by a stale live file, both sides changing, a VS Code conflict set aside) and the migration that seeds its comparison copies, scaffolding, light-theme mode outputs and the macOS appearance switch
 
 # ============================================
 # THEME SYSTEM TEST SUITE
@@ -202,6 +202,142 @@ VALID_THEMES+=("plain")
 set +e; apply_theme "plain" "true" >/dev/null 2>&1; set -e
 assert_eq "$(jq -r .theme.dark "$MOCK_DOTFILES/.config/zed/settings.json")" "Aura Soft Dark" "empty zed_theme keeps the previous Zed theme"
 assert_file_contains "$MOCK_DOTFILES/.config/vscode/settings.json" '"workbench.colorTheme": "Aura Dark"' "empty vscode_theme keeps the previous VS Code theme"
+
+teardown_theme_sandbox
+echo ""
+
+# ── Test 2c: Three-way merge between the base, the live file and the last render ──
+section "Test 2c: A pulled base is not undone by a stale live file"
+setup_theme_sandbox
+load_theme_functions
+mkdir -p "$TEST_HOME/.config/zed" "$TEST_HOME/Library/Application Support/Code/User"
+ZB="$MOCK_DOTFILES/.config/zed/settings.base.json"; ZL="$MOCK_DOTFILES/.config/zed/settings.json"
+VB="$MOCK_DOTFILES/.config/vscode/settings.base.json"; VL="$MOCK_DOTFILES/.config/vscode/settings.json"
+ZCOPY="$DOTFILES_STATE_DIR/zed-settings.rendered.json"; VCOPY="$DOTFILES_STATE_DIR/vscode-settings.rendered.json"
+render_editors() { _render_zed_settings "Aura Soft Dark" dark "Fira Code"; _render_vscode_settings "Aura Dark" "Fira Code"; }
+zedit() { jq "$1" "$2" > "$TEST_HOME/z.tmp" && cat "$TEST_HOME/z.tmp" > "$2"; }
+
+echo '{"theme": {"mode": "dark", "dark": "old-theme"}, "tab_size": 2, "languages": {"Ruby": {"tab_size": 2}}}' > "$ZB"
+printf '{\n  "workbench.colorTheme": "{{ vscode_theme }}",\n  // a comment, so this is JSONC\n  "editor.fontSize": 18,\n  "a": 1,\n  "b": 2,\n  "c": 3,\n  "d": 4,\n  "e": 5,\n  "f": 6,\n  "editor.tabSize": 2,\n}\n' > "$VB"
+render_editors >/dev/null
+assert_file_exists "$ZCOPY" "a copy of the rendered Zed settings is kept in the state dir"
+assert_file_exists "$VCOPY" "and one of the VS Code settings"
+
+# What a pull does: the base changes, the live file is the old render
+zedit '.languages.CSV = {"remove_trailing_whitespace_on_save": false}' "$ZB"
+sed -i '' 's/"a": 1,/"a": 1,\n  "pulled": true,/' "$VB"
+out=$(render_editors)
+assert_not_contains "$out" "adopted" "an unchanged live file is not taken for an in-app edit"
+assert_eq "$(jq -c .languages.CSV "$ZB")" '{"remove_trailing_whitespace_on_save":false}' "a pulled Zed setting stays in the base"
+assert_eq "$(jq -c .languages.CSV "$ZL")" '{"remove_trailing_whitespace_on_save":false}' "and reaches Zed"
+assert_file_contains "$VB" '"pulled": true' "a pulled VS Code setting stays in the base"
+assert_file_contains "$VL" '"pulled": true' "and reaches VS Code"
+assert_file_contains "$VL" '"workbench.colorTheme": "Aura Dark"' "with the theme still filled in"
+
+# Both sides between two renders: different settings under the same key in
+# Zed, lines apart in VS Code
+zedit '.languages.TSV = {"hard_tabs": true} | .tab_size = 8' "$ZB"
+zedit '.languages.Ruby.hard_tabs = true | .new_key = "from-zed"' "$ZL"
+sed -i '' 's/"a": 1,/"a": 10,/' "$VB"
+sed -i '' 's/"editor.tabSize": 2/"editor.tabSize": 4/' "$VL"
+out=$(render_editors)
+assert_contains "$out" "Zed settings changed in Zed" "the in-app Zed edit is reported"
+assert_eq "$(jq -c '[.languages.TSV.hard_tabs, .tab_size, .languages.Ruby.hard_tabs, .new_key, .languages.CSV != null]' "$ZB")" '[true,8,true,"from-zed",true]' "the Zed base holds the pulled settings and the in-app ones"
+assert_eq "$(jq -c '[.languages.TSV.hard_tabs, .tab_size, .languages.Ruby.hard_tabs, .new_key]' "$ZL")" '[true,8,true,"from-zed"]' "and so does the generated file"
+assert_eq "$(jq -r .theme.dark "$ZB")" "old-theme" "the base keeps its default theme block"
+assert_file_contains "$VB" '"a": 10,' "the VS Code base keeps the pulled line"
+assert_file_contains "$VB" '"editor.tabSize": 4' "and gains the in-app one"
+assert_file_contains "$VB" '"workbench.colorTheme": "{{ vscode_theme }}"' "with the theme placeholder kept"
+assert_file_contains "$VB" '// a comment' "and its comments"
+
+# The same setting on both sides: Zed's value is the newer intent
+zedit '.tab_size = 3' "$ZB"
+zedit '.tab_size = 5 | del(.new_key)' "$ZL"
+render_editors >/dev/null
+assert_eq "$(jq -r .tab_size "$ZB")" "5" "a setting changed on both sides takes the in-app value"
+assert_eq "$(jq 'has("new_key")' "$ZB")" "false" "a setting deleted in Zed is dropped from the base"
+
+# The same line on both sides in VS Code: no safe line merge
+sed -i '' 's/"b": 2,/"b": 20,/' "$VB"
+sed -i '' 's/"b": 2,/"b": 22,/' "$VL"
+out=$(render_editors)
+assert_contains "$out" "on the same lines" "a VS Code conflict is reported"
+assert_file_contains "$VB" '"b": 20,' "the base is kept"
+assert_file_contains "$VL" '"b": 20,' "and rendered"
+assert_file_contains "$DOTFILES_STATE_DIR/vscode-settings.conflict.json" '"b": 22,' "the VS Code version is set aside, not lost"
+assert_file_not_contains "$VB" '<<<<<<<' "no conflict markers reach the base"
+
+# A machine with no copy yet: the base stands in, as before the copies
+rm -f "$ZCOPY" "$VCOPY"
+zedit '.legacy = 1' "$ZL"
+sed -i '' 's/"editor.fontSize": 18/"editor.fontSize": 20/' "$VL"
+render_editors >/dev/null
+assert_eq "$(jq -r .legacy "$ZB")" "1" "with no copy, a difference in Zed's file is adopted"
+assert_file_contains "$VB" '"editor.fontSize": 20' "and one in VS Code's"
+
+# A live file Zed left unparseable is not merged into anything
+cp "$ZB" "$TEST_HOME/zed-base-before"
+echo '{ not json' > "$ZL"
+out=$(render_editors)
+assert_contains "$out" "not valid JSON" "invalid Zed JSON is reported"
+assert_succeeds "the base is untouched" cmp -s "$TEST_HOME/zed-base-before" "$ZB"
+assert_eq "$(jq -r .tab_size "$ZL")" "5" "and the live file is rendered again from the base"
+
+teardown_theme_sandbox
+echo ""
+
+# ── Test 2d: The migration on a machine set up before the copies existed ──
+section "Test 2d: The migration seeds the copies so a pull is not undone once"
+setup_theme_sandbox
+load_theme_functions
+MIG=$(ls "$REAL_DOTFILES_DIR"/migrations/*-editor-settings-three-way.sh)
+O="$TEST_HOME/origin"; M="$TEST_HOME/machine"; MSTATE="$TEST_HOME/mstate"
+commit() { git -C "$O" add -A && git -C "$O" -c user.name=t -c user.email=t@example.com commit -q -m "$1"; }
+on_machine() { local DOTFILES_DIR="$M" DOTFILES_STATE_DIR="$MSTATE"; "$@"; }
+git init -q -b main "$O"
+mkdir -p "$O/.config/zed" "$O/.config/vscode" "$O/migrations"
+echo '{"theme": {"mode": "dark", "dark": "old-theme"}, "tab_size": 2}' > "$O/.config/zed/settings.base.json"
+printf '{\n  "workbench.colorTheme": "{{ vscode_theme }}",\n  "editor.fontSize": 18,\n  "a": 1,\n  "b": 2,\n  "c": 3,\n  "d": 4,\n  "e": 5,\n}\n' > "$O/.config/vscode/settings.base.json"
+commit old
+git clone -q "$O" "$M"
+# The machine rendered from the old base before any copy was kept, and a
+# setting was then changed in each app.
+on_machine _render_zed_settings "Aura Soft Dark" dark "Fira Code" >/dev/null
+on_machine _render_vscode_settings "Aura Dark" "Fira Code" >/dev/null
+rm -rf "$MSTATE"
+jq '.in_app = true' "$M/.config/zed/settings.json" > "$TEST_HOME/z.tmp" && cat "$TEST_HOME/z.tmp" > "$M/.config/zed/settings.json"
+sed -i '' 's/"e": 5,/"e": 50,/' "$M/.config/vscode/settings.json"
+# Upstream: the migration arrives, and later commits change both bases
+cp "$MIG" "$O/migrations/"
+commit "three-way merge"
+jq '.languages.CSV = {"hard_tabs": true}' "$O/.config/zed/settings.base.json" > "$TEST_HOME/z.tmp" && cat "$TEST_HOME/z.tmp" > "$O/.config/zed/settings.base.json"
+sed -i '' 's/"a": 1,/"a": 1,\n  "pulled": true,/' "$O/.config/vscode/settings.base.json"
+commit "new settings"
+git -C "$M" pull -q origin main
+out=$(DOTFILES_DIR="$M" DOTFILES_STATE_DIR="$MSTATE" bash "$M/migrations/$(basename "$MIG")")
+assert_contains "$out" "seeded zed-settings.rendered.json from the base before this update" "the Zed copy is seeded from the base the live file came from"
+assert_contains "$out" "seeded vscode-settings.rendered.json from the base before this update" "and the VS Code copy"
+on_machine _render_zed_settings "Aura Soft Dark" dark "Fira Code" >/dev/null
+on_machine _render_vscode_settings "Aura Dark" "Fira Code" >/dev/null
+assert_eq "$(jq -c .languages.CSV "$M/.config/zed/settings.base.json")" '{"hard_tabs":true}' "the pulled Zed setting survives the first render"
+assert_eq "$(jq -c .languages.CSV "$M/.config/zed/settings.json")" '{"hard_tabs":true}' "and reaches Zed"
+assert_eq "$(jq -r .in_app "$M/.config/zed/settings.base.json")" "true" "the setting changed in Zed before the pull is still adopted"
+assert_file_contains "$M/.config/vscode/settings.base.json" '"pulled": true' "the pulled VS Code setting survives too"
+assert_file_contains "$M/.config/vscode/settings.base.json" '"e": 50,' "and the one changed in VS Code is adopted"
+out=$(DOTFILES_DIR="$M" DOTFILES_STATE_DIR="$MSTATE" bash "$M/migrations/$(basename "$MIG")")
+assert_eq "$out" "" "a second run finds the copies and does nothing"
+
+# Without history to ask, the live file is the copy: the pulled base wins
+P="$TEST_HOME/plain"; PSTATE="$TEST_HOME/pstate"
+mkdir -p "$P/.config/zed" "$P/migrations"
+cp "$MIG" "$P/migrations/"
+echo '{"tab_size": 2}' > "$P/.config/zed/settings.json"
+echo '{"tab_size": 2, "pulled": true}' > "$P/.config/zed/settings.base.json"
+out=$(DOTFILES_DIR="$P" DOTFILES_STATE_DIR="$PSTATE" bash "$P/migrations/$(basename "$MIG")")
+assert_contains "$out" "seeded zed-settings.rendered.json from .config/zed/settings.json" "outside a git checkout the copy is the live file"
+assert_not_contains "$out" "vscode" "an editor with no live file is skipped"
+( DOTFILES_DIR="$P"; DOTFILES_STATE_DIR="$PSTATE"; _render_zed_settings "" dark "Fira Code" >/dev/null )
+assert_eq "$(jq -r .pulled "$P/.config/zed/settings.base.json")" "true" "and the base is still not undone"
 
 teardown_theme_sandbox
 echo ""
