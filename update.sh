@@ -14,8 +14,9 @@
 #      (rebuilding bat's theme cache when the new bat refuses the old one) &
 #      snapshot diff (preserves organized Brewfile)
 #   3. Refresh symlinks, run pending migrations, render the Claude Code
-#      settings from the tracked base, and render the current theme again
-#      so generated files (editor settings included) follow what was pulled
+#      settings from the tracked base, render the current theme again so
+#      generated files (editor settings included) follow what was pulled,
+#      and move Neovim's plugins to a pulled lazy-lock.json
 #   4. Upgrade mise tools (config auto-syncs via symlink)
 #   5. Restart only what was marked (dotfiles restart --pending), run hooks
 #   6. Commit & push package changes (Brewfile, mise config, homebrew-tap/)
@@ -219,6 +220,13 @@ for _component in aerospace sketchybar borders; do
         print_success "$_component config changed — will restart in step 5"
     fi
 done
+
+# A pulled lazy-lock.json means the Neovim plugins were updated on another
+# machine (or pinned for the first time): step 3 moves this one to it.
+_nvim_lock_pulled=false
+if [[ -n "$(git diff --name-only "$_before_pull" HEAD -- .config/nvim/lazy-lock.json 2>/dev/null || true)" ]]; then
+    _nvim_lock_pulled=true
+fi
 
 # Restore stashed changes immediately after pull
 if [[ "$DID_STASH" == true ]]; then
@@ -467,6 +475,14 @@ if [[ -d "$DOTFILES_DIR/themes/_templates" ]]; then
     else
         print_warning "Theme not rendered (try: dotfiles theme)"
     fi
+fi
+
+# Neovim's plugins follow the lockfile step 1 pulled (see the note there).
+# Only then: a lockfile changed on this machine by :Lazy update is this
+# machine's to commit, not something to undo.
+if [[ "$_nvim_lock_pulled" == true ]]; then
+    print_step "Neovim plugins: moving to the pulled lazy-lock.json..."
+    bash "$DOTFILES_DIR/scripts/nvim-plugins.sh" restore || true
 fi
 
 # ============================================

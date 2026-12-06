@@ -144,6 +144,8 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 - `vz` opens `.zshrc`, `vze` opens `.zshrc-terminal-enhancements`
 - `:A` in a Rails file jumps to the test (vim-rails)
 - `:Emodel user` jumps to User model, `:Econtroller users` to controller
+- Plugins are pinned: `.config/nvim/lazy-lock.json` is tracked and names the commit of every plugin, so each machine has the same ones. `install.sh` installs them at those commits without opening Neovim. To update, run `:Lazy update`, use it for a while, and commit the lockfile; the other machines move to it at their next `dotfiles update` or `dotfiles sync`. `dotfiles health` warns when the installed plugins are not at the locked commits (`:Lazy restore` puts them back)
+- All five themes' Neovim plugins are installed and only the active one is loaded, so `dotfiles theme` switches Neovim without a download
 
 ### VS Code (GUI IDE)
 **What**: Microsoft's editor with 110 extensions installed.

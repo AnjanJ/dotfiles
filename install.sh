@@ -780,8 +780,17 @@ _CURRENT_STEP="Step 7: Neovim"
 echo ""
 print_step "Step 7: Setting up Neovim..."
 
-# AstroNvim will auto-install on first launch
-print_success "Neovim configuration linked (plugins will install on first launch)"
+# The plugins come from lazy.nvim, at the commits .config/nvim/lazy-lock.json
+# names. One headless start installs them now (about a minute, over the
+# network), so every machine holds the same plugin versions and the first
+# real launch opens an editor rather than an installer. Language servers
+# and treesitter parsers still install themselves on that first launch.
+if command -v nvim &>/dev/null; then
+    bash "$DOTFILES_DIR/scripts/nvim-plugins.sh" restore || true
+    print_success "Neovim configuration linked"
+else
+    print_success "Neovim configuration linked (Neovim itself is in the editors group, not installed here)"
+fi
 
 # ============================================
 # 7b. SET UP AI CLI (llm + ollama)
@@ -994,9 +1003,10 @@ echo "📋 Next Steps:"
 echo ""
 echo "1. Restart your terminal or run: exec \$SHELL -l"
 echo ""
-echo "2. Open Neovim to install plugins:"
+echo "2. Open Neovim once:"
 echo "   nvim"
-echo "   (AstroNvim will auto-install)"
+echo "   (plugins are already installed at the commits in lazy-lock.json;"
+echo "    language servers and syntax parsers install on this first launch)"
 echo ""
 echo "3. Start Aerospace (will start on next login):"
 echo "   aerospace reload"

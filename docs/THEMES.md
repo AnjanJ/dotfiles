@@ -30,7 +30,9 @@ themes/
     ├── colors.toml               # THE palette (same keys as Omarchy themes)
     ├── theme.conf                # what a palette can't say: editor theme names, bat theme
     ├── manual-instructions.txt   # printed after applying: the Slack, browser, Telegram, Raycast steps
-    ├── nvim/<name>-theme.lua     # optional lazy.nvim spec; without one the _shared fallback is used
+    ├── nvim/<name>-theme.lua     # optional lazy.nvim spec; without one the _shared fallback is used.
+    │                             # Every theme's plugin is installed on every machine (only the active
+    │                             # one loads), so a new spec also means committing .config/nvim/lazy-lock.json
     ├── overrides/                # optional hand-written file replacing a template's output
     ├── backgrounds/              # optional desktop pictures (a gradient is generated otherwise)
     └── bat/ zed/ warp/ xcode/ sublime-text/ telegram/   # optional per-app assets

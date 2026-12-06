@@ -53,12 +53,19 @@ if [[ "$DRY_RUN" == true ]]; then
         echo "  Already up to date"
     fi
 else
+    _before_pull=$(git rev-parse HEAD 2>/dev/null || true)
     PULL_OUTPUT=$(git pull origin main 2>&1)
     if [[ "$PULL_OUTPUT" == *"Already up to date"* ]]; then
         print_success "Already up to date"
     else
         print_success "Pulled latest changes"
         CHANGES=$((CHANGES + 1))
+    fi
+    # A pulled lazy-lock.json means the Neovim plugins were updated on
+    # another machine: move this one to the same commits.
+    if [[ -n "$_before_pull" && -n "$(git diff --name-only "$_before_pull" HEAD -- .config/nvim/lazy-lock.json 2>/dev/null || true)" ]]; then
+        print_step "Neovim plugins: moving to the pulled lazy-lock.json..."
+        bash "$DOTFILES_DIR/scripts/nvim-plugins.sh" restore || true
     fi
 fi
 

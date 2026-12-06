@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Neovim — `.config/nvim`: the config tracks AstroNvim `^7`, treesitter is configured through AstroCore (where v6 and later read it) and not through options nvim-treesitter ignores, no call Neovim 0.12 deprecates is left, the incremental-selection keys are kept on the built-in, and every Lua file parses
+# doc: Neovim — `.config/nvim`: the config tracks AstroNvim `^7`, treesitter is configured through AstroCore (where v6 and later read it) and not through options nvim-treesitter ignores, no call Neovim 0.12 deprecates is left, the incremental-selection keys are kept on the built-in, every Lua file parses, every bundled theme's plugin is in the spec whatever theme is active (so the lockfile is the same on every machine), `lazy-lock.json` is tracked and pins the plugins, and `scripts/nvim-plugins.sh` reports drift from it and restores to it with a stubbed `nvim` (only for this repo's config, within a time limit, never failing its caller)
 # ============================================
 # NEOVIM SUITE — .config/nvim
 # ============================================
@@ -93,3 +93,117 @@ LUA
 else
     pass "nvim is not installed here; the parse check is left to a machine that has it"
 fi
+
+section "the plugin set does not depend on the theme"
+# lazy.nvim drops a plugin that is not in the spec from the lockfile, so
+# the theme a machine is on must not change which plugins the spec names.
+if command -v nvim >/dev/null 2>&1; then
+    cat > "$TEST_TMP/theme-spec.lua" <<'LUA'
+-- arg[1]: theme.lua, arg[2]: the active theme's spec file ("" for none)
+local home = os.getenv "HOME"
+vim.fn.mkdir(home .. "/.local/state/dotfiles/current/theme", "p")
+local state = home .. "/.local/state/dotfiles/current/theme/nvim.lua"
+if arg[2] ~= "" then
+  local fh = io.open(state, "w")
+  fh:write(string.format("return { plugin_spec = %q }\n", arg[2]))
+  fh:close()
+else
+  os.remove(state)
+end
+local names, eager = {}, {}
+for _, plugin in ipairs(dofile(arg[1])) do
+  if type(plugin[1]) == "string" then
+    names[#names + 1] = plugin[1]
+    if plugin.lazy == false then eager[#eager + 1] = plugin[1] end
+  end
+end
+table.sort(names)
+table.sort(eager)
+io.stdout:write(table.concat(names, " ") .. " | loaded at start: " .. table.concat(eager, " ") .. "\n")
+LUA
+    theme_spec() { nvim --clean --headless -l "$TEST_TMP/theme-spec.lua" "$NVIM/lua/plugins/theme.lua" "$1" 2>&1; }
+    all="RRethy/base16-nvim baliestri/aura-theme catppuccin/nvim folke/tokyonight.nvim kepano/flexoki-neovim"
+    assert_eq "$(theme_spec "$ROOT/themes/aura/nvim/aura-theme.lua")" "$all | loaded at start: baliestri/aura-theme" "on aura: every bundled theme's plugin is in the spec, only aura's loads"
+    assert_eq "$(theme_spec "$ROOT/themes/tokyo-night/nvim/tokyo-night-theme.lua")" "$all | loaded at start: folke/tokyonight.nvim" "on tokyo-night: the same plugins, only tokyonight loads"
+    assert_eq "$(theme_spec "$ROOT/themes/_shared/nvim/dotfiles-theme.lua")" "$all | loaded at start: RRethy/base16-nvim" "on a palette-only theme: the same plugins again"
+    assert_eq "$(theme_spec "")" "$all | loaded at start: " "with no theme rendered yet: the same plugins, none loaded"
+else
+    pass "nvim is not installed here; the theme spec check is left to a machine that has it"
+fi
+
+section "plugins follow the tracked lockfile"
+# scripts/nvim-plugins.sh against a stand-in for lazy.nvim's plugin
+# directory (two small repositories) and a stand-in `nvim`. The real
+# restore downloads some sixty plugins, so no suite runs it.
+require_command jq
+SCRIPT="$ROOT/scripts/nvim-plugins.sh"
+LOCK="$NVIM/lazy-lock.json"
+assert_eq "$(cd "$ROOT" && git check-ignore -q .config/nvim/lazy-lock.json && echo ignored || echo tracked)" "tracked" "lazy-lock.json is not gitignored"
+assert_eq "$(jq -r 'type' "$LOCK" 2>/dev/null)" "object" "it is JSON"
+assert_eq "$(jq -r '."nvim-treesitter".branch' "$LOCK")" "main" "it pins nvim-treesitter on the branch AstroNvim v6 and later use"
+for plugin in AstroNvim astrocore lazy.nvim render-markdown.nvim csvview.nvim; do
+    assert_eq "$(jq -r --arg p "$plugin" '.[$p].commit | test("^[0-9a-f]{40}$")' "$LOCK")" "true" "$plugin is pinned to a full commit"
+done
+
+FAKE="$TEST_TMP/repo"
+LAZY="$HOME/.local/share/nvim/lazy"
+STUB="$TEST_TMP/stub"
+CALLS="$TEST_TMP/nvim-calls.log"
+mkdir -p "$FAKE/.config/nvim" "$FAKE/scripts" "$LAZY" "$STUB" "$HOME/.config"
+cp "$SCRIPT" "$FAKE/scripts/"
+: > "$CALLS"
+mk_plugin() {
+    git init -q -b main "$LAZY/$1"
+    git -C "$LAZY/$1" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m one
+    git -C "$LAZY/$1" rev-parse HEAD
+}
+alpha=$(mk_plugin alpha)
+beta=$(mk_plugin beta)
+write_lock() { printf '{\n  "alpha": { "branch": "main", "commit": "%s" },\n  "beta": { "branch": "main", "commit": "%s" }%s\n}\n' "$alpha" "$beta" "${1:-}" > "$FAKE/.config/nvim/lazy-lock.json"; }
+write_lock
+plugins() { PATH="$STUB:$PATH" DOTFILES_DIR="$FAKE" DOTFILES_STATE_DIR="$TEST_TMP/state" /bin/bash "$FAKE/scripts/nvim-plugins.sh" "$@" 2>&1; }
+# base-test.sh sets DOTFILES_NO_NVIM_PLUGINS for every suite; these runs are the ones under test
+restore() { env -u DOTFILES_NO_NVIM_PLUGINS PATH="$STUB:$PATH" DOTFILES_DIR="$FAKE" DOTFILES_STATE_DIR="$TEST_TMP/state" /bin/bash "$FAKE/scripts/nvim-plugins.sh" restore "$@" 2>&1; }
+cat > "$STUB/nvim" <<STUBEOF
+#!/bin/bash
+echo "nvim \$*" >> "$CALLS"
+[[ -n "\${NVIM_STALL:-}" ]] && sleep 30
+exit 0
+STUBEOF
+chmod +x "$STUB/nvim"
+
+assert_eq "$(plugins drift)" "" "plugins at their locked commits show no drift"
+git -C "$LAZY/beta" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m two
+write_lock ',
+  "gamma": { "branch": "main", "commit": "0123456789abcdef0123456789abcdef01234567" }'
+out=$(plugins drift)
+assert_contains "$out" "beta $(git -C "$LAZY/beta" rev-parse --short=7 HEAD) != ${beta:0:7}" "a plugin that moved off its locked commit is named with both commits"
+assert_contains "$out" "gamma missing" "and one that is not installed"
+assert_not_contains "$out" "alpha" "one that matches is not"
+
+out=$(plugins restore)
+assert_eq "$out" "" "restore does nothing under DOTFILES_NO_NVIM_PLUGINS, which every suite sets"
+out=$(restore)
+assert_eq "$out$(cat "$CALLS")" "" "nor where ~/.config/nvim is not this repo's config"
+ln -s "$FAKE/.config/nvim" "$HOME/.config/nvim"
+rc=0
+out=$(restore) || rc=$?
+assert_eq "$rc" "0" "restore never fails its caller"
+assert_file_contains "$CALLS" '^nvim --headless +Lazy! restore +qa$' "with the config linked, Neovim is started headless to restore"
+assert_contains "$out" "2 of 3 are not at their locked commit" "what is still off the lockfile afterwards is counted"
+assert_contains "$out" "gamma missing" "and listed"
+assert_file_exists "$TEST_TMP/state/nvim-restore.log" "the run's own output is kept in the state dir"
+write_lock
+git -C "$LAZY/beta" reset -q --hard "$beta"
+assert_contains "$(restore)" "all 2 at the commits in lazy-lock.json" "a restore that lands on the lockfile says so"
+started=$SECONDS
+out=$(NVIM_STALL=1 restore --timeout 1)
+assert_contains "$out" "still installing after 1s" "a run that does not finish is stopped at the timeout"
+assert_eq "$(( SECONDS - started < 10 ))" "1" "without waiting it out"
+
+section "who runs the restore"
+assert_file_contains "$ROOT/install.sh" 'scripts/nvim-plugins.sh" restore' "install.sh installs the plugins at their locked commits"
+assert_file_contains "$ROOT/update.sh" 'scripts/nvim-plugins.sh" restore' "update.sh follows a pulled lockfile"
+assert_file_contains "$ROOT/bin/dotfiles-sync" 'scripts/nvim-plugins.sh" restore' "so does dotfiles sync"
+assert_file_contains "$ROOT/update.sh" '_nvim_lock_pulled' "update.sh restores only when the pull changed the lockfile"
+assert_succeeds "the script parses under /bin/bash 3.2" /bin/bash -n "$SCRIPT"

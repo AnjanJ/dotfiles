@@ -52,6 +52,10 @@ export DOTFILES_NO_BACKGROUND=1
 # the same on a machine with the app as on one without and never reaches
 # the network; the suites that test the step name their own app.
 export SUBLIME_APP="$TEST_TMP/not-installed/Sublime Text.app"
+# scripts/nvim-plugins.sh (run by install, and by update and sync after a
+# pulled lockfile) starts Neovim to download some sixty plugins. No suite
+# should, so it is told not to; the suite that tests it stubs nvim.
+export DOTFILES_NO_NVIM_PLUGINS=1
 mkdir -p "$HOME"
 
 _TEST_PASSED=0

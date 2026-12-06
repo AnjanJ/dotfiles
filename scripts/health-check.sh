@@ -203,6 +203,19 @@ else
     WARNINGS=$((WARNINGS + 1))
 fi
 
+# The plugins are meant to sit at the commits the tracked lockfile names,
+# so every machine has the same ones.
+if [ -d ~/.local/share/nvim/lazy ] && [ -f "$DOTFILES_DIR/.config/nvim/lazy-lock.json" ] && command -v jq >/dev/null 2>&1; then
+    _nvim_drift=$(bash "$DOTFILES_DIR/scripts/nvim-plugins.sh" drift 2>/dev/null || true)
+    if [[ -z "$_nvim_drift" ]]; then
+        echo -e "${GREEN}✓${NC} Neovim plugins: ${GREEN}at the commits in lazy-lock.json${NC}"
+        PASSED=$((PASSED + 1))
+    else
+        echo -e "${YELLOW}⚠${NC} Neovim plugins: ${YELLOW}$(grep -c . <<< "$_nvim_drift") not at their locked commit (in Neovim: :Lazy restore; after a :Lazy update, commit lazy-lock.json)${NC}"
+        WARNINGS=$((WARNINGS + 1))
+    fi
+fi
+
 # Zed config links are covered by the managed-symlink sweep in section 5.
 
 # Sublime Text, where it is installed: its links are in the same sweep.

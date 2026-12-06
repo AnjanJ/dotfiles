@@ -9,7 +9,6 @@
 ._*
 
 # Neovim
-.config/nvim/lazy-lock.json
 .config/nvim/.luarc.json
 .config/nvim/plugin/
 *.bak

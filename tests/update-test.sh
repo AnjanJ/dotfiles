@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
 # shellcheck disable=SC2034
 
 # ============================================
@@ -525,6 +525,36 @@ test_37m_theme_rendered_after_pull() {
     rm -f "$HOME/.dotfiles-theme"
 }
 
+test_37n_pulled_lockfile_moves_nvim_plugins() {
+    echo ""
+    section "Test 37n: a pulled lazy-lock.json moves the Neovim plugins"
+    setup_pipeline_sandbox
+    printf '#!/bin/bash\necho "nvim $*" >> "%s"\n' "$CALLS" > "$STUB/nvim"
+    chmod +x "$STUB/nvim"
+    # base-test.sh keeps every suite from starting Neovim; this case is the
+    # one that wants to see it started, against the stub above.
+    run_update_with_nvim() { ( unset DOTFILES_NO_NVIM_PLUGINS; run_update --no-snapshot ); }
+    local out
+    out=$(run_update_with_nvim)
+    assert_file_not_contains "$CALLS" "^nvim " "an update that pulls no lockfile does not start Neovim"
+
+    push_to_origin ".config/nvim/init.lua" "-- config"
+    push_to_origin ".config/nvim/lazy-lock.json" "{}"
+    out=$(run_update_with_nvim)
+    assert_symlink "$HOME/.config/nvim" "$MOCK/.config/nvim" "the pulled Neovim config is linked"
+    assert_contains "$out" "moving to the pulled lazy-lock.json" "the pulled lockfile is noticed"
+    assert_eq "$(/usr/bin/grep -c '^nvim --headless +Lazy! restore +qa$' "$CALLS")" "1" "and Neovim is run headless once to restore to it"
+
+    out=$(run_update_with_nvim)
+    assert_eq "$(/usr/bin/grep -c '^nvim ' "$CALLS")" "1" "the next update, with no lockfile change, leaves the plugins alone"
+
+    # Plugins updated on this machine: the lockfile is its own change to commit
+    echo '{"x": {"branch": "main", "commit": "0123456789abcdef0123456789abcdef01234567"}}' > "$MOCK/.config/nvim/lazy-lock.json"
+    out=$(run_update_with_nvim)
+    assert_eq "$(/usr/bin/grep -c '^nvim ' "$CALLS")" "1" "a lockfile changed here by :Lazy update is not restored over"
+    assert_file_contains "$MOCK/.config/nvim/lazy-lock.json" '"x"' "and is still there after the update"
+}
+
 test_37d_snapshot_publishes_only_packages() {
     echo ""
     section "Test 37d: the snapshot publishes package files and nothing else"
@@ -678,4 +708,5 @@ test_37j_stash_lock_and_self_update
 test_37k_stale_bat_cache_is_rebuilt
 test_37l_claude_settings_rendered
 test_37m_theme_rendered_after_pull
+test_37n_pulled_lockfile_moves_nvim_plugins
 test_38_transcript
