@@ -1,13 +1,23 @@
 [
+	// Modifier names are the ones Sublime Text documents (super is the
+	// Command key); "cmd" is not among them.
+
 	// Markdown: render the file in the browser (MarkdownPreview, local parser).
 	{
-		"keys": ["cmd+shift+m"],
+		"keys": ["super+shift+m"],
 		"command": "markdown_preview",
 		"args": {"target": "browser", "parser": "markdown"}
 	},
 
 	// CSV/TSV: open the table with its columns lined up, as a read-only copy
 	// in a new tab. The file itself is not changed (see table_view.py).
+	// Cmd+Shift+V is the key Zed uses for its table view; in a CSV or TSV
+	// it takes the place of Paste and Indent, which has no use in data.
+	{
+		"keys": ["super+shift+v"],
+		"command": "csv_table_view",
+		"context": [{"key": "selector", "operator": "equal", "operand": "text.csv"}]
+	},
 	{
 		"keys": ["ctrl+alt+a"],
 		"command": "csv_table_view",

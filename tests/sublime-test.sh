@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Sublime Text — `.config/sublime-text`: every settings, key binding and command file parses, the CSV and TSV settings never rewrite data on save, the table-view plugin compiles and is what the key binding calls, the symlink map links the `Dotfiles` package and the three per-syntax settings only where Sublime Text's folder exists, `scripts/sublime-setup.sh` creates that folder ahead of the first launch when the app is installed (and install, update and sync run it before they link) and installs Package Control from a versioned release only when the download matches the pinned checksum, the `Dotfiles` package lists the packages Package Control then fetches, the health check reports a missing Package Control, the `Reading` and `Code` colour schemes render as valid JSON for every theme with every variable defined and no colour of their own, every theme's text reads at 7:1 or more on its background, and a theme apply installs both schemes and preferences that name `Code` and carry the font into the package
+# doc: Sublime Text — `.config/sublime-text`: every settings, key binding and command file parses, the CSV and TSV settings never rewrite data on save, the table-view plugin compiles, is what the key bindings call (with documented modifier names only) and, run against a stand-in for Sublime's API, opens a table for a CSV or TSV that was really opened and asks for it, never for a preview, an oversized file or its own copy, and shows the key in the status bar, the symlink map links the `Dotfiles` package and the three per-syntax settings only where Sublime Text's folder exists, `scripts/sublime-setup.sh` creates that folder ahead of the first launch when the app is installed (and install, update and sync run it before they link) and installs Package Control from a versioned release only when the download matches the pinned checksum, the `Dotfiles` package lists the packages Package Control then fetches, the health check reports a missing Package Control, the `Reading` and `Code` colour schemes render as valid JSON for every theme with every variable defined and no colour of their own, every theme's text reads at 7:1 or more on its background, and a theme apply installs both schemes and preferences that name `Code` and carry the font into the package
 # ============================================
 # SUBLIME TEXT SUITE — .config/sublime-text
 # ============================================
@@ -59,6 +59,22 @@ assert_file_contains "$PKG/Default.sublime-commands" '"command": "csv_table_view
 assert_file_contains "$PKG/table_view.py" 'set_scratch(True)' "the copy is a scratch view, so closing it never asks to save"
 assert_file_contains "$PKG/table_view.py" 'set_read_only(True)' "and read-only"
 assert_eq "$(cat "$PKG/.python-version")" "3.8" "the plugin asks for Sublime's current plugin host"
+assert_succeeds "and is valid Python 3.8" python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), feature_version=(3, 8))' "$PKG/table_view.py"
+# The plugin's behaviour, against a stand-in for Sublime's API: one line
+# per claim, "ok" or "FAIL".
+while IFS= read -r line; do
+    case "$line" in
+        "ok "*) pass "plugin: ${line#ok }" ;;
+        *) fail "plugin: ${line#FAIL }" "tests/fixtures/sublime-api-harness.py reported: $line" ;;
+    esac
+done < <(python3 "$ROOT/tests/fixtures/sublime-api-harness.py" "$PKG/table_view.py" 2>&1)
+for syntax in "CSV (Rainbow)" "TSV (Rainbow)"; do
+    assert_eq "$(strict_json "$SYNTAX/$syntax.sublime-settings" | jq -c .table_view_on_open)" "true" "$syntax: a file opens with its table"
+done
+keys=$(strict_json "$PKG/Default (OSX).sublime-keymap" | jq -r '.[] | select(.command == "csv_table_view") | .keys[0]' | sort | tr '\n' ' ')
+assert_eq "$keys" "ctrl+alt+a super+shift+v " "the table view is on Cmd+Shift+V, Zed's key for it, and still on Ctrl+Alt+A"
+undocumented=$(strict_json "$PKG/Default (OSX).sublime-keymap" | jq -r '.[].keys[]' | tr '+' '\n' | /usr/bin/grep -E '^[a-z]{3,}$' | /usr/bin/grep -v -E '^(ctrl|control|alt|option|command|super|primary|shift)$' || true)
+assert_eq "$undocumented" "" "every modifier in the key bindings is one Sublime Text documents (cmd is not)"
 
 section "linked only where Sublime Text is installed or has run"
 DOTFILES_DIR="$ROOT"

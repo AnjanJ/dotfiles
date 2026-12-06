@@ -6,6 +6,13 @@
 	// for prose and tables); it lives in the Dotfiles package.
 	"color_scheme": "Reading.sublime-color-scheme",
 
+	// Open the table view with the file: a lined-up, read-only copy in
+	// its own tab, so the data can be read without counting separators.
+	// false leaves it to Cmd+Shift+V. Files larger than
+	// table_view_on_open_max_size characters (5 MB when not set) open as
+	// text only.
+	"table_view_on_open": true,
+
 	// One record per line: scroll sideways instead of wrapping.
 	"word_wrap": false,
 
