@@ -266,6 +266,7 @@ csvlens data.csv             # comma-separated
 csvlens -t data.tsv          # tab-separated (-d auto guesses the delimiter)
 psql -c '...' --csv | csvlens
 ```
+**Hint**: you do not have to remember the command. `cat data.csv` (or `.tsv`) in a terminal first prints a dim line, `table view: csvlens data.csv`, and then shows the file as usual. Piped or redirected, `cat` prints nothing extra.
 **Keys**: arrows or `hjkl` scroll, `/regex` finds, `&regex` keeps matching rows, `*regex` keeps matching columns, `Tab` switches between row, column and cell selection, `J` sorts by the selected column, `y` copies the row or cell, `-S` toggles wrapping, `?` lists the rest, `q` quits.
 
 ### glow (Markdown reader)

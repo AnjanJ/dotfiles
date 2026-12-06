@@ -74,7 +74,21 @@ fi
 # 3. BAT (BETTER CAT)
 # ============================================
 if command -v bat > /dev/null; then
-    alias cat='bat --style=auto'
+    # cat is bat. One thing is added: when a single .csv or .tsv is shown in
+    # a terminal, a dim line first says how to see it as a table, so that
+    # does not have to be remembered. Piped or redirected output gets
+    # nothing extra, and scripts see exactly what they did before.
+    # (A function, not an alias, because of that check; the unalias is for
+    # a shell that sourced an older copy of this file.)
+    unalias cat 2>/dev/null
+    function cat {
+        if [[ -t 1 && -t 2 && $# -eq 1 && -f "$1" && "${1:l}" == *.(csv|tsv) ]] && command -v csvlens > /dev/null; then
+            local flag=""
+            [[ "${1:l}" == *.tsv ]] && flag=" -t"
+            print -u2 -r -- $'\e[2m'"table view: csvlens${flag} ${(q-)1}"$'\e[0m'
+        fi
+        bat --style=auto "$@"
+    }
     alias catt='/bin/cat'  # Original cat if needed
     # Theme is set via ~/.config/bat/config (managed by apply-theme.sh)
 fi

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Shell helpers — the zsh functions in `.zshrc-terminal-enhancements` run under zsh: `gwa`/`gwr` worktrees against a temp repo with a mise stub, `compress`/`decompress` round trip, `fip`/`dip`/`lip` against ssh/pkill/pgrep stubs, usage errors
+# doc: Shell helpers — the zsh functions in `.zshrc-terminal-enhancements` run under zsh: `gwa`/`gwr` worktrees against a temp repo with a mise stub, `compress`/`decompress` round trip, `fip`/`dip`/`lip` against ssh/pkill/pgrep stubs, usage errors, and `cat` on a single `.csv` or `.tsv` at a terminal (under `script`) printing the `csvlens` hint first while piped output, other files and a missing `csvlens` get none
 # ============================================
 # SHELL SUITE — the zsh helper functions
 # ============================================
@@ -81,3 +81,44 @@ out=$(STUB_RC=1 z "lip")
 assert_eq "$out" "No active forwards" "lip with nothing running"
 set +e; out=$(z "fip host"); rc=$?; set -e
 assert_eq "$rc" "1" "fip needs a host and a port"
+
+section "cat on a CSV or TSV says how to see it as a table"
+# Section 3 of the same file, with stand-ins for bat and csvlens. The hint
+# is for a person at a terminal, so the cases that expect it run under
+# `script`, which gives the shell a terminal; the others are captured
+# through a pipe like any script would see it.
+CATFN="$TEST_TMP/cat.zsh"
+awk '/^# 3\. BAT/{p=1} /^# 4\. EZA/{p=0} p' "$ROOT/.zshrc-terminal-enhancements" > "$CATFN"
+[[ -s "$CATFN" ]] || fail "section 3 extracted from .zshrc-terminal-enhancements"
+CATSTUB="$TEST_TMP/catstub"
+D="$TEST_TMP/data"
+mkdir -p "$CATSTUB" "$D"
+# shellcheck disable=SC2016  # $* is for the stub
+printf '#!/bin/bash\necho "bat $*"\n' > "$CATSTUB/bat"
+printf '#!/bin/bash\nexit 0\n' > "$CATSTUB/csvlens"
+chmod +x "$CATSTUB/bat" "$CATSTUB/csvlens"
+printf 'a,b\n1,2\n' > "$D/sales.csv"
+printf 'a\tb\n' > "$D/Report.TSV"
+printf 'a,b\n' > "$D/my data.csv"
+printf '# notes\n' > "$D/notes.md"
+# at_terminal <zsh code>: run it in section 3's shell with a terminal on stdout and stderr
+# (script wants a terminal or /dev/null to read from; a test runner's stdin is neither)
+at_terminal() { (cd "$D" && PATH="$CATSTUB:/usr/bin:/bin" script -q /dev/null zsh -c "source '$CATFN'; $*" </dev/null 2>&1 | tr -d '\r'); }
+piped() { (cd "$D" && PATH="$CATSTUB:/usr/bin:/bin" zsh -c "source '$CATFN'; $*" 2>&1); }
+
+out=$(at_terminal 'cat sales.csv')
+assert_contains "$out" "table view: csvlens sales.csv" "a .csv at a terminal is preceded by the csvlens hint"
+assert_contains "$out" "bat --style=auto sales.csv" "and is still shown by bat"
+assert_contains "$(at_terminal 'cat Report.TSV')" "table view: csvlens -t Report.TSV" "a .tsv gets the tab-separated form, whatever the case of its extension"
+assert_contains "$(at_terminal "cat 'my data.csv'")" "table view: csvlens 'my data.csv'" "a name with a space is quoted so the hint can be pasted"
+assert_not_contains "$(at_terminal 'cat notes.md')" "table view" "another kind of file gets no hint"
+assert_not_contains "$(at_terminal 'cat sales.csv notes.md')" "table view" "nor do several files at once"
+assert_not_contains "$(at_terminal 'cat missing.csv')" "table view" "nor a file that is not there"
+out=$(piped 'cat sales.csv')
+assert_eq "$out" "bat --style=auto sales.csv" "piped or captured, a .csv gets bat's output and nothing else"
+rm -f "$CATSTUB/csvlens"
+assert_not_contains "$(at_terminal 'cat sales.csv')" "table view" "without csvlens installed there is nothing to hint at"
+printf '#!/bin/bash\nexit 0\n' > "$CATSTUB/csvlens"
+chmod +x "$CATSTUB/csvlens"
+out=$(cd "$D" && PATH="$CATSTUB:/usr/bin:/bin" zsh -c "alias cat='bat --style=auto'; source '$CATFN'; cat notes.md" 2>&1)
+assert_eq "$out" "bat --style=auto notes.md" "a shell that still has the old cat alias takes the function without an error"
