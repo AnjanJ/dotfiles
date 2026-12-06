@@ -8,9 +8,12 @@
 # AstroNvim ships; the lockfile also covers the ones this config adds.
 #
 #   nvim-plugins.sh restore [--timeout <seconds>]
-#       Runs Neovim headless once: first start on a new machine (lazy.nvim
-#       is cloned, every plugin installed at its locked commit), a move to
-#       the lockfile on a machine that has plugins already. install.sh
+#       Runs Neovim headless: first start on a new machine (lazy.nvim is
+#       cloned, every plugin installed at its locked commit), a move to
+#       the lockfile on a machine that has plugins already (a few passes,
+#       with the tracked lockfile put back after each: lazy.nvim rewrites
+#       it from the installed plugins when it installs a missing one, see
+#       the note in nvim_plugins_restore). install.sh
 #       runs it, and update.sh and `dotfiles sync` after a pull that
 #       changed the lockfile. Needs the network. The run is cut off after
 #       the timeout (300s by default) and whatever is still missing
@@ -63,33 +66,75 @@ nvim_plugins_restore() {
         return 0
     fi
 
-    local state log pid ticks=0
+    local state log tracked pass=0 max_passes=5 started=$SECONDS left pid ticks
+    local drift="" rewritten=false timed_out=false
     state="${DOTFILES_STATE_DIR:-$HOME/.local/state/dotfiles}"
     log="$state/nvim-restore.log"
     mkdir -p "$state"
-    # lazy.nvim's own report is a line per git step: kept in the log, and
-    # summed up below from what is on disk afterwards.
-    nvim --headless "+Lazy! restore" +qa >"$log" 2>&1 </dev/null &
-    pid=$!
-    while kill -0 "$pid" 2>/dev/null && [[ $ticks -lt $((timeout * 5)) ]]; do
-        sleep 0.2
-        ticks=$((ticks + 1))
-    done
-    if kill -0 "$pid" 2>/dev/null; then
-        kill "$pid" 2>/dev/null || true
+    : > "$log"
+
+    # What the lockfile says now is what this run restores to, so keep it
+    # aside. lazy.nvim cannot be left to read it from the file: whenever
+    # it installs a missing plugin at startup it then rewrites the lockfile
+    # from whatever is installed, before `restore` runs, and the restore
+    # then moves nothing (it happened on the first machine this ran on:
+    # the plugins stayed on the old AstroNvim and the tracked file was
+    # overwritten with their commits). After every pass the kept content
+    # goes back.
+    #
+    # One pass is not always enough either. The first installs what is
+    # missing, the next can restore, and a new AstroNvim major then brings
+    # its own plugin list, with more to install. So: until the plugins are
+    # where the lockfile says and lazy.nvim has left the file alone, a few
+    # times at most, inside the one time limit.
+    tracked="$(mktemp)"
+    cp "$NVIM_LOCKFILE" "$tracked"
+    while [[ $pass -lt $max_passes ]]; do
+        pass=$((pass + 1))
+        left=$((timeout - (SECONDS - started)))
+        if [[ $left -le 0 ]]; then
+            timed_out=true
+            break
+        fi
+        echo "== pass $pass ==" >> "$log"
+        # lazy.nvim's own report is a line per git step: kept in the log,
+        # and summed up below from what is on disk afterwards.
+        nvim --headless "+Lazy! restore" +qa >>"$log" 2>&1 </dev/null &
+        pid=$!
+        ticks=0
+        while kill -0 "$pid" 2>/dev/null && [[ $ticks -lt $((left * 5)) ]]; do
+            sleep 0.2
+            ticks=$((ticks + 1))
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+            timed_out=true
+        fi
         wait "$pid" 2>/dev/null || true
+        rewritten=false
+        if ! cmp -s "$tracked" "$NVIM_LOCKFILE"; then
+            cat "$tracked" > "$NVIM_LOCKFILE"
+            rewritten=true
+        fi
+        [[ "$timed_out" == true ]] && break
+        drift="$(nvim_plugins_drift)"
+        if [[ -z "$drift" && "$rewritten" == false ]]; then
+            break
+        fi
+    done
+    rm -f "$tracked"
+
+    if [[ "$timed_out" == true ]]; then
         echo "  Neovim plugins: still installing after ${timeout}s, stopped; the rest install when Neovim is next opened (log: $log)" >&2
         return 0
     fi
-    wait "$pid" 2>/dev/null || true
-
-    local drift total
+    local total
     drift="$(nvim_plugins_drift)"
     total=$(jq -r 'length' "$NVIM_LOCKFILE" 2>/dev/null || echo "?")
     if [[ -z "$drift" ]]; then
         echo "  Neovim plugins: all $total at the commits in lazy-lock.json"
     else
-        echo "  Neovim plugins: $(grep -c . <<< "$drift") of $total are not at their locked commit (log: $log):" >&2
+        echo "  Neovim plugins: $(grep -c . <<< "$drift") of $total are not at their locked commit after $pass passes (log: $log):" >&2
         # shellcheck disable=SC2001  # one prefix per line
         sed 's/^/    /' <<< "$drift" >&2
         echo "  Open Neovim and run :Lazy restore" >&2

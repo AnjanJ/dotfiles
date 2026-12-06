@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Neovim — `.config/nvim`: the config tracks AstroNvim `^7`, treesitter is configured through AstroCore (where v6 and later read it) and not through options nvim-treesitter ignores, no call Neovim 0.12 deprecates is left, the incremental-selection keys are kept on the built-in, every Lua file parses, every bundled theme's plugin is in the spec whatever theme is active (so the lockfile is the same on every machine), `lazy-lock.json` is tracked and pins the plugins, and `scripts/nvim-plugins.sh` reports drift from it and restores to it with a stubbed `nvim` (only for this repo's config, within a time limit, never failing its caller)
+# doc: Neovim — `.config/nvim`: the config tracks AstroNvim `^7`, treesitter is configured through AstroCore (where v6 and later read it) and not through options nvim-treesitter ignores, no call Neovim 0.12 deprecates is left, the incremental-selection keys are kept on the built-in, every Lua file parses, every bundled theme's plugin is in the spec whatever theme is active (so the lockfile is the same on every machine), `lazy-lock.json` is tracked and pins the plugins, and `scripts/nvim-plugins.sh` reports drift from it and restores to it with a stubbed `nvim` (only for this repo's config, within a time limit, never failing its caller, and with the tracked lockfile put back when lazy.nvim rewrites it from the installed plugins, so the plugins move to the lockfile and not the lockfile to the plugins)
 # ============================================
 # NEOVIM SUITE — .config/nvim
 # ============================================
@@ -164,10 +164,24 @@ write_lock
 plugins() { PATH="$STUB:$PATH" DOTFILES_DIR="$FAKE" DOTFILES_STATE_DIR="$TEST_TMP/state" /bin/bash "$FAKE/scripts/nvim-plugins.sh" "$@" 2>&1; }
 # base-test.sh sets DOTFILES_NO_NVIM_PLUGINS for every suite; these runs are the ones under test
 restore() { env -u DOTFILES_NO_NVIM_PLUGINS PATH="$STUB:$PATH" DOTFILES_DIR="$FAKE" DOTFILES_STATE_DIR="$TEST_TMP/state" /bin/bash "$FAKE/scripts/nvim-plugins.sh" restore "$@" 2>&1; }
+# NVIM_LIKE_LAZY makes the stand-in behave as lazy.nvim does on a machine
+# that already has plugins. A start that finds a plugin missing installs
+# it and then rewrites the lockfile from the commits that are installed;
+# only a start with nothing missing gets to restore from the lockfile.
+# "once": the first start is the kind that rewrites, the next restores.
+# "always": every start rewrites.
 cat > "$STUB/nvim" <<STUBEOF
 #!/bin/bash
 echo "nvim \$*" >> "$CALLS"
 [[ -n "\${NVIM_STALL:-}" ]] && sleep 30
+lock="$FAKE/.config/nvim/lazy-lock.json"
+starts=\$(/usr/bin/grep -c '^nvim ' "$CALLS")
+if [[ "\${NVIM_LIKE_LAZY:-}" == "always" || ( "\${NVIM_LIKE_LAZY:-}" == "once" && \$starts -eq 1 ) ]]; then
+    printf '{\n  "alpha": { "branch": "main", "commit": "%s" },\n  "beta": { "branch": "main", "commit": "%s" }\n}\n' \\
+        "\$(git -C "$LAZY/alpha" rev-parse HEAD)" "\$(git -C "$LAZY/beta" rev-parse HEAD)" > "\$lock"
+elif [[ "\${NVIM_LIKE_LAZY:-}" == "once" ]]; then
+    git -C "$LAZY/beta" reset -q --hard "\$(jq -r .beta.commit "\$lock")"
+fi
 exit 0
 STUBEOF
 chmod +x "$STUB/nvim"
@@ -200,6 +214,27 @@ started=$SECONDS
 out=$(NVIM_STALL=1 restore --timeout 1)
 assert_contains "$out" "still installing after 1s" "a run that does not finish is stopped at the timeout"
 assert_eq "$(( SECONDS - started < 10 ))" "1" "without waiting it out"
+
+section "a machine that already has plugins"
+# The case the first real run got wrong: beta is installed at another
+# commit than the lockfile names, and the first start rewrites the
+# lockfile with that commit. The restore has to end with the plugin at
+# the tracked commit and the tracked file as it was.
+git -C "$LAZY/beta" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m three
+write_lock
+cp "$FAKE/.config/nvim/lazy-lock.json" "$TEST_TMP/lock.tracked"
+: > "$CALLS"
+out=$(NVIM_LIKE_LAZY=once restore)
+assert_contains "$out" "all 2 at the commits in lazy-lock.json" "the restore still ends on the lockfile"
+assert_eq "$(git -C "$LAZY/beta" rev-parse HEAD)" "$beta" "the plugin was moved to the commit the tracked lockfile names"
+assert_succeeds "and the tracked lockfile is as it was, not rewritten with the old commit" cmp -s "$FAKE/.config/nvim/lazy-lock.json" "$TEST_TMP/lock.tracked"
+assert_eq "$(/usr/bin/grep -c '^nvim ' "$CALLS")" "2" "in two passes: one that installs and rewrites, one that restores"
+git -C "$LAZY/beta" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m four
+: > "$CALLS"
+out=$(NVIM_LIKE_LAZY=always restore)
+assert_contains "$out" "1 of 2 are not at their locked commit after 5 passes" "a machine that never settles is reported, after a bounded number of passes"
+assert_succeeds "with the tracked lockfile still put back" cmp -s "$FAKE/.config/nvim/lazy-lock.json" "$TEST_TMP/lock.tracked"
+git -C "$LAZY/beta" reset -q --hard "$beta"
 
 section "who runs the restore"
 assert_file_contains "$ROOT/install.sh" 'scripts/nvim-plugins.sh" restore' "install.sh installs the plugins at their locked commits"
