@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from Wallhaven takes every other day (never the same twice, its listing's size not trusted, only its own image host followed, each source standing in when the other fails, never contacted with `daily-space` off); only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
+# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from Wallhaven takes every other day (never the same twice, its listing's size not trusted, only its own image host followed, each source standing in when the other fails, never contacted with `daily-space` off); only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date and leaves a screen given another picture alone; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
 
 # ============================================
 # DAILY BACKGROUND TEST SUITE
@@ -100,7 +100,15 @@ case "$url" in
     *) exit 22 ;;
 esac
 F
-printf '#!/bin/bash\necho "desktoppr $*" >> "%s"\n' "$SETTER_LOG" > "$STUB/desktoppr"
+# desktoppr with arguments sets a picture (logged); without any it prints
+# what each screen shows, one path per line, here from $SHOWN.
+export SHOWN="$TEST_TMP/shown.txt"
+: > "$SHOWN"
+make_desktoppr() {
+    printf '#!/bin/bash\nif [[ $# -eq 0 ]]; then cat "%s"; else echo "desktoppr $*" >> "%s"; fi\n' "$SHOWN" "$SETTER_LOG" > "$STUB/desktoppr"
+    chmod +x "$STUB/desktoppr"
+}
+make_desktoppr
 cat > "$STUB/osascript" <<'F'
 #!/bin/bash
 if [[ "$1" == "-l" && "$2" == "JavaScript" ]]; then
@@ -319,8 +327,7 @@ set +e; out=$(FAKE_APPKIT_FAIL=1 DOTFILES_BG_NO_AUTOMATION=1 DOTFILES_DAILY_TODA
 assert_eq "$rc" "1" "when AppKit refuses, the job's run exits 1"
 assert_count "$SETTER_LOG" "system-events" "0" "and System Events is never asked from the background"
 assert_contains "$out" "the desktop could not be set" "and the output says the picture was fetched but not set"
-printf '#!/bin/bash\necho "desktoppr $*" >> "%s"\n' "$SETTER_LOG" > "$STUB/desktoppr"
-chmod +x "$STUB/desktoppr"
+make_desktoppr
 hash -r
 
 : > "$LAUNCHCTL_LOG"
@@ -338,6 +345,48 @@ assert_contains "$out" "Space pictures from Wallhaven: off" "--status says space
 FAKE_BING_DOWN=1 run_on 2026-12-13
 assert_eq "$rc" "1" "with daily-space off and Bing down exits 1"
 assert_file_not_contains "$CURL_ALL" "wallhaven" "with daily-space off Wallhaven was never contacted, in any run so far"
+
+section "screens the first run missed"
+
+# macOS sets a picture on the Space a screen has in front at that moment, so
+# a later run finds screens still on an older picture and brings them up to
+# date. 2026-12-13 gets a picture first.
+bing_json "/th?id=OHR.CatchUp_EN-US0000000030"
+run_on 2026-12-13
+TODAYS="$DAILY/2026-12-13-bing.jpg"
+assert_file_exists "$TODAYS" "the day has its picture"
+shows() { printf '%s\n' "$@" > "$SHOWN"; }
+
+shows "$TODAYS" "$TODAYS"
+run_on 2026-12-13
+assert_count "$SETTER_LOG" "." "0" "with every screen on today's picture, a later run sets nothing"
+assert_eq "$(requests)" "0" "and contacts nobody"
+
+shows "/System/Library/CoreServices/DefaultDesktop.heic" "$TODAYS"
+run_on 2026-12-13
+assert_eq "$(cat "$SETTER_LOG")" "desktoppr 0 $TODAYS" "a screen on macOS's default picture is given today's, and only that screen"
+assert_contains "$out" "screen 0 was still on DefaultDesktop.heic: brought up to date" "and the output says which"
+
+shows "$TODAYS" "$DAILY/2026-12-10-bing.jpg"
+run_on 2026-12-13
+assert_eq "$(cat "$SETTER_LOG")" "desktoppr 1 $TODAYS" "a screen on an older picture of the day is given today's"
+
+shows "$HOME/Pictures/my own.jpg" "$TODAYS"
+run_on 2026-12-13
+assert_count "$SETTER_LOG" "." "0" "a screen given another picture by hand is left alone"
+
+shows "/System/Library/CoreServices/DefaultDesktop.heic" "$DAILY/2026-12-10-bing.jpg"
+ln -nsf "$DAILY/2026-12-10-bing.jpg" "$LINK"
+run_on 2026-12-13
+assert_count "$SETTER_LOG" "." "0" "once another picture is the recorded choice, nothing is brought up to date"
+ln -nsf "$TODAYS" "$LINK"
+bash "$MOCK/bin/dotfiles-toggle" background off >/dev/null
+run_on 2026-12-13
+assert_count "$SETTER_LOG" "." "0" "nor with the background toggle off"
+bash "$MOCK/bin/dotfiles-toggle" background on >/dev/null
+: > "$SHOWN"
+run_on 2026-12-13
+assert_eq "$rc|$(cat "$SETTER_LOG")" "0|" "when what the screens show cannot be read, nothing is set and the run still exits 0"
 
 section "a space picture every other day"
 

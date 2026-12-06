@@ -31,8 +31,14 @@
 #              Wallhaven is then never contacted.
 # When the day's source fails, the other one is tried.
 #
-# One picture per day. A run that finds today's already in place does
-# nothing and contacts nobody. Bing's day turns over on its own clock, so a
+# One picture per day. A run that finds today's already in contacts nobody.
+# It does look at what each screen shows, because macOS sets a picture only
+# on the Space a screen has in front at that moment: a second desktop Space,
+# or the desktop beside a fullscreen app, is missed (seen: a run at night
+# reached one screen of two). A screen still on an older picture of the day,
+# or on macOS's default, is brought up to date; a screen you gave another
+# picture is left alone, and so is everything once you choose another
+# picture yourself. Bing's day turns over on its own clock, so a
 # run early in your day can find yesterday's picture still up: that is
 # "nothing new yet", the desktop stays, and the next run tries again.
 #
@@ -260,6 +266,28 @@ todays_order() {
     fi
 }
 
+# catch_up <today's picture> — put it on the screens the first run missed.
+# Only screens showing an older picture of the day or macOS's default (what
+# a Space that was never set shows) count as missed.
+MACOS_DEFAULT_PICTURE="/System/Library/CoreServices/DefaultDesktop.heic"
+catch_up() {
+    local today="$1" shown index=0 picture
+    [[ "$(theme_background_current)" == "$today" ]] || return 0
+    shown="$(theme_background_shown)"
+    [[ -n "$shown" ]] || return 0
+    while IFS= read -r picture; do
+        if [[ "$picture" != "$today" ]] \
+            && { theme_background_is_daily "$picture" || [[ "$picture" == "$MACOS_DEFAULT_PICTURE" ]]; }; then
+            if theme_background_apply "$today" "$index"; then
+                note "screen $index was still on ${picture##*/}: brought up to date"
+            fi
+        fi
+        index=$((index + 1))
+    done <<EOF_SHOWN
+$shown
+EOF_SHOWN
+}
+
 # prune — keep the newest $KEEP pictures, and whichever one is the desktop
 prune() {
     local current pictures=() f count i=0
@@ -287,6 +315,7 @@ fetch_and_set() {
     mkdir -p "$DAILY_DIR"
     if [[ "$FORCE" != true ]] && row=$(todays_row); then
         note "today's picture is already in: $(printf '%s\n' "$row" | cut -f4)"
+        catch_up "$(printf '%s\n' "$row" | cut -f4)"
         return 0
     fi
 
@@ -443,7 +472,7 @@ while [[ $# -gt 0 ]]; do
         --remove) ACTION=remove; shift ;;
         --status) ACTION=status; shift ;;
         -h|--help)
-            sed -n '4,43p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '4,49p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) usage; exit 1 ;;
