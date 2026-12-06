@@ -33,7 +33,7 @@ Palette keys (same schema as Omarchy themes): `mode`, `accent`, `selection`, `mu
 ## Do not
 
 - Put a hex colour in `ghostty/config`, `zellij/config.kdl`, `sketchybarrc`, `bordersrc`, `starship.toml`, `lazygit/config.yml`, `wezterm.lua`, `.gitconfig`. The theme switch will not know about it and the next theme will look wrong.
-- Edit `~/.config/ghostty/theme.generated`, `~/.config/zellij/themes/dotfiles.kdl`, `~/.config/sketchybar/colors.sh`, `~/.config/borders/colors.sh`, Sublime Text's `Packages/Dotfiles/Reading.sublime-color-scheme` or `Packages/Dotfiles/Preferences.sublime-settings`, or anything under `~/.local/state/dotfiles/`. For Sublime's colours edit `themes/_templates/sublime-reading.sublime-color-scheme.tpl`.
+- Edit `~/.config/ghostty/theme.generated`, `~/.config/zellij/themes/dotfiles.kdl`, `~/.config/sketchybar/colors.sh`, `~/.config/borders/colors.sh`, Sublime Text's `Packages/Dotfiles/Reading.sublime-color-scheme`, `Packages/Dotfiles/Code.sublime-color-scheme` or `Packages/Dotfiles/Preferences.sublime-settings`, or anything under `~/.local/state/dotfiles/`. For Sublime's colours edit `themes/_templates/sublime-reading.sublime-color-scheme.tpl` (Markdown, CSV, TSV) or `sublime-code.sublime-color-scheme.tpl` (every other file).
 - Change `theme "dotfiles"` in `zellij/config.kdl` or `palette = "dotfiles"` in the starship template; those names are fixed on purpose.
 
 ## After applying

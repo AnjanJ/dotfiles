@@ -601,11 +601,14 @@ _apply_theme_locked() {
     _install_rendered borders-colors.sh "$DOTFILES_DIR/.config/borders/colors.sh" \
         && _theme_success "borders → .config/borders/colors.sh"
     # Sublime Text finds a colour scheme by name in any package and merges
-    # every package's Preferences, so both go into the package the symlink
-    # map links into its Packages folder. The scheme is the one the
-    # Markdown, CSV and TSV settings name; the preferences carry the font.
+    # every package's Preferences, so all three go into the package the
+    # symlink map links into its Packages folder. Reading is the scheme the
+    # Markdown, CSV and TSV settings name; Code is the one the preferences
+    # name for every other file; the preferences also carry the font.
     _install_rendered sublime-reading.sublime-color-scheme "$DOTFILES_DIR/.config/sublime-text/Dotfiles/Reading.sublime-color-scheme" \
         && _theme_success "Sublime Text → .config/sublime-text/Dotfiles/Reading.sublime-color-scheme"
+    _install_rendered sublime-code.sublime-color-scheme "$DOTFILES_DIR/.config/sublime-text/Dotfiles/Code.sublime-color-scheme" \
+        && _theme_success "Sublime Text → .config/sublime-text/Dotfiles/Code.sublime-color-scheme"
     _install_rendered sublime-preferences.sublime-settings "$DOTFILES_DIR/.config/sublime-text/Dotfiles/Preferences.sublime-settings" \
         && _theme_success "Sublime Text → .config/sublime-text/Dotfiles/Preferences.sublime-settings"
 
@@ -692,7 +695,7 @@ _apply_theme_locked() {
         local st_user="$HOME/Library/Application Support/Sublime Text/Packages/User"
         if [[ -d "$st_user" ]]; then
             cp "$THEMES_DIR/sublime-text"/*.tmTheme "$st_user/"
-            _theme_success "Sublime Text → $THEME scheme for code files (select it under Preferences → Select Color Scheme)"
+            _theme_success "Sublime Text → $THEME's own scheme copied to Packages/User (to use it in place of the generated Code scheme: Preferences → Select Color Scheme)"
         fi
     fi
 

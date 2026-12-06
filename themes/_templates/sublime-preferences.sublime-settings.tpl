@@ -4,6 +4,13 @@
 // Defaults for every file in Sublime Text. Packages/User/Preferences.sublime-settings
 // (Sublime's own Settings window) overrides them.
 {
+	// Code.sublime-color-scheme is rendered from the active theme beside
+	// this file, so source files follow `dotfiles theme`; Markdown, CSV and
+	// TSV name Reading in their own settings. Adaptive draws the tabs and
+	// side bar from whichever scheme is in use.
+	"color_scheme": "Code.sublime-color-scheme",
+	"theme": "Adaptive.sublime-theme",
+
 	"font_face": "{{ font_family }}",
 	"font_size": 14,
 	"line_padding_top": 2,

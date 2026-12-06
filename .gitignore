@@ -50,6 +50,7 @@ Brewfile.backup
 .config/sketchybar/colors.sh
 .config/borders/colors.sh
 .config/sublime-text/Dotfiles/Reading.sublime-color-scheme
+.config/sublime-text/Dotfiles/Code.sublime-color-scheme
 .config/sublime-text/Dotfiles/Preferences.sublime-settings
 # Editor settings: settings.base.json is tracked, settings.json is the
 # generated copy with the theme filled in (in-app edits flow back to base)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Sublime Text — `.config/sublime-text`: every settings, key binding and command file parses, the CSV and TSV settings never rewrite data on save, the table-view plugin compiles and is what the key binding calls, the symlink map links the `Dotfiles` package and the three per-syntax settings only where Sublime Text's folder exists, `scripts/sublime-setup.sh` creates that folder ahead of the first launch when the app is installed (and install, update and sync run it before they link) and installs Package Control from a versioned release only when the download matches the pinned checksum, the `Dotfiles` package lists the packages Package Control then fetches, the health check reports a missing Package Control, the `Reading` colour scheme renders as valid JSON for every theme with every variable defined and no colour of its own, and a theme apply installs it and the font preferences into the package
+# doc: Sublime Text — `.config/sublime-text`: every settings, key binding and command file parses, the CSV and TSV settings never rewrite data on save, the table-view plugin compiles and is what the key binding calls, the symlink map links the `Dotfiles` package and the three per-syntax settings only where Sublime Text's folder exists, `scripts/sublime-setup.sh` creates that folder ahead of the first launch when the app is installed (and install, update and sync run it before they link) and installs Package Control from a versioned release only when the download matches the pinned checksum, the `Dotfiles` package lists the packages Package Control then fetches, the health check reports a missing Package Control, the `Reading` and `Code` colour schemes render as valid JSON for every theme with every variable defined and no colour of their own, every theme's text reads at 7:1 or more on its background, and a theme apply installs both schemes and preferences that name `Code` and carry the font into the package
 # ============================================
 # SUBLIME TEXT SUITE — .config/sublime-text
 # ============================================
@@ -16,6 +16,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 PKG="$ROOT/.config/sublime-text/Dotfiles"
 SYNTAX="$ROOT/.config/sublime-text/User"
 SCHEME_TPL="$ROOT/themes/_templates/sublime-reading.sublime-color-scheme.tpl"
+CODE_TPL="$ROOT/themes/_templates/sublime-code.sublime-color-scheme.tpl"
 PREFS_TPL="$ROOT/themes/_templates/sublime-preferences.sublime-settings.tpl"
 require_command python3
 require_command jq
@@ -141,37 +142,60 @@ for syntax in "Markdown" "CSV (Rainbow)" "TSV (Rainbow)"; do
     assert_file_contains "$SYNTAX/$syntax.sublime-settings" '"color_scheme": "Reading.sublime-color-scheme"' "$syntax names the rendered colour scheme"
 done
 
-section "the colour scheme template carries no colour of its own"
-assert_file_not_contains "$SCHEME_TPL" '#[0-9a-fA-F]\{3,8\}' "no hex value: every colour is a palette token"
+section "the colour scheme templates carry no colour of their own"
+assert_file_not_contains "$SCHEME_TPL" '#[0-9a-fA-F]\{3,8\}' "Reading has no hex value: every colour is a palette token"
+assert_file_not_contains "$CODE_TPL" '#[0-9a-fA-F]\{3,8\}' "nor has Code"
 for scope in rainbow1 keyword.rainbow2 entity.name.rainbow3 comment.rainbow4 string.rainbow5 \
     entity.name.tag.rainbow6 storage.type.rainbow7 support.rainbow8 constant.language.rainbow9 variable.language.rainbow10; do
     assert_file_contains "$SCHEME_TPL" "\"scope\": \"$scope\"" "a rule for Rainbow CSV's $scope"
 done
 
-section "the scheme renders for every theme"
+section "the schemes render for every theme"
+# WCAG contrast of two #rrggbb colours, to one decimal place
+contrast() {
+    python3 - "$1" "$2" <<'PY'
+import sys
+def lum(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+a, b = sorted((lum(sys.argv[1]), lum(sys.argv[2])), reverse=True)
+print(f"{(a + 0.05) / (b + 0.05):.1f}")
+PY
+}
 for theme_dir in "$ROOT"/themes/*/; do
     theme=$(basename "$theme_dir")
     [[ "$theme" == _* ]] && continue
     [[ -f "$theme_dir/colors.toml" ]] || continue
-    out="$TEST_TMP/$theme.sublime-color-scheme"
     printf 'theme_name="%s"\nfont_family="Fira Code"\n' "$theme" > "$TEST_TMP/vars"
-    assert_succeeds "$theme: renders" bash "$ROOT/scripts/theme-render.sh" "$theme_dir/colors.toml" "$TEST_TMP/vars" "$SCHEME_TPL" "$out"
-    assert_succeeds "$theme: the result is JSON" json_ok "$out"
     bg=$(sed -n 's/^background *= *"\(#[0-9A-Fa-f]*\)".*/\1/p' "$theme_dir/colors.toml")
-    assert_file_contains "$out" "\"bg\": *\"$bg\"" "$theme: on the theme's background ($bg)"
+    fg=$(sed -n 's/^foreground *= *"\(#[0-9A-Fa-f]*\)".*/\1/p' "$theme_dir/colors.toml")
     mode=dark
     /usr/bin/grep -q '^mode *= *"light"' "$theme_dir/colors.toml" && mode=light
-    assert_file_contains "$out" "\"shade\": *\"var(shade_$mode)\"" "$theme: accents shaded for a $mode theme"
-    # A rule that names an undefined variable is dropped by Sublime in silence.
-    undefined=$(strict_json "$out" | python3 -c '
+    for scheme in Reading Code; do
+        tpl="$SCHEME_TPL"
+        [[ "$scheme" == Code ]] && tpl="$CODE_TPL"
+        out="$TEST_TMP/$theme.$scheme.sublime-color-scheme"
+        assert_succeeds "$theme: $scheme renders" bash "$ROOT/scripts/theme-render.sh" "$theme_dir/colors.toml" "$TEST_TMP/vars" "$tpl" "$out"
+        assert_succeeds "$theme: $scheme is JSON" json_ok "$out"
+        assert_file_contains "$out" "\"name\": \"$scheme\"" "$theme: it is named $scheme"
+        assert_file_contains "$out" "\"bg\": *\"$bg\"" "$theme: $scheme is on the theme's background ($bg)"
+        # A rule that names an undefined variable is dropped by Sublime in silence.
+        undefined=$(strict_json "$out" | python3 -c '
 import json, re, sys
 text = sys.stdin.read()
 defined = set(json.loads(text)["variables"])
 print(" ".join(sorted(set(re.findall(r"var\(([A-Za-z0-9_]+)\)", text)) - defined)))')
-    assert_eq "$undefined" "" "$theme: every var() the scheme uses is defined"
+        assert_eq "$undefined" "" "$theme: every var() $scheme uses is defined"
+    done
+    assert_file_contains "$TEST_TMP/$theme.Reading.sublime-color-scheme" "\"shade\": *\"var(shade_$mode)\"" "$theme: Reading's accents are shaded for a $mode theme"
+    # Code shows the theme's text colour as it is; Sublime only adjusts the
+    # accents (min-contrast), so the palette itself has to carry the text.
+    ratio=$(contrast "$fg" "$bg")
+    assert_eq "$(python3 -c "print(int($ratio >= 7))")" "1" "$theme: text ($fg) reads at 7:1 or more on the background (it is $ratio:1)"
 done
 
-section "a theme apply installs the scheme and the font into the package"
+section "a theme apply installs the schemes and the preferences into the package"
 MOCK="$TEST_TMP/dotfiles"
 mkdir -p "$MOCK/scripts" "$MOCK/bin" "$MOCK/.config/ghostty" "$MOCK/.config/zed" "$MOCK/.config/vscode"
 cp -R "$ROOT/themes" "$MOCK/themes"
@@ -191,6 +215,9 @@ bash "$MOCK/scripts/apply-theme.sh" tokyo-night true >/dev/null 2>&1
 assert_file_contains "$INSTALLED/Reading.sublime-color-scheme" '"bg": *"#1a1b26"' "Reading.sublime-color-scheme carries Tokyo Night's background"
 assert_file_contains "$INSTALLED/Reading.sublime-color-scheme" '"accent": *"#7aa2f7"' "and its accent"
 assert_file_not_contains "$INSTALLED/Reading.sublime-color-scheme" '{{' "with no token left unresolved"
+assert_file_contains "$INSTALLED/Code.sublime-color-scheme" '"bg": *"#1a1b26"' "Code.sublime-color-scheme is installed beside it, on the same background"
+assert_file_not_contains "$INSTALLED/Code.sublime-color-scheme" '{{' "also fully resolved"
+assert_file_contains "$INSTALLED/Preferences.sublime-settings" '"color_scheme": "Code.sublime-color-scheme"' "the preferences name Code for every file without a scheme of its own"
 assert_succeeds "Preferences.sublime-settings is JSON" json_ok "$INSTALLED/Preferences.sublime-settings"
 assert_file_contains "$INSTALLED/Preferences.sublime-settings" '"font_face": "Fira Code"' "the preferences carry the default font family"
 
@@ -199,7 +226,9 @@ echo "Menlo" > "$DOTFILES_STATE_DIR/font"
 bash "$MOCK/scripts/apply-theme.sh" catppuccin-latte true >/dev/null 2>&1
 assert_file_contains "$INSTALLED/Reading.sublime-color-scheme" '"bg": *"#eff1f5"' "a theme switch replaces the scheme (Latte's background)"
 assert_file_contains "$INSTALLED/Reading.sublime-color-scheme" '"shade": *"var(shade_light)"' "shaded for a light theme"
+assert_file_contains "$INSTALLED/Code.sublime-color-scheme" '"bg": *"#eff1f5"' "and Code follows the switch"
 assert_file_contains "$INSTALLED/Preferences.sublime-settings" '"font_face": "Menlo"' "and the font follows dotfiles font set"
 assert_file_contains "$ROOT/.gitignore" '^\.config/sublime-text/Dotfiles/Reading\.sublime-color-scheme$' "the generated scheme is gitignored"
+assert_file_contains "$ROOT/.gitignore" '^\.config/sublime-text/Dotfiles/Code\.sublime-color-scheme$' "so is the one for code"
 assert_file_contains "$ROOT/.gitignore" '^\.config/sublime-text/Dotfiles/Preferences\.sublime-settings$' "and so are the generated preferences"
 assert_file_contains "$PREFS_TPL" '"font_face": "{{ font_family }}"' "the family is a token in the template, not a name"

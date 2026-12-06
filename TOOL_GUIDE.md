@@ -161,6 +161,7 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 - Markdown in a centred 88-character column, soft-wrapped (the file keeps its full lines), in larger type with no line numbers; markup symbols and link addresses are faded so the words stand out
 - CSV and TSV with one colour per column and a band on the current row; saving never trims, re-indents or otherwise rewrites the data
 - `Reading`, a softened colour scheme rendered from the active theme, so prose and tables follow `dotfiles theme` (body text reads at 7.5:1 or more against the background, never at full white-on-black)
+- `Code`, the same palette at full strength for every other file, so source code follows `dotfiles theme` too, with the tabs and side bar drawn to match. Any colour scheme you pick yourself in Sublime Text (Preferences → Select Color Scheme) takes its place: that choice is stored in your own `Packages/User/Preferences.sublime-settings`, which outranks the generated one
 - The font family follows `dotfiles font set`
 
 **Keys**:

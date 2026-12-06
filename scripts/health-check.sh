@@ -270,6 +270,7 @@ if [[ -f "$HOME/.dotfiles-theme" ]]; then
         check_file "$DOTFILES_DIR/.config/sketchybar/colors.sh" "sketchybar colors.sh"
         check_file "$DOTFILES_DIR/.config/borders/colors.sh" "borders colors.sh"
         check_file "$DOTFILES_DIR/.config/sublime-text/Dotfiles/Reading.sublime-color-scheme" "Sublime Text Reading.sublime-color-scheme"
+        check_file "$DOTFILES_DIR/.config/sublime-text/Dotfiles/Code.sublime-color-scheme" "Sublime Text Code.sublime-color-scheme"
         check_file "$DOTFILES_DIR/.config/sublime-text/Dotfiles/Preferences.sublime-settings" "Sublime Text Preferences.sublime-settings"
         check_file "$HOME/.zshrc-theme-env" "fzf colours (~/.zshrc-theme-env)"
         command -v eza >/dev/null 2>&1 && check_file "$HOME/.config/eza/theme.yml" "eza colours (~/.config/eza/theme.yml)"
