@@ -1090,7 +1090,7 @@ These are specialized tools you might forget about:
 | Tool | What It Does | When to Use |
 |------|-------------|-------------|
 | `memo` | Read/write Apple Notes from terminal | Quick notes without opening Notes.app |
-| `obsidian-cli` | Manage Obsidian vaults from terminal | Batch operations on notes |
+| `notesmd-cli` | Manage Obsidian vaults from terminal (the community CLI, formerly `obsidian-cli`) | Batch operations on notes |
 | `peekaboo` | Screenshots + AI vision analysis | Analyzing UI screenshots |
 | `summarize` | Summarize any URL | Quick article summaries |
 | `sag` | ElevenLabs text-to-speech | Generate speech from text |

@@ -49,7 +49,7 @@ TAP_INFO = {
  'render-oss/render':     "⚠️ REDUNDANT — `render` now ships in homebrew/core",
  'steipete/tap':          "Peter Steinberger's macOS CLIs — supplies `bird`, `gifgrep`, `imsg`, `peekaboo`, `remindctl`, `sag`, `songsee`",
  'supabase/tap':          "⚠️ REDUNDANT — `supabase` now ships in homebrew/core",
- 'yakitrak/yakitrak':     "Supplies `obsidian-cli` (drive Obsidian from the shell)",
+ 'yakitrak/yakitrak':     "Supplies `notesmd-cli` (drive Obsidian from the shell)",
 }
 
 # Homebrew ships no `desc` for font casks, so they would render blank.

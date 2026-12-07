@@ -125,7 +125,7 @@ mas "WhatsApp", id: 310633997
 
 # @group productivity — Personal productivity
 brew "antoniorodr/memo/memo"
-brew "yakitrak/yakitrak/obsidian-cli"
+brew "yakitrak/yakitrak/notesmd-cli"  # was obsidian-cli; renamed upstream when Obsidian shipped a CLI of its own
 brew "steipete/tap/remindctl"
 cask "1password"
 cask "1password-cli"

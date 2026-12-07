@@ -16,7 +16,7 @@ Homebrew ships no description for taps or font casks, so those two columns state
 more useful instead: what the tap actually gives you, and whether a font is really in use.
 Taps flagged **REDUNDANT** supply nothing you use — their formulae moved into homebrew/core.
 
-Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py` · last built 2026-12-06
+Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py` · last built 2026-12-07
 
 ## Contents
 
@@ -50,7 +50,7 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 | `antoniorodr/memo` | Supplies `memo` (Apple Notes/Reminders CLI) | [docs](https://github.com/antoniorodr/homebrew-memo) |
 | `nikitabobko/tap` | Supplies the `aerospace` cask (tiling window manager) | [docs](https://github.com/nikitabobko/homebrew-tap) |
 | `steipete/tap` | Peter Steinberger's macOS CLIs — supplies `bird`, `gifgrep`, `imsg`, `peekaboo`, `remindctl`, `sag`, `songsee` | [docs](https://github.com/steipete/homebrew-tap) |
-| `yakitrak/yakitrak` | Supplies `obsidian-cli` (drive Obsidian from the shell) | [docs](https://github.com/yakitrak/homebrew-yakitrak) |
+| `yakitrak/yakitrak` | Supplies `notesmd-cli` (drive Obsidian from the shell) | [docs](https://github.com/yakitrak/homebrew-yakitrak) |
 | `felixkratz/formulae` | Supplies `sketchybar` (menu bar) and `borders` (window highlights) | [docs](https://github.com/felixkratz/homebrew-formulae) |
 
 ## Core CLI
@@ -210,7 +210,7 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 | Package | What it is | Learn more |
 |---|---|---|
 | `antoniorodr/memo/memo` | CLI app to manage your Apple Notes and Apple reminders | [docs](https://github.com/antoniorodr/memo) |
-| `yakitrak/yakitrak/obsidian-cli` | CLI to open, search, move, create, delete and update Obsidian notes | [docs](https://github.com/Yakitrak/obsidian-cli) |
+| `yakitrak/yakitrak/notesmd-cli` | Community CLI to open, search, move, create, delete and update Obsidian notes (formerly obsidian-cli) | [docs](https://github.com/Yakitrak/notesmd-cli) |
 | `steipete/tap/remindctl` | Fast CLI for Apple Reminders | [docs](https://github.com/steipete/remindctl) |
 | `1password` | Password manager that keeps all passwords secure behind one password | [docs](https://1password.com/) |
 | `1password-cli` | Command-line interface for 1Password | [docs](https://developer.1password.com/docs/cli) |
