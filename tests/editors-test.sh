@@ -154,6 +154,14 @@ assert_eq "$(vscode '."rainbow_csv.virtual_alignment_mode"')" '"always"' "a CSV 
 assert_eq "$(vscode '."rainbow_csv.virtual_alignment_vertical_grid"')" "true" "with a line between the columns"
 assert_file_not_contains "$ROOT/.config/vscode/keybindings.json" 'rainbow-csv\.\(Align\|Shrink\)"' "no key is bound to the commands that pad or strip cells in the file"
 
+# VS Code's save rules are files.trimTrailingWhitespace and
+# files.insertFinalNewline. VS Code (1.149.0) has no setting with those
+# words under editor., so a block that spells one that way asks for a rule
+# that does not exist.
+section "VS Code: save rules use the keys VS Code has"
+assert_eq "$(vscode '[.. | objects | keys[] | select(. == "editor.trimTrailingWhitespace" or . == "editor.insertFinalNewline")] | length')" "0" "no block spells a files.* save rule as editor.*"
+assert_eq "$(jq -c '."files.trimTrailingWhitespace"' <<<"$(vscode_lang elixir)")" "true" "Elixir trims trailing whitespace on save"
+
 # ── Neovim ────────────────────────────────────
 # The rules are plain filetype files (after/ftplugin), which Neovim reads
 # with or without AstroNvim's plugins, so they can be exercised here with

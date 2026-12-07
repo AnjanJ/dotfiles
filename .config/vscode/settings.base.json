@@ -182,7 +182,7 @@
     "editor.formatOnSave": true,
     "editor.tabSize": 2,
     "editor.insertSpaces": true,
-    "editor.trimTrailingWhitespace": true,
+    "files.trimTrailingWhitespace": true,
     "editor.formatOnType": true,
   },
   "[phoenix-heex]": {
