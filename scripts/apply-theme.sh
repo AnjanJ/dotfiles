@@ -506,6 +506,9 @@ _apply_theme_locked() {
         done
         echo "theme_name=\"$THEME\""
         echo "dotfiles_dir=\"$DOTFILES_DIR\""
+        # Where the rendered files end up after the swap, for a config that
+        # has to name one of them by absolute path (glow)
+        echo "rendered_dir=\"$RENDERED\""
         echo "font_family=\"$font_family\""
         echo "nvim_plugin_spec=\"$nvim_spec\""
         echo "theme_source_dir=\"${SOURCE_DIR:-$THEMES_DIR}\""
@@ -632,6 +635,14 @@ _apply_theme_locked() {
         fi
         _install_rendered bat.conf "$HOME/.config/bat/config" \
             && _theme_success "bat → $bat_theme"
+    fi
+
+    # glow looks for its config in one place and cannot be pointed at the
+    # rendered one, so the whole file is generated: the style path, and the
+    # 88 columns the editors wrap Markdown at.
+    if command -v glow &>/dev/null; then
+        _install_rendered glow.yml "$HOME/Library/Preferences/glow/glow.yml" \
+            && _theme_success "glow → ~/Library/Preferences/glow/glow.yml"
     fi
 
     # Claude Code watches ~/.claude/themes and hot-reloads the file, so a

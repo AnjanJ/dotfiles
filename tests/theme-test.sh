@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Theme system — render, overrides, atomic swap, render lock, palette preview, failure leaves previous theme, editor settings generated from `settings.base.json` by a three-way merge (in-app edits adopted, a pulled base not undone by a stale live file, both sides changing, a VS Code conflict set aside) and the migration that seeds its comparison copies, scaffolding, light-theme mode outputs and the macOS appearance switch
+# doc: Theme system — render, overrides, atomic swap, render lock, palette preview, glow's style and config (valid JSON from the palette, the config naming it by full path at width 88, read by the real `glow` where installed), failure leaves previous theme, editor settings generated from `settings.base.json` by a three-way merge (in-app edits adopted, a pulled base not undone by a stale live file, both sides changing, a VS Code conflict set aside) and the migration that seeds its comparison copies, scaffolding, light-theme mode outputs and the macOS appearance switch
 
 # ============================================
 # THEME SYSTEM TEST SUITE
@@ -126,6 +126,22 @@ assert_file_contains "$RENDERED/claude.json" '"claude": "#7aa2f7"' "Claude theme
 assert_file_contains "$RENDERED/delta.gitconfig" "syntax-theme = TwoDark" "delta theme from theme.conf"
 assert_file_contains "$RENDERED/bat.conf" '--theme="TwoDark"' "bat theme from theme.conf"
 assert_file_not_contains "$RENDERED/claude.json" "{{" "no unresolved tokens in claude.json"
+assert_eq "$(jq -r 'type' "$RENDERED/glow.json" 2>&1)" "object" "glow.json is valid JSON"
+assert_eq "$(jq -r '.heading.color' "$RENDERED/glow.json")" "#7aa2f7" "glow headings take the accent"
+assert_eq "$(jq -r '.code_block.chroma.background.background_color' "$RENDERED/glow.json")" "#24283b" "glow code blocks sit on the lighter background"
+assert_file_not_contains "$RENDERED/glow.json" "{{" "no unresolved tokens in glow.json"
+assert_file_contains "$RENDERED/glow.yml" "^style: \"$RENDERED/glow.json\"$" "glow.yml names the rendered style by its full path (glow expands no ~)"
+assert_file_contains "$RENDERED/glow.yml" "^width: 88$" "and wraps at the 88 columns the editors use"
+# The real tool reads the style, on a machine that has it (CI does not)
+if command -v glow >/dev/null 2>&1; then
+    printf '# Title\n\nSome text.\n' > "$TEST_HOME/sample.md"
+    # </dev/null: glow waits on a stdin that is an open pipe, file argument or not
+    set +e; glow_out=$(glow -s "$RENDERED/glow.json" "$TEST_HOME/sample.md" 2>&1 </dev/null); rc=$?; set -e
+    assert_eq "$rc" "0" "glow accepts the rendered style"
+    assert_contains "$glow_out" "Title" "and renders a document with it"
+else
+    pass "skipped: glow is not installed, so the real tool was not asked to read the style"
+fi
 
 teardown_theme_sandbox
 echo ""
@@ -134,10 +150,14 @@ echo ""
 section "Test 2: Generated copies installed into config dirs and HOME"
 setup_theme_sandbox
 load_theme_functions
+# glow's config is written only where glow is installed; a stand-in on
+# PATH makes that true here whatever the machine has.
+printf '#!/bin/bash\n' > "$STUB/glow" && chmod +x "$STUB/glow"
 
 set +e; apply_theme "tokyo-night" "true" >/dev/null 2>&1; set -e
 
 assert_file_exists "$MOCK_DOTFILES/.config/ghostty/theme.generated" "Ghostty theme.generated installed"
+assert_file_contains "$TEST_HOME/Library/Preferences/glow/glow.yml" "^style: \"$RENDERED/glow.json\"$" "glow's config is written where glow reads it, naming the rendered style"
 assert_file_exists "$MOCK_DOTFILES/.config/zellij/themes/dotfiles.kdl" "Zellij themes/dotfiles.kdl installed"
 assert_file_exists "$MOCK_DOTFILES/.config/sketchybar/colors.sh" "sketchybar colors.sh installed"
 assert_file_exists "$MOCK_DOTFILES/.config/borders/colors.sh" "borders colors.sh installed"

@@ -287,6 +287,7 @@ if [[ -f "$HOME/.dotfiles-theme" ]]; then
         check_file "$DOTFILES_DIR/.config/sublime-text/Dotfiles/Preferences.sublime-settings" "Sublime Text Preferences.sublime-settings"
         check_file "$HOME/.zshrc-theme-env" "fzf colours (~/.zshrc-theme-env)"
         command -v eza >/dev/null 2>&1 && check_file "$HOME/.config/eza/theme.yml" "eza colours (~/.config/eza/theme.yml)"
+        command -v glow >/dev/null 2>&1 && check_file "$HOME/Library/Preferences/glow/glow.yml" "glow style and width (~/Library/Preferences/glow/glow.yml)"
         for asset in "$theme_dir"/bat/*.tmTheme; do
             [[ -f "$asset" ]] || continue
             check_file "$HOME/.config/bat/themes/$(basename "$asset")" "bat theme $(basename "$asset")"

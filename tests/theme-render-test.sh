@@ -155,6 +155,7 @@ for theme_dir in "$REAL_DOTFILES_DIR"/themes/*/; do
         cat "$theme_dir/theme.conf"
         echo "theme_name=\"$theme\""
         echo "dotfiles_dir=\"/x\""
+        echo "rendered_dir=\"/x/theme\""
         echo "nvim_plugin_spec=\"/x/$theme.lua\""
         echo "font_family=\"Fira Code\""
     } > "$WORK/vars-$theme"

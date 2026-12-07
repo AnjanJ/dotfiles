@@ -43,7 +43,7 @@
 | **Databases** | PostgreSQL, MySQL, Redis, SQLite |
 | **Git** | lazygit, GitHub CLI, per-directory work/personal identity, 1Password SSH agent |
 | **AI tooling** | Claude Code, `llm` + Ollama (local models), Copilot CLI — see [docs/AI_TOOLS.md](docs/AI_TOOLS.md) |
-| **Theme system** | One `colors.toml` per theme rendered through templates into 18 apps (Ghostty, Zellij, Starship, Neovim, Claude Code, sketchybar…) plus 5 manual; switching never touches a tracked file |
+| **Theme system** | One `colors.toml` per theme rendered through templates into 19 apps (Ghostty, Zellij, Starship, Neovim, Claude Code, sketchybar…) plus 5 manual; switching never touches a tracked file |
 
 ## Install
 

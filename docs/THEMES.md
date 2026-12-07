@@ -2,11 +2,11 @@
 
 Choose between **[Tokyo Night](https://github.com/folke/tokyonight.nvim)** (dark blue), **[Aura Dark](https://github.com/daltonmenezes/aura-theme)** (deep purple), or **[Catppuccin Mocha](https://github.com/catppuccin/catppuccin)** (warm pastels) during install, and switch anytime after. Two light themes, **Catppuccin Latte** and **[Flexoki Light](https://stephango.com/flexoki)**, switch macOS to light appearance along with every app.
 
-The theme is applied across **23 apps**: 18 configured automatically, 5 with manual one-click instructions.
+The theme is applied across **24 apps**: 19 configured automatically, 5 with manual one-click instructions.
 
-| Auto-configured (18) | Manual — links provided (5) |
+| Auto-configured (19) | Manual — links provided (5) |
 |----------------------|------------------------------|
-| Ghostty, WezTerm, Zellij, Starship, Neovim, Zed, VS Code, Warp, bat, git-delta, fzf, lazygit, eza, borders, sketchybar, Claude Code, Sublime Text, Xcode (when installed and the theme ships a file for it) | Slack, Chrome, Zen/Firefox, Telegram, Raycast |
+| Ghostty, WezTerm, Zellij, Starship, Neovim, Zed, VS Code, Warp, bat, git-delta, fzf, lazygit, eza, glow, borders, sketchybar, Claude Code, Sublime Text, Xcode (when installed and the theme ships a file for it) | Slack, Chrome, Zen/Firefox, Telegram, Raycast |
 
 Sublime Text gets three things from every theme: `Reading`, a softened colour scheme that its Markdown, CSV and TSV settings use, `Code`, the palette at full strength for every other file, and the font family (the setup is described under Editors in [TOOL_GUIDE.md](../TOOL_GUIDE.md)). Xcode is the exception to "automatic": it gets a file only when the app is installed *and* the theme carries `xcode/*.xccolortheme`. The colour scheme Sublime Text uses for code files works the same way, from `sublime-text/*.tmTheme`. Of the bundled themes only `aura` carries either; with the others Xcode and Sublime's code files keep the colours they had.
 
@@ -22,6 +22,7 @@ themes/
 │   ├── ghostty.tpl  ghostty-font.tpl  wezterm.lua.tpl  wezterm-font.lua.tpl  zellij.kdl.tpl
 │   ├── starship.toml.tpl  lazygit.yml.tpl  nvim.lua.tpl  claude.json.tpl  fzf.zsh.tpl
 │   ├── eza.yml.tpl  bat.conf.tpl  sketchybar-colors.sh.tpl  borders-colors.sh.tpl  delta.gitconfig.tpl
+│   ├── glow.json.tpl  glow.yml.tpl
 │   └── sublime-reading.sublime-color-scheme.tpl  sublime-code.sublime-color-scheme.tpl  sublime-preferences.sublime-settings.tpl
 ├── _shared/
 │   ├── nvim/dotfiles-theme.lua   # lazy.nvim spec used when a theme has no nvim/ spec of its own
@@ -54,7 +55,7 @@ Nothing tracked in git changes when you switch themes. Each app gets its colours
 | Reads the rendered file directly | Starship (`$STARSHIP_CONFIG`), lazygit (`$LG_CONFIG_FILE`), WezTerm (`dofile`), Neovim (`dofile` in `astroui.lua` and `plugins/theme.lua`), git-delta (`[include]`), fzf (`~/.zshrc-theme-env`) |
 | Gitignored generated copy inside its config dir | Ghostty (`theme.generated`), Zellij (`themes/dotfiles.kdl`), sketchybar and borders (`colors.sh`), Sublime Text (`Reading.sublime-color-scheme`, `Code.sublime-color-scheme` and `Preferences.sublime-settings` in `.config/sublime-text/Dotfiles/`, which is linked into Sublime's `Packages` folder as a package; a running Sublime Text picks both up) |
 | Generated from a tracked base | Zed and VS Code: `settings.base.json` is tracked, `settings.json` is rendered next to it with the theme name filled in (Zed's `theme.mode` and slot, VS Code's `workbench.colorTheme` placeholder), and each render merges three ways against a copy of the last one: anything changed in the editor's own settings UI is adopted into the base, and a base pulled from another machine or edited by hand reaches the editor instead of being overwritten by the older `settings.json` |
-| Own settings edited, best-effort | Warp (`defaults write`), bat (`~/.config/bat/config` + custom `.tmTheme`), eza (`~/.config/eza/theme.yml`), Claude Code (`~/.claude/themes/dotfiles.json`), Xcode, and a theme's own Sublime Text scheme, copied beside the generated one for anyone who prefers it (only when installed and the theme ships `xcode/` or `sublime-text/` files) |
+| Own settings edited, best-effort | Warp (`defaults write`), bat (`~/.config/bat/config` + custom `.tmTheme`), eza (`~/.config/eza/theme.yml`), glow (`~/Library/Preferences/glow/glow.yml`, which names the rendered `glow.json` by its full path because glow expands no `~`), Claude Code (`~/.claude/themes/dotfiles.json`), Xcode, and a theme's own Sublime Text scheme, copied beside the generated one for anyone who prefers it (only when installed and the theme ships `xcode/` or `sublime-text/` files) |
 
 ## Fonts
 

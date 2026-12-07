@@ -270,13 +270,13 @@ psql -c '...' --csv | csvlens
 **Keys**: arrows or `hjkl` scroll, `/regex` finds, `&regex` keeps matching rows, `*regex` keeps matching columns, `Tab` switches between row, column and cell selection, `J` sorts by the selected column, `y` copies the row or cell, `-S` toggles wrapping, `?` lists the rest, `q` quits.
 
 ### glow (Markdown reader)
-**What**: Renders Markdown in the terminal: headings, lists, tables and code blocks drawn, not shown as markup. A reader only. It picks its dark or light style from the terminal's background.
+**What**: Renders Markdown in the terminal: headings, lists, tables and code blocks drawn, not shown as markup. A reader only. Its colours come from the active theme (`dotfiles theme` renders a style from the palette and writes glow's config to point at it), and it wraps at 88 columns, the width the editors use.
 **When**: Reading a README or a note where it sits. `cat` (bat) shows the source; this shows the document.
 **Usage**:
 ```bash
 glow notes.md                # rendered, straight to the terminal
 glow -p notes.md             # the same through the pager
-glow -w 88 notes.md          # wrap at 88 columns, the width the editors use
+glow -w 0 notes.md           # no wrapping for this run (the default is 88 columns)
 glow                         # browse the Markdown files under this folder
 ```
 
