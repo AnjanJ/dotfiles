@@ -171,14 +171,14 @@ setup_pipeline_sandbox() {
 echo "brew \$*\${HOMEBREW_NO_SUDO:+ (HOMEBREW_NO_SUDO)}" >> "$CALLS"
 [[ -n "\${BREW_FAIL:-}" && " \$* " == *" \$BREW_FAIL "* ]] && exit 1
 # BUNDLE_MISSING: the lines \`brew bundle check --verbose\` prints for
-# packages that are not installed; BUNDLE_KEEP: where to copy the Brewfile
-# the check was given.
+# packages that are not installed, on stderr as brew does; BUNDLE_KEEP:
+# where to copy the Brewfile the check was given.
 if [[ "\$1 \$2" == "bundle check" ]]; then
     for a in "\$@"; do
         [[ "\$a" == --file=* && -n "\${BUNDLE_KEEP:-}" ]] && cp "\${a#--file=}" "\$BUNDLE_KEEP"
     done
     if [[ -n "\${BUNDLE_MISSING:-}" ]]; then
-        [[ " \$* " == *" --verbose "* ]] && printf '%s\\n' "\$BUNDLE_MISSING"
+        [[ " \$* " == *" --verbose "* ]] && printf '%s\\n' "\$BUNDLE_MISSING" >&2
         exit 1
     fi
 fi
@@ -744,8 +744,9 @@ test_37p_missing_brewfile_packages_are_installed() {
     : > "$CALLS"
     set +e; out=$(BUNDLE_MISSING="$missing" BREW_FAIL=install run_update --no-snapshot); rc=$?; set -e
     assert_contains "$out" "brew bundle could not install everything the Brewfile lists; continuing" "a failed install warns"
+    assert_contains "$out" "Still not installed:" "and lists what is still missing"
     assert_file_contains "$CALLS" "^mise " "the rest of the update still runs"
-    assert_contains "$out" "these steps failed: brew bundle install" "the end names the step"
+    assert_contains "$out" "these steps failed: brew bundle install (csvlens, sublime-text)" "the end names the step and the packages"
     assert_eq "$rc" "1" "and the run exits non-zero"
 
     # The switch

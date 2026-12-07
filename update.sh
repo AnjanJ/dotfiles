@@ -330,6 +330,13 @@ fi
 # (~/.dotfiles-packages) still decide what this machine is meant to have.
 # --interactive asks first; `dotfiles toggle auto-install off` lists the
 # packages and installs nothing.
+# _bundle_missing <brewfile>: one "→ Cask x needs to be installed." line per
+# package. brew prints them on stderr (reading stdout alone showed an empty
+# list), in colour on a terminal.
+_bundle_missing() {
+    brew bundle check --verbose --no-upgrade --file="$1" 2>&1 \
+        | sed $'s/\x1b\\[[0-9;]*m//g' | grep '^→' || true
+}
 _bundle_file="$DOTFILES_DIR/Brewfile"
 _bundle_tmp=""
 if [[ -f "$PACKAGES_STATE_FILE" ]]; then
@@ -344,7 +351,7 @@ if brew bundle check --no-upgrade --file="$_bundle_file" >/dev/null 2>&1; then
 else
     echo ""
     echo "  The Brewfile lists these and this machine lacks them:"
-    _missing=$(brew bundle check --verbose --no-upgrade --file="$_bundle_file" 2>/dev/null | grep '^→' || true)
+    _missing=$(_bundle_missing "$_bundle_file")
     if [[ -n "$_missing" ]]; then
         while IFS= read -r line; do
             echo -e "    ${YELLOW}${line}${NC}"
@@ -372,8 +379,19 @@ else
         if env ${_bundle_env[@]+"${_bundle_env[@]}"} brew bundle install --no-upgrade --file="$_bundle_file"; then
             print_success "Missing Brewfile packages installed"
         else
+            # Which ones: whatever is still missing now. The end of the run
+            # names them too, so the failure says what to look at without
+            # a search through the transcript.
+            _still_missing=$(_bundle_missing "$_bundle_file")
+            _failed_names=$(sed -E 's/^→ [A-Za-z]+ //; s/ needs to be .*$//' <<< "$_still_missing" | paste -sd, - | sed 's/,/, /g')
             print_warning "brew bundle could not install everything the Brewfile lists; continuing"
-            FAILED_STEPS+=("brew bundle install")
+            if [[ -n "$_still_missing" ]]; then
+                echo "  Still not installed:"
+                while IFS= read -r line; do
+                    echo -e "    ${YELLOW}${line}${NC}"
+                done <<< "$_still_missing"
+            fi
+            FAILED_STEPS+=("brew bundle install${_failed_names:+ ($_failed_names)}")
         fi
     fi
 fi
