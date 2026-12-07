@@ -34,7 +34,7 @@ This machine is configured by the dotfiles repo at `~/code/dotfiles` (fall back 
 2. **Never put a hex colour in a tracked config.** Colours live in `themes/<name>/colors.toml`; apps read the rendered theme. See `theming.md`.
 3. **Packages go in the Brewfile**, under the right `# @group`, then `python3 scripts/catalog/build-catalog.py --fetch` rebuilds `docs/PACKAGE_CATALOG.md` (CI fails when it lags). `brew install` alone is undone by `dotfiles cleanup --force`. The exception is a package Homebrew deprecated or disabled: `dotfiles update` asks the user to keep or remove it, and a kept one lives in `homebrew-tap/` instead of the Brewfile. Never hand-edit a version or checksum there; `dotfiles tap update` rewrites them.
 4. **Validate after editing:** `aerospace reload-config`, `ghostty +validate-config` (binary in `/Applications/Ghostty.app/Contents/MacOS/`), `zellij setup --check`, `sketchybar --reload`, `nvim --headless +qa`, then `dotfiles health`.
-5. **Do not run `dotfiles update` or `dotfiles uninstall`** without the user asking; `update` upgrades Homebrew and may commit and push to GitHub. `dotfiles sync` and `dotfiles health` are safe.
+5. **Do not run `dotfiles update` or `dotfiles uninstall`** without the user asking; `update` upgrades Homebrew, installs the Brewfile packages the machine lacks, and may commit and push to GitHub. `dotfiles sync` and `dotfiles health` are safe.
 6. **Do not commit or push** in `~/code/dotfiles` unless asked. The repo's own `AGENTS.md` covers development conventions if the user wants repo changes.
 
 ## Command discovery

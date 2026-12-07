@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), Brewfile packages the machine lacks installed after the upgrade (only its chosen groups, `--interactive` asks, `--yes` without sudo, the `auto-install` toggle, a failed install reported), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
 # shellcheck disable=SC2034
 
 # ============================================
@@ -168,8 +168,20 @@ setup_pipeline_sandbox() {
     done
     cat > "$STUB/brew" <<EOF
 #!/bin/bash
-echo "brew \$*" >> "$CALLS"
+echo "brew \$*\${HOMEBREW_NO_SUDO:+ (HOMEBREW_NO_SUDO)}" >> "$CALLS"
 [[ -n "\${BREW_FAIL:-}" && " \$* " == *" \$BREW_FAIL "* ]] && exit 1
+# BUNDLE_MISSING: the lines \`brew bundle check --verbose\` prints for
+# packages that are not installed; BUNDLE_KEEP: where to copy the Brewfile
+# the check was given.
+if [[ "\$1 \$2" == "bundle check" ]]; then
+    for a in "\$@"; do
+        [[ "\$a" == --file=* && -n "\${BUNDLE_KEEP:-}" ]] && cp "\${a#--file=}" "\$BUNDLE_KEEP"
+    done
+    if [[ -n "\${BUNDLE_MISSING:-}" ]]; then
+        [[ " \$* " == *" --verbose "* ]] && printf '%s\\n' "\$BUNDLE_MISSING"
+        exit 1
+    fi
+fi
 [[ "\$1" == "--caskroom" ]] && echo "$TEST_TMP/caskroom"
 if [[ "\$1" == "bundle" && "\$2" == "dump" ]]; then
     for a in "\$@"; do
@@ -702,6 +714,84 @@ EOF
     assert_not_contains "$out" "dotfiles default app --set" "and says nothing when the defaults are right"
 }
 
+test_37p_missing_brewfile_packages_are_installed() {
+    echo ""
+    section "Test 37p: update installs what the Brewfile lists and this machine lacks"
+    local missing=$'→ Formula csvlens needs to be installed.\n→ Cask sublime-text needs to be installed.'
+    local install="brew bundle install --no-upgrade --file=$MOCK/Brewfile"
+    local out
+    setup_pipeline_sandbox
+    out=$(run_update --no-snapshot)
+    assert_contains "$out" "Every Brewfile package for this machine is installed" "nothing missing is said in one line"
+    assert_file_not_contains "$CALLS" "bundle install" "and nothing is installed"
+
+    : > "$CALLS"
+    set +e; out=$(BUNDLE_MISSING="$missing" run_update --no-snapshot); rc=$?; set -e
+    assert_contains "$out" "→ Cask sublime-text needs to be installed." "a missing package is named"
+    assert_eq "$(/usr/bin/grep -c "^$install\$" "$CALLS")" "1" "and installed without a question, leaving installed packages at their versions"
+    assert_eq "$(/usr/bin/grep -oE '^brew (upgrade$|bundle install|bundle dump)' "$CALLS" | tr '\n' ',')" \
+        "brew upgrade,brew bundle install,brew bundle dump," "after the upgrade and before the snapshot"
+    assert_contains "$out" "Missing Brewfile packages installed" "the install is reported"
+    assert_eq "$rc" "0" "and the run exits 0"
+
+    # --yes: a package that needs a password must fail, not ask
+    : > "$CALLS"
+    out=$(BUNDLE_MISSING="$missing" run_update --no-snapshot --yes)
+    assert_file_contains "$CALLS" "^$install (HOMEBREW_NO_SUDO)\$" "--yes installs with sudo switched off in Homebrew"
+    assert_file_not_contains "$CALLS" "^brew upgrade (HOMEBREW_NO_SUDO)" "for that step only"
+
+    # A failed install is reported and the run carries on
+    : > "$CALLS"
+    set +e; out=$(BUNDLE_MISSING="$missing" BREW_FAIL=install run_update --no-snapshot); rc=$?; set -e
+    assert_contains "$out" "brew bundle could not install everything the Brewfile lists; continuing" "a failed install warns"
+    assert_file_contains "$CALLS" "^mise " "the rest of the update still runs"
+    assert_contains "$out" "these steps failed: brew bundle install" "the end names the step"
+    assert_eq "$rc" "1" "and the run exits non-zero"
+
+    # The switch
+    : > "$CALLS"
+    mkdir -p "$STATE/toggles" && touch "$STATE/toggles/auto-install.off"
+    out=$(BUNDLE_MISSING="$missing" run_update --no-snapshot)
+    assert_contains "$out" "→ Formula csvlens needs to be installed." "auto-install off still names what is missing"
+    assert_file_not_contains "$CALLS" "bundle install" "and installs nothing"
+    assert_contains "$out" "Not installed. To install them: brew bundle install" "with the command to do it by hand"
+
+    # --interactive asks, whatever the switch says
+    run_update_answering() {
+        local answers="$1"; shift
+        (cd "$MOCK" && PATH="$STUB:$PATH" DOTFILES_STATE_DIR="$STATE" DOTFILES_UPDATE_LOGGED=1 \
+            RUNNING="AeroSpace sketchybar" BUNDLE_MISSING="$missing" bash "$MOCK/update.sh" "$@" 2>&1 <<< "$answers")
+    }
+    # (bash prints a read prompt only to a terminal, so the answers are
+    # what shows here: the first is for "Continue with update?")
+    rm -f "$STATE/toggles/auto-install.off"
+    : > "$CALLS"
+    out=$(run_update_answering "yn" --no-snapshot --interactive)
+    assert_file_not_contains "$CALLS" "bundle install" "--interactive asks first: n installs nothing, with the switch on"
+    assert_contains "$out" "Not installed. To install them: brew bundle install" "and says how to install them later"
+    touch "$STATE/toggles/auto-install.off"
+    : > "$CALLS"
+    out=$(run_update_answering "yy" --no-snapshot --interactive)
+    assert_eq "$(/usr/bin/grep -c "^$install\$" "$CALLS")" "1" "y installs, with the switch off"
+    rm -f "$STATE/toggles/auto-install.off"
+
+    # A machine that chose its groups at install time gets only those
+    setup_pipeline_sandbox
+    printf '%s\n' '# @group core — Essentials' 'brew "jq"' '' '# @group editors — Editors' 'cask "sublime-text"' \
+        '' '# @group ai — AI tools' 'brew "ollama"' > "$MOCK/Brewfile"
+    (cd "$MOCK" && git commit -qam groups && git push -q origin main)
+    printf '%s\n' '# Saved package selections' '+editors' > "$HOME/.dotfiles-packages"
+    out=$(BUNDLE_MISSING="$missing" BUNDLE_KEEP="$TEST_TMP/checked.Brewfile" run_update --no-snapshot)
+    rm -f "$HOME/.dotfiles-packages"
+    assert_file_contains "$TEST_TMP/checked.Brewfile" 'cask "sublime-text"' "a chosen group's package is checked for"
+    assert_file_contains "$TEST_TMP/checked.Brewfile" 'brew "jq"' "the core group always is"
+    assert_file_not_contains "$TEST_TMP/checked.Brewfile" "ollama" "a group this machine did not choose is left out"
+    local filtered
+    filtered=$(/usr/bin/grep -oE '^brew bundle install --no-upgrade --file=.*' "$CALLS" | sed 's/.*--file=//')
+    assert_not_contains "$filtered" "$MOCK/Brewfile" "the install is given the same filtered list"
+    assert_file_not_exists "$filtered" "which is removed afterwards"
+}
+
 test_38_transcript() {
     echo ""
     section "Test 38: Transcript"
@@ -750,4 +840,5 @@ test_37l_claude_settings_rendered
 test_37m_theme_rendered_after_pull
 test_37n_pulled_lockfile_moves_nvim_plugins
 test_37o_default_app_is_set
+test_37p_missing_brewfile_packages_are_installed
 test_38_transcript

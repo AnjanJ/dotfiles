@@ -17,10 +17,10 @@
 | `dotfiles reminder <min> [msg]\|show\|clear` | macOS notification in N minutes via a self-removing launchd agent | yes |
 | `dotfiles font current\|list\|set <family>\|reset` | the monospace family shared by Ghostty, WezTerm, Zed and VS Code (default Fira Code); `set` verifies the family with fontconfig, re-renders the theme and fires `font-set` | `current`/`list` yes; `set`: when asked |
 | `dotfiles keys [--update\|--check\|--lint]` | keybinding cheatsheet; `--update` regenerates the doc; `--lint` fails on a chord bound twice in a mode, a binding with no readable description, or a script the repo does not ship (run it after editing aerospace.toml) | yes |
-| `dotfiles toggle <flag> [on\|off]` | flip `startup-apps`, `borders`, `auto-commit`, `appearance`, `background`, `daily-space`, `update-notice`, `agent-usage`, `update-item`, `tap-auto-update` (or a name of your own, off with `--custom`) | yes, when asked |
+| `dotfiles toggle <flag> [on\|off]` | flip `startup-apps`, `borders`, `auto-commit`, `appearance`, `background`, `daily-space`, `update-notice`, `agent-usage`, `update-item`, `auto-install`, `tap-auto-update` (or a name of your own, off with `--custom`) | yes, when asked |
 | `dotfiles migrate [--pending]` | run one-off repairs shipped with the repo | yes |
 | `dotfiles backup [--list\|--restore <n> [--yes]]` | snapshot every managed file to `~/.dotfiles-backups` | creating: yes; restoring: ask |
-| `dotfiles update` | upgrade Homebrew, mise, relink, **commit and push** Brewfile changes to GitHub; after `brew update` it asks keep-or-remove for each package Homebrew deprecated or disabled (`dotfiles tap check`) and moves the personal tap's packages to new versions (`dotfiles tap update`) before `brew upgrade`; `--yes` never prompts, `--no-snapshot` skips the Time Machine local snapshot taken before `brew upgrade`; transcript in `~/.local/state/dotfiles/update.log` | **ask first** |
+| `dotfiles update` | upgrade Homebrew, **install Brewfile packages the machine lacks** (`dotfiles toggle auto-install off` stops that), mise, relink, **commit and push** Brewfile changes to GitHub; after `brew update` it asks keep-or-remove for each package Homebrew deprecated or disabled (`dotfiles tap check`) and moves the personal tap's packages to new versions (`dotfiles tap update`) before `brew upgrade`; `--yes` never prompts, `--no-snapshot` skips the Time Machine local snapshot taken before `brew upgrade`; transcript in `~/.local/state/dotfiles/update.log` | **ask first** |
 | `dotfiles update available [--cached\|--short]` | what is waiting: commits behind origin, outdated brew packages, packages Homebrew dropped awaiting keep-or-remove, kept packages awaiting this machine's install answer, pending migrations, restart markers; `--cached` reads the last result without a fetch; exit 1 means nothing is waiting | yes |
 | `dotfiles webapp install <name> <url> [--workspace N] [--float] [--title-regex R] [--icon <url\|path>] [--no-icon]` | Chrome `--app` launcher in `~/Applications` plus an AeroSpace rule between the `DOTFILES_LAUNCHERS` markers in `aerospace.toml`; `dotfiles webapp remove <name>` undoes it | safe |
 | `dotfiles tui install <name> <cmd> [--workspace N] [--tile] [--title-regex R] [--icon <url\|path>] [--no-icon]` | Ghostty launcher for a terminal program, floats by default; `dotfiles tui remove <name>` undoes it | safe |
@@ -61,6 +61,7 @@ Flag files under `~/.local/state/dotfiles/toggles/<flag>.off`; everything is on 
 - `update-notice` — the one-line "updates waiting" notice .zshrc prints at login
 - `agent-usage` — the Claude usage item in sketchybarrc (restart sketchybar to apply)
 - `update-item` — the "updates waiting" item in sketchybarrc (restart sketchybar to apply)
+- `auto-install` — `dotfiles update` installing the Brewfile packages this machine lacks (off: it lists them)
 - `tap-auto-update` — `dotfiles update` moving your personal tap's packages to new upstream versions
 <!-- TOGGLES_END -->
 

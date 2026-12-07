@@ -11,8 +11,9 @@
 #   2. Take a local APFS snapshot, brew update, ask keep-or-remove for any
 #      package Homebrew dropped and install/update what homebrew-tap/ keeps
 #      (dotfiles tap check/install/update), then upgrade Homebrew packages
-#      (rebuilding bat's theme cache when the new bat refuses the old one) &
-#      snapshot diff (preserves organized Brewfile)
+#      (rebuilding bat's theme cache when the new bat refuses the old one),
+#      install what the Brewfile lists and this machine lacks & snapshot
+#      diff (preserves organized Brewfile)
 #   3. Refresh symlinks, run pending migrations, render the Claude Code
 #      settings from the tracked base, render the current theme again so
 #      generated files (editor settings included) follow what was pulled,
@@ -162,6 +163,7 @@ echo ""
 echo "  This will:"
 echo "    - Pull latest changes from git"
 echo "    - Take a local APFS snapshot, then upgrade Homebrew & snapshot Brewfile"
+echo "    - Install Brewfile packages this machine lacks"
 echo "    - Ask about packages Homebrew dropped; install and update homebrew-tap/"
 echo "    - Refresh symlinks, run migrations"
 echo "    - Upgrade mise tools"
@@ -320,6 +322,63 @@ if bat_cache_stale; then
     fi
 fi
 
+# Packages the Brewfile lists and this machine lacks. A package added on
+# another machine arrives in step 1 as a Brewfile line and nothing more:
+# only --interactive used to offer to install it, so a machine that ran a
+# plain update never got it. brew upgrade has already run, so --no-upgrade
+# keeps this to what is missing, and the groups chosen at install time
+# (~/.dotfiles-packages) still decide what this machine is meant to have.
+# --interactive asks first; `dotfiles toggle auto-install off` lists the
+# packages and installs nothing.
+_bundle_file="$DOTFILES_DIR/Brewfile"
+_bundle_tmp=""
+if [[ -f "$PACKAGES_STATE_FILE" ]]; then
+    _saved_selections=$(get_saved_groups || true)
+    if [[ -n "$_saved_selections" ]]; then
+        _bundle_tmp=$(generate_filtered_brewfile "$DOTFILES_DIR/Brewfile" "$_saved_selections")
+        _bundle_file="$_bundle_tmp"
+    fi
+fi
+if brew bundle check --no-upgrade --file="$_bundle_file" >/dev/null 2>&1; then
+    print_success "Every Brewfile package for this machine is installed"
+else
+    echo ""
+    echo "  The Brewfile lists these and this machine lacks them:"
+    _missing=$(brew bundle check --verbose --no-upgrade --file="$_bundle_file" 2>/dev/null | grep '^→' || true)
+    if [[ -n "$_missing" ]]; then
+        while IFS= read -r line; do
+            echo -e "    ${YELLOW}${line}${NC}"
+        done <<< "$_missing"
+    else
+        echo "    (brew bundle check --verbose names them)"
+    fi
+    _install_missing=true
+    if [[ "$INTERACTIVE" == true ]]; then
+        REPLY=""
+        read -r -p "Install them? This may require your password. (y/n) " -n 1 || true
+        echo
+        [[ $REPLY =~ ^[Yy]$ ]] || _install_missing=false
+    elif ! bash "$DOTFILES_DIR/bin/dotfiles-toggle" --enabled auto-install; then
+        _install_missing=false
+    fi
+    if [[ "$_install_missing" != true ]]; then
+        print_warning "Not installed. To install them: brew bundle install --no-upgrade --file=$DOTFILES_DIR/Brewfile"
+    else
+        # --yes is a promise not to ask, and a package that needs sudo asks
+        # for a password. HOMEBREW_NO_SUDO makes Homebrew fail that one
+        # package at once instead, so it is reported and the rest install.
+        _bundle_env=()
+        [[ "$UNATTENDED" == true ]] && _bundle_env+=(HOMEBREW_NO_SUDO=1)
+        if env ${_bundle_env[@]+"${_bundle_env[@]}"} brew bundle install --no-upgrade --file="$_bundle_file"; then
+            print_success "Missing Brewfile packages installed"
+        else
+            print_warning "brew bundle could not install everything the Brewfile lists; continuing"
+            FAILED_STEPS+=("brew bundle install")
+        fi
+    fi
+fi
+[[ -n "$_bundle_tmp" ]] && rm -f "$_bundle_tmp"
+
 # Snapshot: dump current system state for comparison
 echo ""
 print_step "Step 2b: Snapshotting installed packages..."
@@ -388,30 +447,6 @@ if [[ -f "$DOTFILES_DIR/Brewfile.snapshot" ]]; then
     fi
 
     rm -f "$DOTFILES_DIR/Brewfile.snapshot"
-fi
-
-# In interactive mode, also install anything in Brewfile missing from system
-if [[ "$INTERACTIVE" == true ]]; then
-    read -r -p "Install any missing Brewfile packages? This may require your password. (y/n) " -n 1
-    echo
-    if [[ $REPLY =~ ^[Yy]$ ]]; then
-        source "$DOTFILES_DIR/scripts/package-utils.sh"
-        if [[ -f "$PACKAGES_STATE_FILE" ]]; then
-            _saved_selections=$(get_saved_groups)
-            if [[ -n "$_saved_selections" ]]; then
-                _filtered=$(generate_filtered_brewfile "$DOTFILES_DIR/Brewfile" "$_saved_selections")
-                brew bundle install --file="$_filtered"
-                rm -f "$_filtered"
-            else
-                brew bundle install --file="$DOTFILES_DIR/Brewfile"
-            fi
-        else
-            brew bundle install --file="$DOTFILES_DIR/Brewfile"
-        fi
-        print_success "Brewfile synced to system"
-    else
-        print_success "Skipped Brewfile sync"
-    fi
 fi
 
 # ============================================
