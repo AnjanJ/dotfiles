@@ -16,7 +16,9 @@
 #   3. Refresh symlinks, run pending migrations, render the Claude Code
 #      settings from the tracked base, render the current theme again so
 #      generated files (editor settings included) follow what was pulled,
-#      and move Neovim's plugins to a pulled lazy-lock.json
+#      hand .csv and .tsv to Sublime Text where it is installed (asks once,
+#      never under --yes), and move Neovim's plugins to a pulled
+#      lazy-lock.json
 #   4. Upgrade mise tools (config auto-syncs via symlink)
 #   5. Restart only what was marked (dotfiles restart --pending), run hooks
 #   6. Commit & push package changes (Brewfile, mise config, homebrew-tap/)
@@ -475,6 +477,23 @@ if [[ -d "$DOTFILES_DIR/themes/_templates" ]]; then
     else
         print_warning "Theme not rendered (try: dotfiles theme)"
     fi
+fi
+
+# .csv and .tsv open with Sublime Text wherever it is installed, and step
+# 2 may have just installed it. install.sh sets this on a new machine; one
+# set up before Sublime Text joined the Brewfile only ever runs update.
+# The command does nothing when the defaults are already right, so a run
+# asks at most once: macOS (26.4 and later) has the person at the machine
+# confirm the change, and the wait for that answer is capped. Under --yes
+# nobody is there to answer, so the change is named and left for later.
+if [[ "$UNATTENDED" == true ]]; then
+    _default_app=$(bash "$DOTFILES_DIR/bin/dotfiles-default-app" 2>/dev/null || true)
+    if [[ "$_default_app" == *"dotfiles default app --set"* ]]; then
+        print_warning "CSV and TSV files do not open with Sublime Text yet. At the machine: dotfiles default app --set"
+    fi
+else
+    bash "$DOTFILES_DIR/bin/dotfiles-default-app" --set --timeout 30 \
+        || print_warning "CSV and TSV files do not open with Sublime Text yet. Later: dotfiles default app --set"
 fi
 
 # Neovim's plugins follow the lockfile step 1 pulled (see the note there).

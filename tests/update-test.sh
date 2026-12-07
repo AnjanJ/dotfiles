@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
 # shellcheck disable=SC2034
 
 # ============================================
@@ -662,6 +662,46 @@ test_37g_brewfile_change_rebuilds_catalog() {
     assert_file_contains "$CALLS" "^brew info --json=v2 --formula zz-not-described$" "metadata was looked up for it"
 }
 
+test_37o_default_app_is_set() {
+    echo ""
+    section "Test 37o: update hands .csv and .tsv to Sublime Text"
+    setup_pipeline_sandbox
+    # The real command needs swift and an installed app; a stand-in logs
+    # how update calls it and answers as the real one would.
+    cat > "$MOCK/bin/dotfiles-default-app" <<EOF
+#!/bin/bash
+echo "default-app \$*" >> "$CALLS"
+if [[ "\$*" == *--set* ]]; then
+    [[ -n "\${DEFAULT_APP_UNANSWERED:-}" ]] && exit 1
+    echo ".csv and .tsv already open with Sublime Text"
+elif [[ -n "\${DEFAULT_APP_WRONG:-}" ]]; then
+    echo "  .csv  Numbers  (this setup uses Sublime Text)"
+    echo "Run: dotfiles default app --set"
+fi
+exit 0
+EOF
+    local out
+    set +e; out=$(run_update --no-snapshot); rc=$?; set -e
+    assert_eq "$rc" "0" "the update completes"
+    assert_eq "$(/usr/bin/grep -c '^default-app --set --timeout 30$' "$CALLS")" "1" "the default app is set once, with a capped wait for the macOS dialog"
+    assert_not_contains "$out" "do not open with Sublime Text yet" "and nothing is said when it is set"
+
+    : > "$CALLS"
+    set +e; out=$(DEFAULT_APP_UNANSWERED=1 run_update --no-snapshot); rc=$?; set -e
+    assert_contains "$out" "do not open with Sublime Text yet. Later: dotfiles default app --set" "a dialog nobody answered is reported with the command to finish"
+    assert_eq "$rc" "0" "and does not fail the update"
+    assert_contains "$out" "Update Complete" "which carries on to the end"
+
+    # --yes is a promise not to ask, and the macOS dialog is a question
+    : > "$CALLS"
+    set +e; out=$(DEFAULT_APP_WRONG=1 run_update --no-snapshot --yes); rc=$?; set -e
+    assert_file_not_contains "$CALLS" "default-app.*--set" "--yes never raises the dialog"
+    assert_contains "$out" "At the machine: dotfiles default app --set" "it names the change that is waiting instead"
+    : > "$CALLS"
+    out=$(run_update --no-snapshot --yes)
+    assert_not_contains "$out" "dotfiles default app --set" "and says nothing when the defaults are right"
+}
+
 test_38_transcript() {
     echo ""
     section "Test 38: Transcript"
@@ -709,4 +749,5 @@ test_37k_stale_bat_cache_is_rebuilt
 test_37l_claude_settings_rendered
 test_37m_theme_rendered_after_pull
 test_37n_pulled_lockfile_moves_nvim_plugins
+test_37o_default_app_is_set
 test_38_transcript
