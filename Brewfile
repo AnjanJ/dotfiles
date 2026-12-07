@@ -180,7 +180,7 @@ cask "tuta-mail"
 mas "Bandwidth+", id: 490461369
 mas "Developer", id: 640199958
 mas "Hidden Bar", id: 1452453066
-mas "iStat Menus 7", id: 6499559693   # v6's ID (1319778037) is delisted; 7 is a separate listing
+# mas "iStat Menus 7", id: 6499559693  # off 2026-12-07: a paid listing (v6's ID, 1319778037, is delisted and 7 is a separate purchase), and mas installs only what the Apple ID owns, so it failed every update. Remove the leading "# " once it is bought
 mas "Kindle", id: 302584613
 mas "LanguageTool", id: 1534275760
 mas "LocalSend", id: 1661733229

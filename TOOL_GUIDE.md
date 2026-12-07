@@ -922,6 +922,7 @@ pandoc input.html -o output.md                         # HTML to Markdown
 ### iStat Menus
 **What**: System monitoring in the menu bar — CPU, memory, disk, network, temperature.
 **When**: Always running. Glance at system health anytime.
+**Install**: not installed by the Brewfile at the moment. Version 7 is a paid App Store listing and the old version's listing is gone, so its Brewfile line is commented out; buy it in the App Store, then remove the `# ` in front of that line.
 
 ### Menu Bar Calendar
 **What**: Quick calendar access from the menu bar.

@@ -34,7 +34,7 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 - [Work](#work) — 2
 - [Languages](#languages) — 9
 - [Browsers](#browsers) — 7
-- [Utilities](#utilities) — 20
+- [Utilities](#utilities) — 19
 - [Extras](#extras) — 3
 - [Fonts](#fonts) — 8
 - [VS Code Extensions](#vs-code-extensions) — 34
@@ -268,7 +268,7 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 
 ## Utilities
 
-`@group utilities` · 20 entries
+`@group utilities` · 19 entries
 
 | Package | What it is | Learn more |
 |---|---|---|
@@ -282,7 +282,6 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 | `Bandwidth+` | Bandwidth+ — by Harold Chu | [docs](https://apps.apple.com/in/app/bandwidth/id490461369?mt=12&uo=4) |
 | `Developer` | Apple Developer — by Apple Distribution International | [docs](https://apps.apple.com/in/app/apple-developer/id640199958?uo=4) |
 | `Hidden Bar` | Hidden Bar — by Dwarves Foundation Company Limited | [docs](https://apps.apple.com/in/app/hidden-bar/id1452453066?mt=12&uo=4) |
-| `iStat Menus 7` | iStat Menus 7 — by Bjango Pty Ltd | [docs](https://apps.apple.com/app/id6499559693) |
 | `Kindle` | Amazon Kindle: Reading App — by AMAZON SELLER SERVICES PRIVATE LIMITED | [docs](https://apps.apple.com/in/app/amazon-kindle-reading-app/id302584613?uo=4) |
 | `LanguageTool` | LanguageTool - Grammar Checker — by LanguageTooler GmbH | [docs](https://apps.apple.com/in/app/languagetool-grammar-checker/id1534275760?uo=4) |
 | `LocalSend` | LocalSend — by Tien Do Nam | [docs](https://apps.apple.com/in/app/localsend/id1661733229?uo=4) |
