@@ -4,9 +4,11 @@
 # ~/.claude/settings.json links to .config/claude/settings.json, and Claude
 # Code rewrites that file itself (/config, /permissions, auto mode's
 # environment notes). The repo is public, and some of what Claude Code
-# writes is machine-local and private: `autoMode` records project names,
-# hosts and paths. So the repo tracks settings.base.json and this script
-# writes settings.json (gitignored) from it.
+# writes is machine-local: `autoMode` records project names, hosts and
+# paths, and `skipDangerousModePermissionPrompt` is one person's answer, on
+# one machine, to the warning --dangerously-skip-permissions shows. So the
+# repo tracks settings.base.json and this script writes settings.json
+# (gitignored) from it.
 #
 # Each run is a three-way merge at the top level, against the copy written
 # last time (kept in the state dir):
@@ -14,8 +16,9 @@
 #     Claude Code, so it is adopted into the base (or dropped, if deleted);
 #   - every other key takes the base's value, so a base pulled from another
 #     machine is not undone by a stale live file;
-#   - LOCAL_KEYS never enter the base and are kept in the live file as they
-#     are.
+#   - LOCAL_KEYS never enter the base, are taken out of a base that holds
+#     one (adopted before the key was local, or put there by hand), and are
+#     kept in the live file as they are.
 # With no copy yet (first run), every difference counts as a Claude Code
 # edit. The Zed and VS Code renders in apply-theme.sh follow the same rules.
 #
@@ -23,8 +26,10 @@
 # Overrides for tests: DOTFILES_DIR, DOTFILES_STATE_DIR.
 # Bash 3.2 compatible: apply-theme runs it on the install path.
 
-# Keys Claude Code writes that must stay on this machine.
-CLAUDE_LOCAL_KEYS='["autoMode"]'
+# Keys Claude Code writes that must stay on this machine. The second one
+# is not private, but tracked it would switch the warning off everywhere
+# the moment it is accepted on one machine.
+CLAUDE_LOCAL_KEYS='["autoMode", "skipDangerousModePermissionPrompt"]'
 
 claude_settings_render() {
     local quiet="${1:-}"
@@ -59,7 +64,7 @@ claude_settings_render() {
 
     # shellcheck disable=SC2016  # jq program: $live, $r and $lk are jq variables
     jq --argjson live "$live_json" --argjson r "$rendered_json" --argjson lk "$CLAUDE_LOCAL_KEYS" '
-        . as $b
+        reduce $lk[] as $k (.; del(.[$k])) as $b
         | ($r // ($b + ($live | with_entries(select(.key as $k | $lk | index($k)))))) as $prev
         | reduce ((($live | keys) + ($prev | keys)) | unique[] | select(. as $k | $lk | index($k) | not)) as $k
             ($b;

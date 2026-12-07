@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Claude settings — `scripts/claude-settings.sh` against a fake repo: the live file generated from the base, Claude Code edits and deletions adopted, a pulled base not undone by a stale live file, both sides changing different keys, `autoMode` kept out of the base, invalid JSON left alone, a no-op run rewriting nothing; the migration on a machine whose local edits were auto-stashed, both when git applies them to the renamed base and when the pop conflicts; and the tracked base free of `autoMode` and `/Users/` paths
+# doc: Claude settings — `scripts/claude-settings.sh` against a fake repo: the live file generated from the base, Claude Code edits and deletions adopted, a pulled base not undone by a stale live file, both sides changing different keys, `autoMode` and the answer to the dangerous-mode warning kept out of the base and taken out of one that holds them, invalid JSON left alone, a no-op run rewriting nothing; the migration on a machine whose local edits were auto-stashed, both when git applies them to the renamed base and when the pop conflicts; and the tracked base free of `autoMode` and `/Users/` paths
 
 # ============================================
 # CLAUDE SETTINGS TEST SUITE
@@ -51,6 +51,22 @@ assert_eq "$(val "$D/settings.base.json" .effortLevel)" '"high"' "a new key is a
 assert_eq "$(val "$D/settings.base.json" 'has("autoMode")')" "false" "autoMode never reaches the base"
 assert_file_not_contains "$D/settings.base.json" "/Users/" "nor its paths"
 assert_eq "$(val "$D/settings.json" '.autoMode.environment[0]')" '"/Users/someone/private-project"' "the live file keeps autoMode"
+# Accepting the --dangerously-skip-permissions warning is this machine's
+# answer: tracked, it would silence the warning on every other machine.
+jq '.skipDangerousModePermissionPrompt = true' "$D/settings.json" > "$TEST_TMP/l" && cat "$TEST_TMP/l" > "$D/settings.json"
+render
+assert_eq "$(val "$D/settings.base.json" 'has("skipDangerousModePermissionPrompt")')" "false" "an accepted dangerous-mode warning never reaches the base"
+assert_eq "$(val "$D/settings.json" '.skipDangerousModePermissionPrompt')" "true" "and stays accepted on this machine"
+# A base that already holds a local key (adopted by a render from before
+# the key was local) loses it; the live file keeps its own value.
+jq '.skipDangerousModePermissionPrompt = true | .autoMode = {"environment":["from-the-base"]}' "$D/settings.base.json" > "$TEST_TMP/b" && cat "$TEST_TMP/b" > "$D/settings.base.json"
+render
+assert_eq "$(val "$D/settings.base.json" '[has("skipDangerousModePermissionPrompt"), has("autoMode")]')" "[false,false]" "a local key found in the base is taken out of it"
+assert_eq "$(val "$D/settings.json" '.autoMode.environment[0]')" '"/Users/someone/private-project"' "the live file keeps its own autoMode, not the base's"
+assert_eq "$(val "$D/settings.json" '.skipDangerousModePermissionPrompt')" "true" "and its own answer to the warning"
+jq 'del(.skipDangerousModePermissionPrompt)' "$D/settings.json" > "$TEST_TMP/l" && cat "$TEST_TMP/l" > "$D/settings.json"
+render
+assert_eq "$(val "$D/settings.json" 'has("skipDangerousModePermissionPrompt")')" "false" "a machine that never accepted the warning is not handed the answer"
 jq 'del(.effortLevel)' "$D/settings.json" > "$TEST_TMP/l" && cat "$TEST_TMP/l" > "$D/settings.json"
 render
 assert_eq "$(val "$D/settings.base.json" 'has("effortLevel")')" "false" "a key deleted in Claude Code is dropped from the base"
@@ -87,6 +103,7 @@ section "Test 6: The tracked base in this repo"
 REAL="$ROOT/.config/claude/settings.base.json"
 assert_file_exists "$REAL" "the repo tracks settings.base.json"
 assert_eq "$(jq 'has("autoMode")' "$REAL")" "false" "it carries no autoMode"
+assert_eq "$(jq 'has("skipDangerousModePermissionPrompt")' "$REAL")" "false" "and no answer to the dangerous-mode warning"
 assert_file_not_contains "$REAL" "/Users/" "and no local paths"
 assert_eq "$(jq '.idleCompaction' "$REAL")" "false" "idleCompaction stays false"
 assert_eq "$(cd "$ROOT" && git check-ignore -q .config/claude/settings.json && echo ignored)" "ignored" "the generated settings.json is gitignored"
