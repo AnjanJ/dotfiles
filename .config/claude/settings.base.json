@@ -60,6 +60,114 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/bin/claude-test\" hook guard",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(gh *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(gem *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(npm *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(yarn *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(pnpm *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(cargo *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(rake *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(bin/rake *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(bundle *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(env *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(timeout *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(command *)",
+            "command": "\"$HOME/bin/claude-test\" hook forward",
+            "timeout": 120,
+            "onFailure": "block"
+          }
+        ]
+      }
     ]
   },
   "enableArtifact": false,
