@@ -121,6 +121,7 @@ The choice is a symlink at `~/.local/state/dotfiles/current/background`. A theme
 dotfiles theme bg daily --install   # from now on: a new 4K picture each day, with nothing to add by hand
 dotfiles theme bg daily --status    # on or off, today's picture and who made it
 dotfiles theme bg daily --remove    # stop; the pictures already fetched are kept
+dotfiles theme bg daily --skip      # not this one: a fresh picture now, and the skipped one never comes back
 dotfiles theme bg daily             # one run by hand (what the background job does)
 ```
 
@@ -132,6 +133,8 @@ Two sources take turns day by day, and when the day's source fails the other one
 
 - **Bing's picture of the day**: a credited photograph of a landscape, an animal or a place, published at 3840 x 2160. Its address is the one bing.com's own page uses rather than a documented API, so a reply in any other shape is refused, and if it stops working the desktop simply stays as it is. Bing's day turns over on its own clock, so a run early in your day can find yesterday's picture still up; that run changes nothing (it does not turn to the other source either) and a later one picks up the new picture.
 - **A space picture from [NOIRLab](https://noirlab.edu/public/images/iotw/), every other day**: the newest Image of the Week not used yet. NOIRLab is NSF's optical and infrared astronomy lab; its staff choose each picture and publish a 3840 x 2160 crop of it for desktops, and only that crop is taken, from NOIRLab's own file host (a picture without one is remembered and skipped). The feed lists the latest 25 and one more comes each week, so once those are used most space days find nothing new and Bing stands in. The pictures are CC BY 4.0; `--status` gives each one's page as its credit. `dotfiles toggle daily-space off` leaves Bing alone, and NOIRLab is then never contacted. `dotfiles theme bg daily --status` says which source leads today.
+
+**Skipping a picture.** `dotfiles theme bg daily --skip` puts up a fresh picture in place of the one of the day: the next space picture not shown yet, or else Bing's picture of the day (Bing alone with `daily-space` off). Only once the new one is up is the old one deleted and remembered, so not even `--force` brings it back. When neither source has anything fresh, the picture stays and nothing is remembered; `dotfiles theme bg pick` then chooses one of the kept pictures. The next day's picture comes as usual either way.
 
 A site of user uploads searched by keyword is not a source: it hands back whatever its uploaders tagged with that word, and no rule on size, rating or category can see what a picture shows. Space pictures came from Wallhaven at first, and were moved to NOIRLab after Wallhaven's search for "space" (safe for work, general category, 4K) returned religious text set over a starfield, which the uploader had tagged "space" as well.
 

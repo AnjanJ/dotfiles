@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from NOIRLab's Image of the Week takes every other day (never the same twice, only its 4K desktop crop taken and only from NOIRLab's own file host, a picture without one remembered and skipped, each source standing in when the other fails, never contacted with `daily-space` off), and no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date and leaves a screen given another picture alone; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
+# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from NOIRLab's Image of the Week takes every other day (never the same twice, only its 4K desktop crop taken and only from NOIRLab's own file host, a picture without one remembered and skipped, each source standing in when the other fails, never contacted with `daily-space` off); `--skip` puts up a fresh picture (the next space picture not shown yet, else Bing's), then deletes and remembers the one it replaced, which not even `--force` brings back, and changes nothing when there is nothing fresh or the desktop shows your own picture; no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date and leaves a screen given another picture alone; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
 
 # ============================================
 # DAILY BACKGROUND TEST SUITE
@@ -488,6 +488,83 @@ nl_feed ""
 run_on 2027-01-15 --source noirlab
 assert_eq "$rc" "1" "a feed with no pictures exits 1"
 assert_eq "$(requests)" "1" "and nothing more is asked for"
+
+section "skipping a picture"
+
+# The space pictures are on from the section above.
+TAB=$'\t'
+nl_feed "$(nl_item "Skip me" "$PAGE/iotw9101a/" s1)" "$(nl_item "Keep me" "$PAGE/iotw9102a/" s2)"
+cp "$FIX/4k.jpg" "$FIX/nl-iotw9101a"
+cp "$FIX/4k.jpg" "$FIX/nl-iotw9102a"
+bing_json "/th?id=OHR.SkipBing_EN-US0000000040" "A Bing day to skip"
+run_on 2027-02-01
+assert_file_exists "$DAILY/2027-02-01-bing.jpg" "a Bing day has its picture"
+
+run_on 2027-02-01 --skip
+assert_eq "$rc" "0" "--skip exits 0"
+assert_eq "$(readlink "$LINK")" "$DAILY/2027-02-01-noirlab-iotw9101a.jpg" "a space picture not shown yet takes its place"
+assert_file_contains "$SETTER_LOG" "^desktoppr $DAILY/2027-02-01-noirlab-iotw9101a.jpg$" "on every screen"
+assert_file_not_exists "$DAILY/2027-02-01-bing.jpg" "the skipped picture is deleted, so pick and list no longer offer it"
+assert_file_contains "$DAILY/seen.tsv" "^-${TAB}bing${TAB}OHR.SkipBing_EN-US0000000040${TAB}${TAB}${TAB}skipped$" "and remembered as skipped"
+assert_contains "$out" "skipped 2027-02-01-bing.jpg (A Bing day to skip): it will not be used again" "the output says what was skipped"
+run_on 2027-02-01 --status
+assert_contains "$out" "Today (2027-02-01): Skip me, from noirlab" "--status shows the fresh picture as today's"
+run_on 2027-02-01
+assert_eq "$(requests)" "0" "a later run that day keeps it and contacts nobody"
+run_on 2027-02-01 --help
+assert_contains "$out" "--skip" "--help explains --skip"
+
+run_on 2027-02-01 --skip
+assert_eq "$(readlink "$LINK")" "$DAILY/2027-02-01-noirlab-iotw9102a.jpg" "skipping a space picture brings the next one"
+assert_file_not_exists "$DAILY/2027-02-01-noirlab-iotw9101a.jpg" "and deletes the skipped one"
+
+run_on 2027-02-01 --force --source bing
+assert_eq "$rc" "1" "--force does not bring back a skipped Bing picture"
+assert_contains "$out" "one you skipped" "and says why"
+assert_eq "$(requests)" "1" "it is not downloaded again"
+run_on 2027-02-01 --force --source noirlab
+assert_file_not_contains "$CURL_LOG" "iotw9101a" "nor a skipped space picture"
+assert_eq "$(readlink "$LINK")" "$DAILY/2027-02-01-noirlab-iotw9102a.jpg" "--force takes the newest that was not skipped"
+
+before=$(readlink "$LINK")
+run_on 2027-02-01 --skip
+assert_eq "$rc" "1" "with nothing fresh anywhere, --skip exits 1"
+assert_contains "$out" "so 2027-02-01-noirlab-iotw9102a.jpg stays" "says the picture stays"
+assert_contains "$out" "dotfiles theme bg pick" "and points to the picker"
+assert_count "$SETTER_LOG" "." "0" "the desktop is left alone"
+assert_eq "$(readlink "$LINK")" "$before" "and the recorded choice"
+assert_file_exists "$before" "the picture is kept"
+assert_file_not_contains "$DAILY/seen.tsv" "iotw9102a${TAB}${TAB}${TAB}skipped" "and not remembered as skipped"
+
+mkdir -p "$HOME/Pictures"
+cp "$FIX/4k.jpg" "$HOME/Pictures/mine.jpg"
+ln -nsf "$HOME/Pictures/mine.jpg" "$LINK"
+run_on 2027-02-01 --skip
+assert_eq "$rc" "1" "--skip with a picture of your own up exits 1"
+assert_contains "$out" "not on a picture of the day (mine.jpg)" "and says so"
+assert_eq "$(requests)" "0" "contacts nobody"
+assert_file_exists "$HOME/Pictures/mine.jpg" "and deletes nothing"
+ln -nsf "$before" "$LINK"
+
+bash "$MOCK/bin/dotfiles-toggle" daily-space off >/dev/null
+bing_json "/th?id=OHR.SkipAlone_EN-US0000000041" "Bing alone"
+run_on 2027-02-03
+assert_file_exists "$DAILY/2027-02-03-bing.jpg" "with daily-space off, the day has Bing's picture"
+run_on 2027-02-03 --skip
+assert_eq "$rc" "1" "with daily-space off --skip has only Bing, with nothing fresh: exits 1"
+assert_file_not_contains "$CURL_LOG" "noirlab" "and NOIRLab is not contacted"
+assert_file_exists "$DAILY/2027-02-03-bing.jpg" "and the picture stays"
+bash "$MOCK/bin/dotfiles-toggle" daily-space on >/dev/null
+
+run_on 2027-02-03 --skip --force
+assert_eq "$rc|$(requests)" "1|0" "--skip with --force exits 1 and contacts nobody"
+run_on 2027-02-03 --source bing --skip
+assert_eq "$rc|$(requests)" "1|0" "--skip with --source exits 1 and contacts nobody"
+bash "$MOCK/bin/dotfiles-toggle" background off >/dev/null
+run_on 2027-02-03 --skip
+assert_eq "$rc|$(requests)" "0|0" "with the background toggle off, --skip exits 0 and contacts nobody"
+assert_file_exists "$DAILY/2027-02-03-bing.jpg" "and deletes nothing"
+bash "$MOCK/bin/dotfiles-toggle" background on >/dev/null
 
 section "where pictures come from"
 

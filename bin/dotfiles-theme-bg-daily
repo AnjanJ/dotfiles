@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # dotfiles:summary=A new 4K desktop picture every day, fetched for you: Bing's picture of the day, and a space picture from NOIRLab every other day
-# dotfiles:args=[--force] [--source <name>] [--install|--remove|--status]
+# dotfiles:args=[--force] [--source <name>] [--skip|--install|--remove|--status]
 #
 #   dotfiles theme bg daily            # fetch today's picture, if there is a new one, and set it
 #   dotfiles theme bg daily --install  # do that at login and every 3 hours until the day's picture is in
 #   dotfiles theme bg daily --remove   # stop; the pictures already fetched are kept
 #   dotfiles theme bg daily --status   # on or off, today's picture and who made it
+#   dotfiles theme bg daily --skip     # put the picture of the day aside for good and put up a fresh one
 #
 # Off until --install, because it contacts another company's servers every
 # day. Nothing is sent but the request itself: a fixed client name, no
@@ -50,6 +51,13 @@
 # run early in your day can find yesterday's picture still up: that is
 # "nothing new yet", the desktop stays, and the next run tries again.
 #
+# --skip is for a picture you do not want. It puts up a fresh one, the
+# next space picture not used yet or else Bing's of the day (Bing alone
+# with daily-space off), then deletes the one it replaced and remembers
+# it, so not even --force brings it back. When there is nothing fresh the
+# picture stays and nothing is remembered; `dotfiles theme bg pick`
+# chooses one of the kept ones. The next day's picture comes as usual.
+#
 # The pictures are kept in ~/.local/state/dotfiles/daily (the newest 30),
 # named by date. `dotfiles theme bg pick` and `list` show them under every
 # theme. They are other people's photographs: fine on your own
@@ -85,7 +93,7 @@ NOIRLAB_FEED="https://noirlab.edu/public/images/iotw/feed/"
 NOIRLAB_FILES="https://storage.noirlab.edu/media/archives/images/desktopwallpaperuhd"
 
 usage() {
-    echo "Usage: dotfiles theme bg daily [--force] [--source <$(printf '%s' "$SOURCES" | tr ' ' '|')>] [--install|--remove|--status]" >&2
+    echo "Usage: dotfiles theme bg daily [--force] [--source <$(printf '%s' "$SOURCES" | tr ' ' '|')>] [--skip|--install|--remove|--status]" >&2
 }
 
 note() { echo "daily background: $*"; }
@@ -135,6 +143,13 @@ was_used() {
     awk -F'\t' -v s="$1" -v i="$2" '$2 == s && $3 == i { found = 1 } END { exit !found }' "$SEEN"
 }
 
+# was_skipped <source> <id> — this picture was put aside with --skip,
+# which even --force respects
+was_skipped() {
+    [[ -f "$SEEN" ]] || return 1
+    awk -F'\t' -v s="$1" -v i="$2" '$2 == s && $3 == i && $6 == "skipped" { found = 1 } END { exit !found }' "$SEEN"
+}
+
 # todays_row — the line recorded for today, when its picture is still there
 todays_row() {
     local row file
@@ -168,6 +183,10 @@ from_bing() {
     if [[ "$FORCE" != true ]] && was_used bing "$PICKED_ID"; then
         note "Bing's picture of the day has not changed yet"
         return 2
+    fi
+    if was_skipped bing "$PICKED_ID"; then
+        note "Bing's picture of the day is one you skipped: not used"
+        return 1
     fi
     rm -f "$incoming"
     get 120 --max-filesize 62914560 -o "$incoming" "https://www.bing.com${base}_UHD.jpg" 2>/dev/null || {
@@ -211,7 +230,7 @@ from_noirlab() {
         # from its page's address; an item pointing anywhere else is skipped.
         [[ "$link" =~ $link_shape ]] || continue
         id="${BASH_REMATCH[1]}"
-        if [[ "$FORCE" != true ]] && was_used noirlab "$id"; then
+        if was_skipped noirlab "$id" || { [[ "$FORCE" != true ]] && was_used noirlab "$id"; }; then
             continue
         fi
         tries=$((tries + 1))
@@ -324,37 +343,36 @@ prune() {
     done
 }
 
-fetch_and_set() {
-    local row source rc pending=false got=false set_rc=0
+# can_fetch — jq is there and the background toggle is on. 1 for a
+# missing jq (an error), 2 for the toggle (a choice); each says why.
+can_fetch() {
     command -v jq >/dev/null 2>&1 || { note "needs jq (brew install jq)" >&2; return 1; }
     if ! theme_background_enabled; then
         note "the background toggle is off, so nothing was fetched (dotfiles toggle background on)"
-        return 0
+        return 2
     fi
     mkdir -p "$DAILY_DIR"
-    if [[ "$FORCE" != true ]] && row=$(todays_row); then
-        note "today's picture is already in: $(printf '%s\n' "$row" | cut -f4)"
-        catch_up "$(printf '%s\n' "$row" | cut -f4)"
-        return 0
-    fi
+}
 
+# try_sources — ask $ORDER's sources in turn. 0: a picture is in
+# $PICKED_FILE and the rest, and $source says where from; 2: the first to
+# answer has nothing new yet, and the rest are not asked; 1: none had one.
+try_sources() {
+    local rc
     for source in $ORDER; do
         rc=0
         "from_$source" || rc=$?
         case "$rc" in
-            0) got=true; break ;;
-            2) pending=true; break ;;
+            0|2) return "$rc" ;;
         esac
     done
-    if [[ "$got" != true ]]; then
-        if [[ "$pending" == true ]]; then
-            note "nothing new yet; the desktop stays as it is until the next run"
-            return 0
-        fi
-        note "no new picture could be fetched; the desktop stays as it is" >&2
-        return 1
-    fi
+    return 1
+}
 
+# use_picked — record the picture just fetched as today's, put it on every
+# screen, and prune
+use_picked() {
+    local set_rc=0
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$TODAY" "$source" "$PICKED_ID" "$PICKED_FILE" "$PICKED_TITLE" "$PICKED_CREDIT" >> "$SEEN"
     theme_background_set "$PICKED_FILE" || set_rc=$?
     prune
@@ -363,6 +381,74 @@ fetch_and_set() {
         return 1
     fi
     note "$TODAY → ${PICKED_TITLE:-$PICKED_ID}${PICKED_CREDIT:+ ($PICKED_CREDIT)}"
+}
+
+fetch_and_set() {
+    local row source rc=0
+    can_fetch || rc=$?
+    case "$rc" in
+        1) return 1 ;;
+        2) return 0 ;;
+    esac
+    if [[ "$FORCE" != true ]] && row=$(todays_row); then
+        note "today's picture is already in: $(printf '%s\n' "$row" | cut -f4)"
+        catch_up "$(printf '%s\n' "$row" | cut -f4)"
+        return 0
+    fi
+    try_sources || rc=$?
+    case "$rc" in
+        2)
+            note "nothing new yet; the desktop stays as it is until the next run"
+            return 0
+            ;;
+        1)
+            note "no new picture could be fetched; the desktop stays as it is" >&2
+            return 1
+            ;;
+    esac
+    use_picked
+}
+
+# skip_picture — --skip: a fresh picture in place of the picture of the day
+# that is up. The new one goes up first; only then is the old one deleted
+# and remembered, so a skip that finds nothing fresh changes nothing.
+skip_picture() {
+    local current row old_source="" old_id="" old_title="" source rc=0
+    can_fetch || rc=$?
+    case "$rc" in
+        1) return 1 ;;
+        2) return 0 ;;
+    esac
+    current="$(theme_background_current)"
+    if ! theme_background_is_daily "$current" || [[ ! -f "$current" ]]; then
+        note "the desktop is not on a picture of the day${current:+ (${current##*/})}: \`dotfiles theme bg pick\` chooses another" >&2
+        return 1
+    fi
+    if [[ -f "$SEEN" ]]; then
+        row=$(awk -F'\t' -v f="$current" '$4 == f' "$SEEN" | tail -n 1)
+        old_source=$(printf '%s\n' "$row" | cut -f2)
+        old_id=$(printf '%s\n' "$row" | cut -f3)
+        old_title=$(printf '%s\n' "$row" | cut -f5)
+    fi
+    # Not the day's turn: every picture that has been up counts as used, so
+    # space pictures offer the next one not shown yet and Bing only a new
+    # picture of the day.
+    if space_days_on; then
+        ORDER="noirlab bing"
+    else
+        ORDER="bing"
+    fi
+    try_sources || rc=$?
+    if [[ "$rc" -ne 0 ]]; then
+        note "no fresh picture could be fetched, so ${current##*/} stays: \`dotfiles theme bg pick\` chooses one of the kept ones" >&2
+        return 1
+    fi
+    use_picked || return 1
+    if [[ -n "$old_source" && -n "$old_id" ]]; then
+        printf -- '-\t%s\t%s\t\t\tskipped\n' "$old_source" "$old_id" >> "$SEEN"
+    fi
+    [[ "$current" == "$PICKED_FILE" ]] || rm -f "$current"
+    note "skipped ${current##*/}${old_title:+ ($old_title)}: it will not be used again"
 }
 
 # ── The LaunchAgent ───────────────────────────
@@ -474,6 +560,7 @@ date_shape='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
 [[ "$TODAY" =~ $date_shape ]] || { echo "DOTFILES_DAILY_TODAY wants YYYY-MM-DD, got '$TODAY'" >&2; exit 1; }
 
 FORCE=false
+SOURCE_GIVEN=false
 ORDER="$(todays_order)"
 ACTION=fetch
 while [[ $# -gt 0 ]]; do
@@ -482,11 +569,12 @@ while [[ $# -gt 0 ]]; do
         --source)
             [[ $# -ge 2 ]] || { usage; exit 1; }
             case " $SOURCES " in
-                *" $2 "*) ORDER="$2" ;;
+                *" $2 "*) ORDER="$2"; SOURCE_GIVEN=true ;;
                 *) echo "No source '$2' (there is: $SOURCES)" >&2; exit 1 ;;
             esac
             shift 2
             ;;
+        --skip) ACTION=skip; shift ;;
         --install) ACTION=install; shift ;;
         --remove) ACTION=remove; shift ;;
         --status) ACTION=status; shift ;;
@@ -505,4 +593,11 @@ case "$ACTION" in
     remove) remove_agent ;;
     status) status ;;
     fetch) fetch_and_set ;;
+    skip)
+        if [[ "$FORCE" == true || "$SOURCE_GIVEN" == true ]]; then
+            echo "--skip takes no --force or --source: it chooses where the fresh picture comes from" >&2
+            exit 1
+        fi
+        skip_picture
+        ;;
 esac
