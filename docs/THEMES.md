@@ -128,10 +128,11 @@ It is off until `--install`, because it contacts another company's servers every
 
 **Only 4K is accepted.** Every download is measured, and a picture under 3840 x 2160, one taller than it is wide, or a file that is not an image is deleted and the desktop left as it was.
 
-Two sources take turns day by day, and when the day's source fails the other one stands in.
+The picture comes from a source whose editors choose every picture:
 
-- **Bing's picture of the day**: a credited photograph of a landscape, an animal or a place, published at 3840 x 2160. Its address is the one bing.com's own page uses rather than a documented API, so a reply in any other shape is refused, and if it stops working the desktop simply stays as it is. Bing's day turns over on its own clock, so a run early in your day can find yesterday's picture still up; that run changes nothing (it does not turn to the other source either) and a later one picks up the new picture.
-- **A space picture from [Wallhaven](https://wallhaven.cc), every other day**: its search for "space" among the year's most favourited, general category, safe-for-work only, 16:9, at least 3840 x 2160 and 1 MB (smaller files there are flat graphics). These are uploads by its users, so what the listing says about size is not trusted: the file is measured like any other, only a file on Wallhaven's own image host is downloaded, and no picture is used twice. `dotfiles toggle daily-space off` leaves Bing alone, and Wallhaven is then never contacted. `dotfiles theme bg daily --status` says which source leads today.
+- **Bing's picture of the day**: a credited photograph of a landscape, an animal or a place, published at 3840 x 2160. Its address is the one bing.com's own page uses rather than a documented API, so a reply in any other shape is refused, and if it stops working the desktop simply stays as it is. Bing's day turns over on its own clock, so a run early in your day can find yesterday's picture still up; that run changes nothing and a later one picks up the new picture.
+
+A site of user uploads searched by keyword is not a source: it hands back whatever its uploaders tagged with that word, and no rule on size, rating or category can see what a picture shows. A space picture from Wallhaven every other day was tried and taken out after its search for "space" (safe for work, general category, 4K) returned religious text set over a starfield, which the uploader had tagged "space" as well.
 
 macOS sets a picture only on the Space a screen has in front at that moment, so a second desktop Space, or the desktop beside a fullscreen app, is missed by the run that fetches the picture. Each later run therefore looks at what every screen shows and brings one that is still on an older picture of the day, or on macOS's default, up to date; a screen you gave another picture is left alone. A Space that is never in front when the job runs keeps its old picture.
 

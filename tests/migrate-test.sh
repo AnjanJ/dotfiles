@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Migrate — `dotfiles migrate` against a fake repo: pending list and exit codes, filename order, each migration once with DOTFILES_DIR exported, a failing one kept pending while the rest run, `--dry-run` running and marking nothing, `--new` and its slug check, bash 3.2; and the repo's own migrations: every one parses, and the private-state-dir and drop-lsd-colors repairs do what they say and are idempotent
+# doc: Migrate — `dotfiles migrate` against a fake repo: pending list and exit codes, filename order, each migration once with DOTFILES_DIR exported, a failing one kept pending while the rest run, `--dry-run` running and marking nothing, `--new` and its slug check, bash 3.2; and the repo's own migrations: every one parses, and the private-state-dir, drop-lsd-colors and drop-daily-space-toggle repairs do what they say and are idempotent
 # ============================================
 # MIGRATE TEST SUITE
 # ============================================
@@ -92,4 +92,13 @@ mkdir -p "$HOME/.config/lsd"
 echo "user: mine" > "$HOME/.config/lsd/colors.yaml"
 bash "$ROOT"/migrations/*-drop-lsd-colors.sh >/dev/null
 assert_file_contains "$HOME/.config/lsd/colors.yaml" "user: mine" "but keeps one the user wrote"
+
+toggles="$state/toggles"
+mkdir -p "$toggles"
+touch "$toggles/daily-space.off" "$toggles/borders.off"
+DOTFILES_STATE_DIR="$state" bash "$ROOT"/migrations/*-drop-daily-space-toggle.sh >/dev/null
+assert_file_not_exists "$toggles/daily-space.off" "drop-daily-space-toggle removes the flag nothing reads any more"
+assert_file_exists "$toggles/borders.off" "and leaves every other flag alone"
+out=$(DOTFILES_STATE_DIR="$state" bash "$ROOT"/migrations/*-drop-daily-space-toggle.sh)
+assert_eq "$out" "" "a second run finds nothing to do and says nothing"
 echo ""

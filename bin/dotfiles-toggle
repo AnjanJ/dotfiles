@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dotfiles:summary=Turn a feature on or off with a flag file (startup-apps, borders, auto-commit, appearance, background, daily-space, update-notice, agent-usage, update-item, auto-install, tap-auto-update)
+# dotfiles:summary=Turn a feature on or off with a flag file (startup-apps, borders, auto-commit, appearance, background, update-notice, agent-usage, update-item, auto-install, tap-auto-update)
 # dotfiles:args=<flag> [on|off|toggle|status] [--custom] | --list | --enabled <flag>
 #
 # Toggle features without editing a config file — can be run from anywhere
@@ -16,7 +16,6 @@
 #   auto-commit    update.sh committing and pushing "snapshot: system state" (Brewfile, mise config and homebrew-tap/ only)
 #   appearance     `dotfiles theme` switching macOS light/dark to the theme's mode
 #   background     `dotfiles theme` / `dotfiles theme bg` setting the desktop picture
-#   daily-space    `dotfiles theme bg daily` taking a space picture from Wallhaven every other day
 #   update-notice  the one-line "updates waiting" notice .zshrc prints at login
 #   agent-usage    the Claude usage item in sketchybarrc (restart sketchybar to apply)
 #   update-item    the "updates waiting" item in sketchybarrc (restart sketchybar to apply)
@@ -32,7 +31,7 @@
 set -euo pipefail
 
 TOGGLES_DIR="${DOTFILES_STATE_DIR:-$HOME/.local/state/dotfiles}/toggles"
-KNOWN_FLAGS=(startup-apps borders auto-commit appearance background daily-space update-notice agent-usage update-item auto-install tap-auto-update)
+KNOWN_FLAGS=(startup-apps borders auto-commit appearance background update-notice agent-usage update-item auto-install tap-auto-update)
 
 usage() {
     echo "Usage: dotfiles toggle <flag> [on|off|toggle|status] [--custom]"
