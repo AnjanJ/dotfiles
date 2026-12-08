@@ -1,0 +1,1110 @@
+#!/usr/bin/env python3
+"""claude-test: record test runs, and keep Claude Code from moving past a red one.
+
+    claude-test <command...>       run a test command, record pass or fail
+    claude-test status             what is recorded for this repository
+    claude-test hook guard         PreToolUse hook: refuse a test runner that
+                                   isn't run through claude-test
+    claude-test hook forward       PreToolUse hook: refuse a merge, release,
+                                   publish, dispatch or push to the default
+                                   branch while a test fails here or in CI
+
+Records live in the repository's git directory (<git-common-dir>/claude-test/),
+so every worktree of a repository shares them. A failure clears only when the
+same command passes again, or when the runner's full suite passes with the
+same environment in front of it (`FOO=1 rspec` is not `rspec`).
+
+The global rule this serves is in ~/.claude/CLAUDE.md: a failing test stops
+everything.
+"""
+import hashlib
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import time
+
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+BAD_CONCLUSIONS = {"failure", "timed_out", "cancelled", "startup_failure", "action_required", "stale"}
+OK_CONCLUSIONS = {"success", "neutral", "skipped"}
+RESERVED = {"!", "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "time", "{", "}", "esac"}
+GH_TIMEOUT = 25
+
+
+# ── Shell parsing ────────────────────────────────────────────────────────────
+#
+# Splits a command line into simple commands, each a list of words with quotes
+# removed. Operators (&&, ||, |, ;, &, newlines), subshells, $(...) and
+# backticks start a new simple command, so `echo $(git push)` yields `echo` and
+# `git push`. Redirections and heredoc bodies are dropped: a heredoc that
+# contains "bundle exec rspec" writes a file, it runs nothing. Parameter
+# expansion is left as written. Good enough to find the head of each command,
+# which is all the hooks need; anything it can't place, it leaves alone.
+
+OPERATOR_CHARS = ";&|"
+WORD_BREAK = " \t\n;&|<>()`"
+
+
+def _read_quoted_double(s, i):
+    """i is just past the opening quote; returns (text, index past closing quote)."""
+    out = []
+    n = len(s)
+    while i < n:
+        c = s[i]
+        if c == "\\" and i + 1 < n and s[i + 1] in '"\\$`\n':
+            if s[i + 1] != "\n":
+                out.append(s[i + 1])
+            i += 2
+            continue
+        if c == '"':
+            return "".join(out), i + 1
+        out.append(c)
+        i += 1
+    return "".join(out), n
+
+
+def _read_word(s, i):
+    """Reads one word starting at i (after skipping blanks); returns (word, index)."""
+    n = len(s)
+    while i < n and s[i] in " \t":
+        i += 1
+    out = []
+    while i < n and s[i] not in WORD_BREAK:
+        c = s[i]
+        if c == "'":
+            j = s.find("'", i + 1)
+            j = n if j < 0 else j
+            out.append(s[i + 1:j])
+            i = j + 1
+        elif c == '"':
+            text, i = _read_quoted_double(s, i + 1)
+            out.append(text)
+        elif c == "\\" and i + 1 < n:
+            out.append(s[i + 1])
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out), i
+
+
+def _skip_heredocs(s, i, pending):
+    n = len(s)
+    for delim, strip_tabs in pending:
+        while i < n:
+            j = s.find("\n", i)
+            j = n if j < 0 else j
+            line = s[i:j]
+            i = j + 1
+            if (line.lstrip("\t") if strip_tabs else line) == delim:
+                break
+    return min(i, n)
+
+
+def split_commands(s):
+    commands = []
+    words = []
+    cur = None
+    pending = []
+    i = 0
+    n = len(s)
+
+    def end_word():
+        nonlocal cur
+        if cur is not None:
+            words.append(cur)
+            cur = None
+
+    def end_command():
+        nonlocal words
+        end_word()
+        if words:
+            commands.append(words)
+        words = []
+
+    while i < n:
+        c = s[i]
+        if c == "\\":
+            if i + 1 < n and s[i + 1] == "\n":
+                i += 2
+                continue
+            cur = (cur or "") + (s[i + 1] if i + 1 < n else "")
+            i += 2
+        elif c == "'":
+            j = s.find("'", i + 1)
+            j = n if j < 0 else j
+            cur = (cur or "") + s[i + 1:j]
+            i = j + 1
+        elif c == '"':
+            text, i = _read_quoted_double(s, i + 1)
+            cur = (cur or "") + text
+        elif c == "$" and s.startswith("$((", i):
+            # Arithmetic: keep it in the word, it runs nothing.
+            depth = 0
+            j = i + 1
+            while j < n:
+                if s[j] == "(":
+                    depth += 1
+                elif s[j] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        j += 1
+                        break
+                j += 1
+            cur = (cur or "") + s[i:j]
+            i = j
+        elif c == "$" and s.startswith("$(", i):
+            end_command()
+            i += 2
+        elif c in "`()":
+            end_command()
+            i += 1
+        elif c in " \t":
+            end_word()
+            i += 1
+        elif c == "\n":
+            end_command()
+            i += 1
+            if pending:
+                i = _skip_heredocs(s, i, pending)
+                pending = []
+        elif c == "#" and cur is None:
+            j = s.find("\n", i)
+            i = n if j < 0 else j
+        elif c == "&" and s.startswith("&>", i):
+            end_word()
+            i += 2
+            if i < n and s[i] == ">":
+                i += 1
+            _, i = _read_word(s, i)
+        elif c in OPERATOR_CHARS:
+            end_command()
+            while i < n and s[i] in OPERATOR_CHARS:
+                i += 1
+        elif c in "<>":
+            if cur is not None and cur.isdigit():
+                cur = None
+            else:
+                end_word()
+            if s.startswith("<<", i) and not s.startswith("<<<", i):
+                i += 2
+                strip_tabs = i < n and s[i] == "-"
+                if strip_tabs:
+                    i += 1
+                delim, i = _read_word(s, i)
+                pending.append((delim, strip_tabs))
+                continue
+            if s.startswith("<(", i) or s.startswith(">(", i):
+                end_command()
+                i += 2
+                continue
+            j = i
+            while j < n and s[j] in "<>&|":
+                j += 1
+            op = s[i:j]
+            i = j
+            if op.endswith("&"):
+                while i < n and (s[i].isdigit() or s[i] == "-"):
+                    i += 1
+            else:
+                _, i = _read_word(s, i)
+        else:
+            cur = (cur or "") + c
+            i += 1
+    end_command()
+
+    cleaned = []
+    for command in commands:
+        while command and command[0] in RESERVED:
+            command = command[1:]
+        if command:
+            cleaned.append(command)
+    return cleaned
+
+
+# ── What a command runs ──────────────────────────────────────────────────────
+
+def _base(word):
+    return word.rsplit("/", 1)[-1]
+
+
+def strip_wrappers(words):
+    """Returns (index of the real command, index past leading assignments), or (None, a)."""
+    k = 0
+    n = len(words)
+    while k < n and ASSIGNMENT.match(words[k]):
+        k += 1
+    assignments_end = k
+    while k < n:
+        b = _base(words[k])
+        if b == "env":
+            k += 1
+            while k < n and (words[k].startswith("-") or ASSIGNMENT.match(words[k])):
+                k += 2 if words[k] in ("-u", "--unset", "-C", "--chdir", "-P", "-S") else 1
+        elif b in ("nohup", "command", "builtin", "exec", "time"):
+            k += 1
+            while k < n and words[k].startswith("-"):
+                k += 1
+        elif b == "nice":
+            k += 1
+            while k < n and words[k].startswith("-"):
+                k += 2 if words[k] == "-n" else 1
+        elif b in ("timeout", "gtimeout"):
+            k += 1
+            while k < n and words[k].startswith("-"):
+                k += 2 if words[k] in ("-s", "-k", "--signal", "--kill-after") else 1
+            k += 1
+        elif b == "taskpolicy":
+            k += 1
+            while k < n and words[k].startswith("-"):
+                k += 2 if words[k] in ("-c", "-d", "-g", "-t", "-l", "-p") else 1
+        elif b == "caffeinate":
+            k += 1
+            while k < n and words[k].startswith("-"):
+                k += 2 if words[k] in ("-t", "-w") else 1
+        elif b == "bundle" and k + 1 < n and words[k + 1] in ("exec", "ex"):
+            k += 2
+        elif b == "with-ruby":
+            k += 1
+        elif b == "mise" and k + 1 < n and words[k + 1] in ("exec", "x"):
+            if "--" not in words[k + 2:]:
+                return None, assignments_end
+            k = words.index("--", k + 2) + 1
+        elif b in ("npx", "bunx", "pnpx"):
+            k += 1
+            while k < n and words[k].startswith("-"):
+                k += 1
+        else:
+            return k, assignments_end
+    return None, assignments_end
+
+
+SCRIPT_RUNNERS = (
+    (re.compile(r"(^|/)tests/run$"), "tests/run"),
+    (re.compile(r"(^|/)tests/[^/]+-test\.sh$"), "tests/*-test.sh"),
+    (re.compile(r"(^|/)bin/pre-release-test$"), "bin/pre-release-test"),
+    (re.compile(r"(^|/)dev/check\.sh$"), "dev/check.sh"),
+)
+EXEMPT_ARGS = {"--version", "--help", "-h", "--dry-run", "--collect-only", "--co", "--init"}
+
+
+def find_runner(words, depth=0):
+    """What test runner `words` starts, if any.
+
+    Returns None, or a dict: runner (name), start (index of the runner's first
+    word), args (index of its first argument), wrapped (run through
+    claude-test), assigned (leading VAR=... before claude-test), nested (a
+    runner found inside `bash -c "..."`).
+    """
+    k, assignments_end = strip_wrappers(words)
+    if k is None:
+        return None
+    n = len(words)
+    head = words[k]
+    b = _base(head)
+    if b == "claude-test":
+        return {"wrapped": True, "assigned": assignments_end > 0, "start": k}
+    nxt = words[k + 1] if k + 1 < n else None
+
+    if b in ("bash", "sh", "zsh", "dash"):
+        j = k + 1
+        while j < n and words[j].startswith("-"):
+            opt = words[j]
+            if opt in ("--rcfile", "--init-file"):
+                j += 2
+                continue
+            if opt.startswith("--"):
+                j += 1
+                continue
+            if opt == "-c":
+                if depth < 2 and j + 1 < n:
+                    for inner in split_commands(words[j + 1]):
+                        found = find_runner(inner, depth + 1)
+                        if found and not found.get("wrapped"):
+                            return {"nested": True, "runner": found["runner"], "start": k, "args": n}
+                return None
+            if "n" in opt[1:]:  # -n parses without running
+                return None
+            j += 2 if ("o" in opt[1:] or "O" in opt[1:]) else 1
+        if j >= n:
+            return None
+        head = words[j]
+        k = j
+        b = _base(head)
+        nxt = words[k + 1] if k + 1 < n else None
+
+    runner = None
+    args = k + 1
+    if b in ("python", "python3") or re.match(r"^python3\.\d+$", b):
+        if nxt == "-m" and k + 2 < n and words[k + 2] == "pytest":
+            runner, args = "pytest", k + 3
+    elif b in ("rspec", "pytest", "jest", "vitest"):
+        runner = b
+    elif b == "rails" and nxt and (nxt == "test" or nxt.startswith("test:")):
+        runner, args = "rails " + nxt, k + 2
+    elif b == "rake" and nxt and (nxt in ("test", "spec") or nxt.startswith(("test:", "spec:"))):
+        runner, args = "rake " + nxt, k + 2
+    elif b == "go" and nxt == "test":
+        runner, args = "go test", k + 2
+    elif b == "cargo" and nxt in ("test", "nextest"):
+        runner, args = "cargo " + nxt, k + 2
+    elif b == "mix" and nxt == "test":
+        runner, args = "mix test", k + 2
+    elif b in ("npm", "yarn", "pnpm", "bun") and nxt in ("test", "t"):
+        runner, args = b + " test", k + 2
+    elif b in ("npm", "yarn", "pnpm") and nxt == "run" and k + 2 < n and (
+        words[k + 2] == "test" or words[k + 2].startswith("test:")
+    ):
+        runner, args = b + " run " + words[k + 2], k + 3
+    else:
+        path = head[2:] if head.startswith("./") else head
+        for pattern, name in SCRIPT_RUNNERS:
+            if pattern.search(path):
+                runner = name
+                break
+    if runner is None:
+        return None
+    if any(a in EXEMPT_ARGS for a in words[args:]):
+        return None
+    return {"wrapped": False, "runner": runner, "start": k, "args": args}
+
+
+# Arguments that don't narrow a run: with only these after the runner, it ran
+# the whole suite.
+VALUE_OPTIONS = {"--seed", "--order", "--format", "-f", "--out", "-o", "--require", "-r"}
+FLAG_OPTIONS = {
+    "--color", "--no-color", "--force-color", "-v", "--verbose", "-q", "--quiet",
+    "--fail-fast", "-x", "--profile", "-b", "--backtrace", "--warnings", "-w",
+}
+FULL_POSITIONALS = {"go test": {"./..."}, "bin/pre-release-test": {"all"}}
+
+
+def is_full_suite(runner, args):
+    i = 0
+    while i < len(args):
+        a = args[i]
+        name = a.split("=", 1)[0]
+        if name in VALUE_OPTIONS:
+            i += 1 if "=" in a else 2
+        elif a in FLAG_OPTIONS:
+            i += 1
+        elif a in FULL_POSITIONALS.get(runner, ()):
+            i += 1
+        else:
+            return False
+    return True
+
+
+def describe_run(words):
+    """(signature, full) for a recorded command: what must match to clear it."""
+    found = find_runner(words)
+    if not found or found.get("wrapped") or found.get("nested"):
+        return "", False
+    prefix = words[: found["start"]]
+    signature = " ".join(prefix + [found["runner"]])
+    return signature, is_full_suite(found["runner"], words[found["args"]:])
+
+
+# ── Git and state ────────────────────────────────────────────────────────────
+
+def git(args, cwd=None):
+    try:
+        out = subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def git_common_dir(cwd=None):
+    return git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd)
+
+
+def records_dir(cwd=None):
+    common = git_common_dir(cwd)
+    return os.path.join(common, "claude-test", "records") if common else None
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=1, sort_keys=True)
+    os.replace(tmp, path)
+
+
+def load_records(directory):
+    records = []
+    if not directory or not os.path.isdir(directory):
+        return records
+    for name in sorted(os.listdir(directory)):
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(directory, name)) as f:
+                record = json.load(f)
+        except (OSError, ValueError):
+            continue
+        record["_path"] = os.path.join(directory, name)
+        records.append(record)
+    return records
+
+
+def pid_alive(pid):
+    try:
+        os.kill(int(pid), 0)
+    except (OSError, ValueError, TypeError):
+        return False
+    return True
+
+
+def blocking_records(directory):
+    """Records that stop forward work: failed, or started and not finished."""
+    problems = []
+    for r in load_records(directory):
+        status = r.get("status")
+        if status == "fail":
+            problems.append("failed (exit %s): %s" % (r.get("exit"), r.get("command")))
+        elif status == "running":
+            if pid_alive(r.get("pid")):
+                problems.append("still running: %s" % r.get("command"))
+            else:
+                problems.append("never finished (the run was killed): %s" % r.get("command"))
+    return problems
+
+
+def full_pass_at(directory, sha):
+    for r in load_records(directory):
+        if r.get("status") == "pass" and r.get("full") and r.get("sha") == sha and not r.get("dirty"):
+            return True
+    return False
+
+
+# ── claude-test <command> ────────────────────────────────────────────────────
+
+def run_command(argv):
+    words = list(argv)
+    directory = records_dir()
+    if not directory:
+        sys.stderr.write("claude-test: not in a git repository, so this run isn't recorded\n")
+        return _spawn(words)
+
+    key = hashlib.sha256("\0".join(words).encode()).hexdigest()[:24]
+    path = os.path.join(directory, key + ".json")
+    signature, full = describe_run(words)
+    sha = git(["rev-parse", "HEAD"]) or ""
+    dirty = bool(git(["status", "--porcelain", "--untracked-files=no"]))
+    record = {
+        "command": " ".join(shlex.quote(w) for w in words),
+        "signature": signature,
+        "full": full,
+        "sha": sha,
+        "dirty": dirty,
+        "cwd": os.getcwd(),
+        "started": int(time.time()),
+        "status": "running",
+        "pid": os.getpid(),
+    }
+    write_json(path, record)
+
+    status = _spawn(words)
+
+    record.update({"status": "pass" if status == 0 else "fail", "exit": status, "finished": int(time.time())})
+    write_json(path, record)
+    if status == 0 and full and signature:
+        # The whole suite passed with the same environment: every narrower
+        # failure of this runner is covered by it.
+        for other in load_records(directory):
+            if other["_path"] != path and other.get("signature") == signature and other.get("status") != "pass":
+                try:
+                    os.remove(other["_path"])
+                except OSError:
+                    pass
+    sys.stderr.write("claude-test: %s, recorded (%s)\n" % ("passed" if status == 0 else "FAILED, exit %d" % status, record["command"]))
+    return status
+
+
+def _spawn(words):
+    env = None
+    k = 0
+    while k < len(words) and ASSIGNMENT.match(words[k]):
+        k += 1
+    if k:
+        env = dict(os.environ)
+        for assignment in words[:k]:
+            name, _, value = assignment.partition("=")
+            env[name] = value
+        words = words[k:]
+    if not words:
+        sys.stderr.write("claude-test: nothing to run\n")
+        return 2
+    try:
+        child = subprocess.Popen(words, env=env)
+    except OSError as e:
+        sys.stderr.write("claude-test: can't run %s: %s\n" % (words[0], e))
+        return 127
+
+    def forward(signum, _frame):
+        try:
+            child.send_signal(signum)
+        except OSError:
+            pass
+
+    for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(signum, forward)
+    code = child.wait()
+    return 128 - code if code < 0 else code
+
+
+# ── claude-test status ───────────────────────────────────────────────────────
+
+def show_status():
+    directory = records_dir()
+    if not directory:
+        print("claude-test: not in a git repository")
+        return 1
+    records = load_records(directory)
+    if not records:
+        print("No test runs recorded for this repository.")
+    for r in records:
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(r.get("finished") or r.get("started") or 0))
+        mark = r.get("status", "?")
+        if mark == "running" and not pid_alive(r.get("pid")):
+            mark = "killed"
+        print("%-7s %s  %s%s" % (mark, when, r.get("command"), "  (full suite)" if r.get("full") else ""))
+    return 1 if blocking_records(directory) else 0
+
+
+# ── Hooks ────────────────────────────────────────────────────────────────────
+
+def read_hook_input():
+    try:
+        data = json.load(sys.stdin)
+    except ValueError:
+        return "", None
+    tool_input = data.get("tool_input") or {}
+    return tool_input.get("command") or "", data.get("cwd")
+
+
+def deny(reason):
+    json.dump({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": reason,
+    }}, sys.stdout)
+    sys.stdout.write("\n")
+    return 0
+
+
+def hook_guard():
+    command, _cwd = read_hook_input()
+    if not command:
+        return 0
+    try:
+        commands = split_commands(command)
+    except Exception:  # noqa: BLE001 - an unparseable line is left to the other hooks
+        return 0
+    for words in commands:
+        found = find_runner(words)
+        if not found:
+            continue
+        if found.get("wrapped"):
+            if found.get("assigned"):
+                return deny(
+                    "Put the VAR=value settings after claude-test, so the record says what ran: "
+                    "claude-test VAR=value <command>. Not: VAR=value claude-test <command>."
+                )
+            continue
+        suggestion = " ".join(shlex.quote(w) for w in words)
+        return deny(
+            "Test runs go through claude-test, which records pass or fail for the forward gate "
+            "(a failing test stops everything; see ~/.claude/CLAUDE.md). Run instead: claude-test "
+            + suggestion
+            + " (pipes and redirections stay outside claude-test)."
+        )
+    return 0
+
+
+GITHUB_REMOTE = re.compile(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$")
+
+
+def repo_of(cwd):
+    url = git(["remote", "get-url", "origin"], cwd)
+    if not url:
+        remotes = (git(["remote"], cwd) or "").split()
+        url = git(["remote", "get-url", remotes[0]], cwd) if remotes else None
+    if not url:
+        return None
+    m = GITHUB_REMOTE.search(url)
+    return (m.group(1), m.group(2)) if m else None
+
+
+class GateError(Exception):
+    pass
+
+
+def gh_api(path, jq=None, paginate=False):
+    cmd = ["gh", "api"]
+    if paginate:
+        cmd.append("--paginate")
+    cmd.append(path)
+    if jq:
+        cmd += ["--jq", jq]
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=GH_TIMEOUT)
+    except FileNotFoundError:
+        raise GateError("gh isn't installed, so CI can't be checked")
+    except subprocess.TimeoutExpired:
+        raise GateError("gh api %s took over %ds" % (path, GH_TIMEOUT))
+    if out.returncode != 0:
+        raise GateError("gh api %s failed: %s" % (path, (out.stderr or out.stdout).strip()[:300]))
+    return out.stdout
+
+
+class Gate:
+    def __init__(self, cwd):
+        self.cwd = cwd
+        self.problems = []
+        self.checked = set()
+        self.default_branches = {}
+
+    def default_branch(self, owner, repo, cwd=None):
+        key = (owner, repo)
+        if key not in self.default_branches:
+            local = None
+            if cwd and repo_of(cwd) == key:
+                ref = git(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd)
+                if ref and "/" in ref:
+                    local = ref.split("/", 1)[1]
+            self.default_branches[key] = local or gh_api("repos/%s/%s" % key, jq=".default_branch").strip()
+        return self.default_branches[key]
+
+    def default_head(self, owner, repo, cwd=None):
+        branch = self.default_branch(owner, repo, cwd)
+        return gh_api("repos/%s/%s/commits/%s" % (owner, repo, branch), jq=".sha").strip(), branch
+
+    def check_commit(self, owner, repo, sha, what, records=None):
+        if (owner, repo, sha) in self.checked:
+            return
+        self.checked.add((owner, repo, sha))
+        label = "%s (%s/%s %s)" % (what, owner, repo, sha[:8])
+        try:
+            runs = gh_api(
+                "repos/%s/%s/commits/%s/check-runs?per_page=100" % (owner, repo, sha),
+                jq='.check_runs[] | [(.id|tostring), .name, .status, (.conclusion // ""), (.html_url // "")] | @tsv',
+                paginate=True,
+            )
+            statuses = gh_api(
+                "repos/%s/%s/commits/%s/status" % (owner, repo, sha),
+                jq='.statuses[] | [.context, .state, (.target_url // "")] | @tsv',
+            )
+        except GateError as e:
+            if "No commit found" in str(e) or "HTTP 422" in str(e):
+                runs, statuses = "", ""
+            else:
+                raise
+        lines = [l.split("\t") for l in runs.splitlines() if l.strip()]
+        status_lines = [l.split("\t") for l in statuses.splitlines() if l.strip()]
+        if not lines and not status_lines:
+            if records and full_pass_at(records, sha):
+                return
+            self.problems.append(
+                "%s has no CI checks. Push it to a branch and let CI run, or (for a direct push) "
+                "run the full suite through claude-test on this commit with a clean tree." % label
+            )
+            return
+        for row in lines:
+            row += [""] * (5 - len(row))
+            check_id, name, status, conclusion, url = row[:5]
+            if status != "completed":
+                self.problems.append("%s: %s is still %s, not green yet" % (label, name, status))
+            elif conclusion in BAD_CONCLUSIONS or conclusion not in OK_CONCLUSIONS:
+                self.problems.append("%s: %s is %s: %s" % (label, name, conclusion or "unknown", url))
+        for row in status_lines:
+            row += [""] * (3 - len(row))
+            context, state, url = row[:3]
+            if state != "success":
+                self.problems.append("%s: status %s is %s %s" % (label, context, state, url))
+
+
+def _default_branch_local(cwd, remote="origin"):
+    ref = git(["symbolic-ref", "--short", "refs/remotes/%s/HEAD" % remote], cwd)
+    return ref.split("/", 1)[1] if ref and "/" in ref else None
+
+
+def _current_branch(cwd):
+    return git(["rev-parse", "--abbrev-ref", "HEAD"], cwd)
+
+
+def _git_global(words):
+    """Splits `git [-C dir] [-c k=v] <sub> ...` into (dir or None, subcommand index)."""
+    k = 1
+    directory = None
+    while k < len(words) and words[k].startswith("-"):
+        if words[k] == "-C" and k + 1 < len(words):
+            directory = words[k + 1]
+            k += 2
+        elif words[k] in ("-c", "--git-dir", "--work-tree", "--namespace") and k + 1 < len(words):
+            k += 2
+        else:
+            k += 1
+    return directory, k
+
+
+def _resolve(base, path):
+    path = os.path.expanduser(path)
+    return path if os.path.isabs(path) else os.path.normpath(os.path.join(base or os.getcwd(), path))
+
+
+PUSH_VALUE_OPTS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec", "--signed"}
+
+
+def git_push_targets(words, k, cwd):
+    """For `git push ...` starting at subcommand index k: (forward?, src revs, why)."""
+    opts_forward = None
+    positionals = []
+    deleting = False
+    i = k + 1
+    while i < len(words):
+        w = words[i]
+        if w in ("--tags", "--follow-tags", "--mirror", "--all"):
+            opts_forward = w
+        elif w in ("-d", "--delete"):
+            deleting = True
+        elif w in PUSH_VALUE_OPTS:
+            i += 1
+        elif w.startswith("-"):
+            pass
+        else:
+            positionals.append(w)
+        i += 1
+    if deleting:
+        return False, [], ""
+    branch = _current_branch(cwd)
+    remote = positionals[0] if positionals else (git(["config", "branch.%s.remote" % branch], cwd) or "origin")
+    refspecs = positionals[1:]
+    default = _default_branch_local(cwd, remote)
+    if default is None:
+        repo = repo_of(cwd)
+        if not repo:
+            raise GateError("git push from %s: can't tell which GitHub repository it is" % cwd)
+        default = gh_api("repos/%s/%s" % repo, jq=".default_branch").strip()
+    srcs = []
+    why = ""
+    if opts_forward:
+        return True, ["HEAD"], "git push %s" % opts_forward
+    if not refspecs:
+        merge = git(["config", "branch.%s.merge" % branch], cwd) or ""
+        dst = merge.replace("refs/heads/", "") or branch
+        if dst == default:
+            return True, ["HEAD"], "git push to %s" % dst
+        return False, [], ""
+    tags = set((git(["tag", "--list"], cwd) or "").split())
+    for spec in refspecs:
+        spec = spec.lstrip("+")
+        src, _, dst = spec.partition(":")
+        if not src:
+            continue
+        if not dst:
+            dst = branch if src == "HEAD" else src
+        dst_name = dst.replace("refs/heads/", "")
+        if dst.startswith("refs/tags/") or src.startswith("refs/tags/") or src in tags:
+            srcs.append(src)
+            why = "git push of tag %s" % src
+        elif dst_name == default:
+            srcs.append(src)
+            why = "git push to %s" % dst_name
+    return bool(srcs), srcs, why
+
+
+API_FORWARD = (
+    (re.compile(r"^/?repos/([^/]+)/([^/]+)/pulls/(\d+)/merge$"), {"PUT"}, "pr-merge"),
+    (re.compile(r"^/?repos/([^/]+)/([^/]+)/actions/workflows/[^/]+/dispatches$"), {"POST"}, "dispatch"),
+    (re.compile(r"^/?repos/([^/]+)/([^/]+)/dispatches$"), {"POST"}, "dispatch"),
+    (re.compile(r"^/?repos/([^/]+)/([^/]+)/actions/runs/(\d+)/pending_deployments$"), {"POST"}, "deployment"),
+    (re.compile(r"^/?repos/([^/]+)/([^/]+)/releases(?:/\d+)?$"), {"POST", "PATCH"}, "release"),
+    (re.compile(r"^/?repos/([^/]+)/([^/]+)/git/refs(?:/.*)?$"), {"POST", "PATCH"}, "ref"),
+)
+GH_API_VALUE_OPTS = {
+    "-X", "--method", "-H", "--header", "--jq", "-q", "-t", "--template", "--hostname",
+    "--cache", "--preview", "-p", "--input",
+}
+GH_API_FIELD_OPTS = {"-f", "-F", "--field", "--raw-field"}
+
+
+def parse_gh_api(words, start):
+    method = None
+    path = None
+    fields = {}
+    has_body = False
+    i = start
+    while i < len(words):
+        w = words[i]
+        if w in ("-X", "--method") and i + 1 < len(words):
+            method = words[i + 1].upper()
+            i += 2
+            continue
+        if w.startswith("--method="):
+            method = w.split("=", 1)[1].upper()
+        elif w in GH_API_FIELD_OPTS and i + 1 < len(words):
+            key, _, value = words[i + 1].partition("=")
+            fields[key] = value
+            has_body = True
+            i += 2
+            continue
+        elif w == "--input":
+            has_body = True
+            i += 2
+            continue
+        elif w in GH_API_VALUE_OPTS:
+            i += 2
+            continue
+        elif w.startswith("-"):
+            pass
+        elif path is None:
+            path = w
+        i += 1
+    if method is None:
+        method = "POST" if has_body else "GET"
+    return method, path, fields
+
+
+def _option(words, names, start=0):
+    for i in range(start, len(words)):
+        for name in names:
+            if words[i] == name and i + 1 < len(words):
+                return words[i + 1]
+            if words[i].startswith(name + "="):
+                return words[i].split("=", 1)[1]
+    return None
+
+
+GH_PR_MERGE_VALUE_OPTS = {
+    "-R", "--repo", "-t", "--subject", "-b", "--body", "-F", "--body-file",
+    "--match-head-commit", "-A", "--author-email",
+}
+
+
+def _first_positional(args, value_opts):
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in value_opts:
+            i += 2
+            continue
+        if not a.startswith("-"):
+            return a
+        i += 1
+    return None
+
+
+def _cd_target(words, cwd):
+    if words and words[0] == "cd":
+        target = words[1] if len(words) > 1 else os.path.expanduser("~")
+        if target == "-":
+            return cwd
+        return _resolve(cwd, target)
+    return None
+
+
+def find_forward_actions(command, cwd):
+    """Each forward action in the line: (description, cwd it runs in, simple command)."""
+    actions = []
+    here = cwd
+    for words in split_commands(command):
+        moved = _cd_target(words, here)
+        if moved:
+            here = moved
+            continue
+        k, _ = strip_wrappers(words)
+        if k is None:
+            continue
+        w = words[k:]
+        b = _base(w[0])
+        if b == "git":
+            directory, sub = _git_global(w)
+            run_in = _resolve(here, directory) if directory else here
+            if sub >= len(w):
+                continue
+            if w[sub] == "push":
+                forward, srcs, why = git_push_targets(w, sub, run_in)
+                if forward:
+                    actions.append({"kind": "git-push", "cwd": run_in, "srcs": srcs, "why": why})
+            elif w[sub] == "merge":
+                if any(a in ("--abort", "--continue", "--quit") for a in w[sub + 1:]):
+                    continue
+                branch = _current_branch(run_in)
+                repo = repo_of(run_in)
+                default = _default_branch_local(run_in)
+                if default is None and repo:
+                    default = gh_api("repos/%s/%s" % repo, jq=".default_branch").strip()
+                if branch and branch == default:
+                    targets = [a for a in w[sub + 1:] if not a.startswith("-")] or ["@{u}"]
+                    actions.append({"kind": "git-merge", "cwd": run_in, "srcs": targets[:1], "why": "git merge into %s" % branch})
+        elif b == "gh" and len(w) > 1:
+            repo_flag = _option(w, ["-R", "--repo"])
+            if w[1] == "pr" and len(w) > 2 and w[2] == "merge":
+                if "--disable-auto" in w:
+                    continue
+                selector = _first_positional(w[3:], GH_PR_MERGE_VALUE_OPTS)
+                actions.append({"kind": "gh-pr-merge", "cwd": here, "repo": repo_flag, "selector": selector, "why": "gh pr merge"})
+            elif w[1] == "workflow" and len(w) > 2 and w[2] == "run":
+                actions.append({"kind": "gh-default", "cwd": here, "repo": repo_flag, "ref": _option(w, ["--ref", "-r"]), "why": "gh workflow run"})
+            elif w[1] == "release" and len(w) > 2 and w[2] in ("create", "upload", "edit"):
+                actions.append({"kind": "gh-default", "cwd": here, "repo": repo_flag, "why": "gh release " + w[2]})
+            elif w[1] == "api":
+                method, path, fields = parse_gh_api(w, 2)
+                if not path:
+                    continue
+                path = re.sub(r"^https?://[^/]+/", "", path)
+                if "{owner}" in path or "{repo}" in path:
+                    repo = repo_of(here)
+                    if not repo:
+                        raise GateError("can't tell which repository %s means from %s" % (path, here))
+                    path = path.replace("{owner}", repo[0]).replace("{repo}", repo[1])
+                path = path.split("?", 1)[0]
+                for pattern, methods, kind in API_FORWARD:
+                    m = pattern.match(path)
+                    if m and method in methods:
+                        actions.append({"kind": "api-" + kind, "cwd": here, "owner": m.group(1), "name": m.group(2),
+                                        "num": m.group(3) if m.lastindex and m.lastindex >= 3 else None,
+                                        "fields": fields, "path": path, "why": "gh api %s %s" % (method, path)})
+                        break
+        elif (b == "gem" and len(w) > 1 and w[1] == "push") or (
+            b in ("npm", "yarn", "pnpm") and len(w) > 1 and w[1] == "publish"
+        ) or (b == "cargo" and len(w) > 1 and w[1] == "publish") or (
+            b == "rake" and len(w) > 1 and (w[1] == "release" or w[1].startswith("release:"))
+        ):
+            actions.append({"kind": "publish", "cwd": here, "why": " ".join(w[:2])})
+    return actions
+
+
+def run_gate(actions):
+    gate = Gate(None)
+    for action in actions:
+        cwd = action["cwd"]
+        records = records_dir(cwd)
+        if records:
+            for problem in blocking_records(records):
+                gate.problems.append("local test run %s" % problem)
+        try:
+            _check_action_ci(gate, action, cwd, records)
+        except GateError as e:
+            gate.problems.append("CI can't be checked, so the gate refuses (fail closed): %s" % e)
+    seen = []
+    for problem in gate.problems:
+        if problem not in seen:
+            seen.append(problem)
+    return seen
+
+
+def _check_action_ci(gate, action, cwd, records):
+    """CI checks for one forward action; raises GateError when it can't check."""
+    kind = action["kind"]
+    if kind in ("git-push", "git-merge", "publish"):
+        repo = repo_of(cwd)
+        if not repo:
+            raise GateError("%s: can't tell which GitHub repository %s belongs to" % (action["why"], cwd))
+        head, branch = gate.default_head(repo[0], repo[1], cwd)
+        gate.check_commit(repo[0], repo[1], head, "%s head" % branch, records)
+        srcs = action.get("srcs") or ["HEAD"]
+        for src in srcs:
+            sha = git(["rev-parse", src + "^{commit}"], cwd)
+            if not sha:
+                raise GateError("%s: can't resolve %s" % (action["why"], src))
+            gate.check_commit(repo[0], repo[1], sha, "%s (%s)" % (src, action["why"]), records)
+    elif kind in ("gh-pr-merge", "gh-default"):
+        repo = tuple(action["repo"].split("/", 1)) if action.get("repo") else repo_of(cwd)
+        if not repo or len(repo) != 2:
+            raise GateError("%s: can't tell which repository" % action["why"])
+        head, branch = gate.default_head(repo[0], repo[1], cwd)
+        gate.check_commit(repo[0], repo[1], head, "%s head" % branch, records)
+        if kind == "gh-pr-merge":
+            selector = action.get("selector")
+            if selector and re.search(r"/pull/(\d+)", selector):
+                selector = re.search(r"/pull/(\d+)", selector).group(1)
+            if selector and selector.isdigit():
+                sha = gh_api("repos/%s/%s/pulls/%s" % (repo[0], repo[1], selector), jq=".head.sha").strip()
+            else:
+                ref = selector or _current_branch(cwd)
+                sha = gh_api("repos/%s/%s/pulls?head=%s:%s&state=open" % (repo[0], repo[1], repo[0], ref),
+                             jq=".[0].head.sha // empty").strip()
+                if not sha:
+                    raise GateError("gh pr merge: no open pull request for %s" % ref)
+            gate.check_commit(repo[0], repo[1], sha, "pull request head", records)
+        elif action.get("ref") and action["ref"] != branch:
+            sha = gh_api("repos/%s/%s/commits/%s" % (repo[0], repo[1], action["ref"]), jq=".sha").strip()
+            gate.check_commit(repo[0], repo[1], sha, "workflow ref %s" % action["ref"], records)
+    elif kind.startswith("api-"):
+        owner, name = action["owner"], action["name"]
+        if kind == "api-ref":
+            branch = gate.default_branch(owner, name, cwd)
+            ref = action["fields"].get("ref", "") + " " + action["path"]
+            if "tags/" not in ref and ("heads/" + branch) not in ref:
+                return
+        head, branch = gate.default_head(owner, name, cwd)
+        gate.check_commit(owner, name, head, "%s head" % branch, records)
+        if kind == "api-pr-merge":
+            sha = gh_api("repos/%s/%s/pulls/%s" % (owner, name, action["num"]), jq=".head.sha").strip()
+            gate.check_commit(owner, name, sha, "pull request head", records)
+        elif kind == "api-deployment":
+            sha = gh_api("repos/%s/%s/actions/runs/%s" % (owner, name, action["num"]), jq=".head_sha").strip()
+            gate.check_commit(owner, name, sha, "deployment's commit", records)
+        elif kind == "api-dispatch":
+            ref = action["fields"].get("ref")
+            if ref and ref != branch:
+                sha = gh_api("repos/%s/%s/commits/%s" % (owner, name, ref), jq=".sha").strip()
+                gate.check_commit(owner, name, sha, "dispatch ref %s" % ref, records)
+
+
+def hook_forward():
+    command, cwd = read_hook_input()
+    if not command:
+        return 0
+    cwd = cwd or os.getcwd()
+    try:
+        actions = find_forward_actions(command, cwd)
+        if not actions:
+            return 0
+        problems = run_gate(actions)
+    except GateError as e:
+        return deny("Forward gate can't check, so it refuses (fail closed): %s" % e)
+    except Exception as e:  # noqa: BLE001 - a bug in the gate must not let a forward step through
+        return deny("Forward gate failed (%s: %s), so it refuses (fail closed). Fix the gate or the cause; "
+                    "don't work around it." % (type(e).__name__, e))
+    if not problems:
+        return 0
+    return deny(
+        "A failing test stops everything (~/.claude/CLAUDE.md). This would move forward ("
+        + "; ".join(sorted(set(a["why"] for a in actions)))
+        + ") while:\n- "
+        + "\n- ".join(problems)
+        + "\nFix the cause and get everything green; a hook that blocks is right until proven wrong. "
+        "If a red check isn't a test and can't go green, ask the maintainer."
+    )
+
+
+# ── Entry point ──────────────────────────────────────────────────────────────
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0 if argv else 2
+    if argv[0] == "status":
+        return show_status()
+    if argv[0] == "hook" and len(argv) > 1:
+        if argv[1] == "guard":
+            return hook_guard()
+        if argv[1] == "forward":
+            return hook_forward()
+        sys.stderr.write("claude-test: unknown hook %s\n" % argv[1])
+        return 2
+    if argv[0] == "--":
+        argv = argv[1:]
+    return run_command(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

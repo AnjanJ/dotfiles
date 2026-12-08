@@ -57,6 +57,7 @@ dotfiles/
 │   ├── repos-clone             # Clone from GitHub/GitLab/Bitbucket/Codeberg
 │   ├── erb-lint-formatter      # ERB lint wrapper for Zed
 │   ├── rubocop-auto            # RuboCop wrapper: bundle exec inside apps, global gem otherwise
+│   ├── claude-test             # Records test runs; Claude Code hooks refuse unrecorded test runners, and merges, releases and default-branch pushes while a test is red
 │   ├── git-remote-github-auto  # Git remote helper: GitHub over HTTPS while gh is logged in, SSH otherwise (docs/SSH.md)
 │   ├── git-remote-git+https    # Link to git-remote-github-auto: the name git runs for git+https:// URLs
 │   ├── _work-helpers           # Shared utilities for work scripts
@@ -80,7 +81,7 @@ dotfiles/
 ├── tests/
 │   ├── base-test.sh            # Shared contract: temp HOME, TAP pass/fail, assert_* helpers
 │   ├── run                     # Runs tests/*-test.sh, keeps going past a failing file; `tests/run <area> [<area>…]` runs just those
-│   ├── <area>-test.sh          # 53 suites, one per area, discovered by name
+│   ├── <area>-test.sh          # 54 suites, one per area, discovered by name
 │   └── e2e/install-e2e.sh      # Real install.sh into a fresh HOME (CI job, not a suite)
 └── docs/                       # This documentation
 ```
@@ -110,6 +111,8 @@ The `.zshrc` is organized into focused, modular files:
 ## Ruby formatting everywhere
 
 Zed's Ruby formatter runs `bin/rubocop-auto`: inside an app whose Gemfile carries RuboCop it uses `bundle exec rubocop` (respecting the project's pinned version and config); for standalone `.rb` files it falls back to the global RuboCop from mise's Ruby, with `~/.rubocop.yml` (tracked here) as the fallback config. Format-on-save works in any Ruby file, Gemfile or not.
+
+`bin/claude-test` enforces the part of the global Claude Code rule that a hook can ("a failing test stops everything", `.config/claude/CLAUDE.md`). `claude-test <command>` runs a test command and records pass or fail in the repository's git directory, so a backgrounded run is recorded too. Two PreToolUse hooks in `.config/claude/settings.base.json` call it: `hook guard` refuses a test runner Claude starts without `claude-test`; `hook forward` refuses a merge, release, publish, workflow dispatch, deployment approval or push to the default branch while a recorded run is red or still going, or while a check on the commit being moved or on the default branch's head is red, running or missing, and refuses when it can't check. `claude-test status` shows what is recorded. `tests/claude-test-test.sh` covers it with a stubbed `gh`.
 
 ## Customizing
 

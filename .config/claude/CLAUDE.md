@@ -11,6 +11,7 @@ This rule has no exceptions. It outranks deadlines, approvals already given, and
 - Before every forward step, read every CI run on the commit you're moving and on the default branch since everything was last green, not only the runs you were watching. A run that ran no jobs (held, cancelled, skipped by a failure upstream) proves nothing.
 - A red CI job that isn't a test, such as a deploy or publish step, counts as a failing test until its log has been read and its cause is known.
 - If the fix needs a step only I can approve, ask for it and wait. Do nothing else meanwhile.
+- Run tests through `claude-test <command>`, which records the result. Hooks (`claude-test hook guard` and `hook forward`) refuse an unrecorded test run, and a merge, release, publish, dispatch or default-branch push while a run or a check is red. A hook that blocks is right until proven wrong: fix the failure, never the hook.
 
 ## Past context
 

@@ -1,0 +1,344 @@
+#!/usr/bin/env bash
+# doc: Claude test gate — claude-test records test runs; Claude Code hooks refuse an unrecorded test runner, and any merge, release, publish, dispatch or default-branch push while a test is red locally or in CI
+# ============================================
+# CLAUDE TEST GATE SUITE — bin/claude-test
+# ============================================
+# The global rule (.config/claude/CLAUDE.md) is that a failing test stops
+# everything. claude-test is the part a hook can enforce: it records every
+# test run in the repository's git directory, the guard hook makes Claude
+# run tests through it, and the forward hook reads those records and the
+# repository's CI before letting a merge, release or default-branch push
+# through. gh is a stub that answers from fixture files, so nothing here
+# reaches GitHub.
+# ============================================
+set -euo pipefail
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
+
+require_command python3
+require_command git
+require_command jq
+
+CT="$ROOT/bin/claude-test"
+STUB="$TEST_TMP/stub-bin"
+FIX="$TEST_TMP/gh-fixtures"
+mkdir -p "$STUB" "$FIX"
+export GH_FIXTURES="$FIX"
+export GH_LOG="$TEST_TMP/gh.log"
+export PATH="$STUB:$PATH"
+export GIT_CONFIG_NOSYSTEM=1
+
+# gh stub: `gh api [options] <path>` prints the fixture named after the
+# path; a .exit file next to it makes the call fail with that code and the
+# .err text. Any other path is a 404, like the real thing.
+cat >"$STUB/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$GH_LOG"
+if [[ "${1:-}" != "api" ]]; then
+    echo "stub gh: only api is stubbed" >&2
+    exit 1
+fi
+shift
+path=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --jq | -q | -X | --method | -H | --header | -f | -F | --field | --raw-field | --input) shift 2 ;;
+        -*) shift ;;
+        *)
+            [[ -z "$path" ]] && path="$1"
+            shift
+            ;;
+    esac
+done
+key=$(printf '%s' "$path" | tr '/?&=:' '_____')
+if [[ -f "$GH_FIXTURES/$key.exit" ]]; then
+    cat "$GH_FIXTURES/$key.err" >&2 2>/dev/null || true
+    exit "$(cat "$GH_FIXTURES/$key.exit")"
+fi
+if [[ -f "$GH_FIXTURES/$key" ]]; then
+    cat "$GH_FIXTURES/$key"
+    exit 0
+fi
+echo "gh: Not Found (HTTP 404) $path" >&2
+exit 1
+STUB
+chmod +x "$STUB/gh"
+
+# A test runner whose exit status is a file, so a suite can make it fail
+# and pass without changing the command line (the record is keyed on it).
+cat >"$STUB/rspec" <<'STUB'
+#!/usr/bin/env bash
+echo "rspec ran with DB=${DB:-unset}"
+exit "$(cat "$TEST_TMP/rspec.exit" 2>/dev/null || echo 0)"
+STUB
+chmod +x "$STUB/rspec"
+rspec_exits() { echo "$1" >"$TEST_TMP/rspec.exit"; }
+
+fixture_key() { printf '%s' "$1" | tr '/?&=:' '_____'; }
+fixture() { # path content
+    printf '%s\n' "$2" >"$FIX/$(fixture_key "$1")"
+}
+fixture_fails() { # path exit-code stderr
+    local key
+    key=$(fixture_key "$1")
+    echo "$2" >"$FIX/$key.exit"
+    echo "$3" >"$FIX/$key.err"
+}
+checks() { # sha tsv-rows (id, name, status, conclusion, url)
+    rm -f "$FIX/$(fixture_key "repos/acme/widgets/commits/$1/check-runs?per_page=100").exit"
+    fixture "repos/acme/widgets/commits/$1/check-runs?per_page=100" "$2"
+    fixture "repos/acme/widgets/commits/$1/status" ""
+}
+green() { checks "$1" "$(printf '11\tTests\tcompleted\tsuccess\thttps://github.com/acme/widgets/actions/runs/1/job/11')"; }
+red() { checks "$1" "$(printf '%s\tpublish\tcompleted\tfailure\thttps://github.com/acme/widgets/actions/runs/9/job/%s' "$2" "$2")"; }
+pending() { checks "$1" "$(printf '12\tTests\tin_progress\t\thttps://github.com/acme/widgets/actions/runs/2/job/12')"; }
+no_checks() {
+    rm -f "$FIX/$(fixture_key "repos/acme/widgets/commits/$1/check-runs?per_page=100")"
+    fixture_fails "repos/acme/widgets/commits/$1/check-runs?per_page=100" 1 "gh: No commit found for SHA: $1 (HTTP 422)"
+    fixture_fails "repos/acme/widgets/commits/$1/status" 1 "gh: No commit found for SHA: $1 (HTTP 422)"
+}
+
+hook() { # mode command [cwd]
+    jq -n --arg c "$2" --arg d "${3:-$REPO}" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' | "$CT" hook "$1"
+}
+denied() { # mode command label [cwd]
+    local out
+    out=$(hook "$1" "$2" "${4:-$REPO}")
+    assert_contains "$out" '"permissionDecision": "deny"' "$3"
+    LAST="$out"
+}
+allowed() { # mode command label [cwd]
+    local out
+    out=$(hook "$1" "$2" "${4:-$REPO}")
+    assert_eq "$out" "" "$3"
+}
+
+# ── A repository on GitHub, as far as the gate can tell ──
+REPO="$TEST_TMP/widgets"
+git init -q -b main "$REPO"
+git -C "$REPO" config user.email test@example.test
+git -C "$REPO" config user.name Test
+git -C "$REPO" config commit.gpgsign false
+git -C "$REPO" config tag.gpgsign false
+git -C "$REPO" commit -q --allow-empty -m one
+git -C "$REPO" remote add origin https://github.com/acme/widgets.git
+git -C "$REPO" update-ref refs/remotes/origin/main HEAD
+git -C "$REPO" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+MAIN=$(git -C "$REPO" rev-parse HEAD)
+git -C "$REPO" switch -q -c feature
+git -C "$REPO" commit -q --allow-empty -m two
+FEATURE=$(git -C "$REPO" rev-parse HEAD)
+git -C "$REPO" tag v1
+fixture "repos/acme/widgets" "main"
+fixture "repos/acme/widgets/commits/main" "$MAIN"
+fixture "repos/acme/widgets/pulls/5" "$FEATURE"
+fixture "repos/acme/widgets/actions/runs/77" "$FEATURE"
+green "$MAIN"
+green "$FEATURE"
+
+section "recorder"
+
+cd "$REPO"
+rc=0
+"$CT" true 2>/dev/null || rc=$?
+assert_eq "$rc" 0 "a passing command exits 0"
+rc=0
+"$CT" sh -c 'exit 7' 2>/dev/null || rc=$?
+assert_eq "$rc" 7 "claude-test exits with the command's status"
+rc=0
+out=$("$CT" status) || rc=$?
+assert_contains "$out" "fail" "status lists the failed run"
+assert_eq "$rc" 1 "status exits 1 while a run is red"
+rm -rf "$(git rev-parse --git-common-dir)/claude-test"
+
+rspec_exits 1
+"$CT" rspec spec/a_spec.rb >/dev/null 2>&1 || true
+rspec_exits 0
+"$CT" rspec spec/b_spec.rb >/dev/null 2>&1
+rc=0
+"$CT" status >/dev/null || rc=$?
+assert_eq "$rc" 1 "a pass of other files leaves a failure in place"
+"$CT" rspec --seed 4 --format progress >/dev/null 2>&1
+rc=0
+"$CT" status >/dev/null || rc=$?
+assert_eq "$rc" 0 "the full suite passing clears a narrower failure"
+
+rspec_exits 1
+"$CT" DB=mysql rspec >/dev/null 2>&1 || true
+rspec_exits 0
+"$CT" rspec >/dev/null 2>&1
+rc=0
+"$CT" status >/dev/null || rc=$?
+assert_eq "$rc" 1 "a full pass without DB=mysql leaves the DB=mysql failure"
+out=$("$CT" DB=mysql rspec 2>/dev/null)
+assert_contains "$out" "DB=mysql" "VAR=value after claude-test reaches the command"
+rc=0
+"$CT" status >/dev/null || rc=$?
+assert_eq "$rc" 0 "the same environment passing clears it"
+
+mkdir -p "$TEST_TMP/norepo"
+cd "$TEST_TMP/norepo"
+rc=0
+err=$("$CT" true 2>&1) || rc=$?
+assert_eq "$rc" 0 "outside a repository the command still runs"
+assert_contains "$err" "isn't recorded" "outside a repository nothing is recorded, and it says so"
+cd "$REPO"
+
+section "guard: test runners go through claude-test"
+
+for cmd in \
+    "bundle exec rspec" \
+    "rspec spec/models/user_spec.rb:12" \
+    "cd app && env -u RAILS_VERSION mise exec ruby@3.4.5 -- bundle exec rspec 2>&1 | tail -3" \
+    "X=1 bundle exec rspec" \
+    "bin/rails test" \
+    "python3 -m pytest -q" \
+    "go test ./..." \
+    "npm test" \
+    "npm run test:unit" \
+    "cargo test" \
+    "mix test" \
+    "/opt/homebrew/bin/bash tests/run docs" \
+    "/usr/bin/bash --noprofile --norc -e -o pipefail tests/run" \
+    "bin/with-ruby bin/pre-release-test all" \
+    "./dev/check.sh" \
+    'bash -c "bundle exec rspec"' \
+    "echo \$(bundle exec rspec)" \
+    "taskpolicy -c background bundle exec rspec --seed 1" \
+    "timeout 60 pytest"; do
+    denied guard "$cmd" "refuses: $cmd"
+done
+assert_contains "$LAST" "claude-test" "the refusal says to run it through claude-test"
+
+for cmd in \
+    "claude-test bundle exec rspec" \
+    "claude-test env -u X bundle exec rspec 2>&1 | tail -5" \
+    "grep -rn rspec spec" \
+    'git commit -m "run rspec and tests/run"' \
+    "echo 'npm test'" \
+    "cat tests/run" \
+    "bash -n tests/run" \
+    "shellcheck tests/run" \
+    "rspec --version" \
+    "# bundle exec rspec" \
+    "rg 'go test' ." \
+    "ls spec"; do
+    allowed guard "$cmd" "allows: $cmd"
+done
+heredoc=$(printf "cat > notes.md <<'EOF'\nbundle exec rspec\nEOF\necho done")
+allowed guard "$heredoc" "allows a heredoc whose body names a runner"
+denied guard "DB=mysql claude-test rspec" "refuses VAR=value in front of claude-test"
+assert_contains "$LAST" "after claude-test" "and says to put it after claude-test"
+
+section "forward gate: what isn't forward"
+
+for cmd in \
+    "git status" \
+    "git commit -m x" \
+    "git push origin feature" \
+    "git push -u origin feature" \
+    "git push origin --delete main" \
+    "gh pr create --fill" \
+    "gh run list" \
+    "gh api repos/acme/widgets/pulls/5/merge" \
+    "gh api repos/acme/widgets/git/refs -f ref=refs/heads/feature -f sha=$FEATURE" \
+    "git merge main"; do
+    allowed forward "$cmd" "allows: $cmd"
+done
+
+section "forward gate: green lets it through"
+
+allowed forward "gh pr merge 5 --squash --subject 'x (#5)'" "a pull request merges when it and main are green"
+allowed forward "git push origin HEAD:main" "a push to main of a green commit"
+allowed forward "gh workflow run upgrade.yml --ref main" "a dispatch on a green main"
+
+section "forward gate: red stops it"
+
+red "$FEATURE" 31
+denied forward "gh pr merge 5 --squash" "a red check on the pull request stops the merge"
+assert_contains "$LAST" "publish is failure" "naming the check"
+assert_contains "$LAST" "actions/runs/9/job/31" "with its URL"
+pending "$FEATURE"
+denied forward "gh pr merge 5" "a check still running stops it"
+assert_contains "$LAST" "in_progress" "and says so"
+fixture "repos/acme/widgets/pulls/6" "deadbeef"
+no_checks deadbeef
+denied forward "gh pr merge 6" "a pull request with no checks at all stops it"
+green "$FEATURE"
+
+red "$MAIN" 41
+for cmd in \
+    "gh workflow run ci.yml" \
+    "gh release create v2" \
+    "gem push pkg/widgets-1.0.gem" \
+    "npm publish" \
+    "cargo publish" \
+    "bundle exec rake release" \
+    "gh api -X PUT repos/acme/widgets/pulls/5/merge -f merge_method=squash" \
+    "gh api -X POST repos/acme/widgets/actions/runs/77/pending_deployments -F 'environment_ids[]=1' -f state=approved" \
+    "gh api repos/acme/widgets/actions/workflows/ci.yml/dispatches -f ref=main" \
+    "gh api -X PATCH repos/acme/widgets/git/refs/heads/main -f sha=$FEATURE" \
+    "gh pr merge 5 -R acme/widgets" \
+    "git push --tags" \
+    "git push origin v1" \
+    "git push origin main" \
+    "env GIT_TRACE=0 git push origin HEAD:refs/heads/main"; do
+    denied forward "$cmd" "a red main stops: $cmd"
+    assert_contains "$LAST" "publish is failure" "because main's check is red: $cmd"
+done
+for cmd in "cd $REPO && git push origin main" "git -C $REPO push origin HEAD:main"; do
+    denied forward "$cmd" "from another folder too: $cmd" "$TEST_TMP"
+    assert_contains "$LAST" "publish is failure" "because main's check is red: $cmd"
+done
+green "$MAIN"
+
+section "forward gate: local records and direct pushes"
+
+cd "$REPO"
+"$CT" sh -c 'exit 3' 2>/dev/null || true
+denied forward "gh pr merge 5" "a failed local test run stops a merge"
+assert_contains "$LAST" "local test run failed" "naming the local run"
+rm -rf "$(git rev-parse --git-common-dir)/claude-test"
+
+git switch -q main
+git commit -q --allow-empty -m three
+THREE=$(git rev-parse HEAD)
+no_checks "$THREE"
+denied forward "git push origin main" "a direct push of a commit CI never saw stops"
+assert_contains "$LAST" "no CI checks" "and says why"
+denied forward "git push" "so does a bare git push on main"
+rspec_exits 0
+"$CT" rspec >/dev/null 2>&1
+allowed forward "git push origin main" "after the full suite passed on that commit, clean, it goes"
+git switch -q -c topic
+git commit -q --allow-empty -m four
+git switch -q main
+no_checks "$(git rev-parse topic)"
+denied forward "git merge topic" "merging into main a commit nothing has tested stops"
+git switch -q feature
+
+section "forward gate: fails closed"
+
+saved="$FIX"
+export GH_FIXTURES="$TEST_TMP/empty-fixtures"
+mkdir -p "$GH_FIXTURES"
+denied forward "gh pr merge 5 -R acme/widgets" "no answer from GitHub stops it"
+assert_contains "$LAST" "fail closed" "and says it failed closed"
+"$CT" sh -c 'exit 4' 2>/dev/null || true
+denied forward "gh pr merge 5 -R acme/widgets" "a local failure and no answer from GitHub"
+assert_contains "$LAST" "local test run failed" "names the local failure"
+assert_contains "$LAST" "fail closed" "and the unanswered check, both"
+rm -rf "$(git rev-parse --git-common-dir)/claude-test"
+export GH_FIXTURES="$saved"
+
+OTHER="$TEST_TMP/elsewhere"
+git init -q -b main "$OTHER"
+git -C "$OTHER" remote add origin https://gitlab.example.test/acme/widgets.git
+denied forward "gh pr merge 1" "a repository the gate can't place stops it" "$OTHER"
+
+"$CT" sleep 3 >/dev/null 2>&1 &
+sleep 1
+denied forward "gh pr merge 5" "a test run still going stops it"
+assert_contains "$LAST" "still running" "and says so"
+wait
+rm -rf "$(git rev-parse --git-common-dir)/claude-test"
+allowed forward "gh pr merge 5" "once it has passed, nothing stops it"
