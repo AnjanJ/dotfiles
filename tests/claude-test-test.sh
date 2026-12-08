@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Claude test gate — claude-test records test runs; Claude Code hooks refuse an unrecorded test runner, and any merge, release, publish, dispatch or default-branch push while a test is red locally or in CI
+# doc: Claude test gate — claude-test records test runs; Claude Code hooks refuse an unrecorded test runner, Claude's own acknowledgements, and any merge, release, publish, dispatch or default-branch push while a test is red locally or in CI
 # ============================================
 # CLAUDE TEST GATE SUITE — bin/claude-test
 # ============================================
@@ -24,6 +24,7 @@ FIX="$TEST_TMP/gh-fixtures"
 mkdir -p "$STUB" "$FIX"
 export GH_FIXTURES="$FIX"
 export GH_LOG="$TEST_TMP/gh.log"
+export XDG_STATE_HOME="$TEST_TMP/state"
 export PATH="$STUB:$PATH"
 export GIT_CONFIG_NOSYSTEM=1
 
@@ -229,6 +230,45 @@ allowed guard "$heredoc" "allows a heredoc whose body names a runner"
 denied guard "DB=mysql claude-test rspec" "refuses VAR=value in front of claude-test"
 assert_contains "$LAST" "after claude-test" "and says to put it after claude-test"
 
+section "acknowledgements are the maintainer's"
+
+url="https://github.com/acme/widgets/actions/runs/9/job/31"
+for cmd in \
+    "claude-test ack $url 'not a test'" \
+    "cd x && claude-test ack $url 'not a test'" \
+    "script -q /dev/null claude-test ack $url why" \
+    "bash -c \"claude-test ack $url why\"" \
+    "echo x > ~/.local/state/claude-test/acks/acme__widgets__31.json"; do
+    denied guard "$cmd" "refuses Claude: $cmd"
+done
+assert_contains "$LAST" "own terminal" "the refusal sends it to the maintainer's terminal"
+allowed guard 'git commit -m "document claude-test ack"' "allows prose that mentions it"
+
+rc=0
+"$CT" ack "$url" "not a test" </dev/null >/dev/null 2>&1 || rc=$?
+assert_eq "$rc" 1 "ack refuses without a terminal"
+assert_file_not_exists "$XDG_STATE_HOME/claude-test/acks/acme__widgets__31.json" "and records nothing"
+rc=0
+"$CT" ack "https://example.test/nope" "why" </dev/null >/dev/null 2>&1 || rc=$?
+assert_eq "$rc" 2 "ack refuses a URL that isn't a check run"
+# In a terminal (script gives it one). The answer is typed after the
+# prompt appears: script ends its input with ^D the moment the pipe closes.
+in_terminal() { # answer, then the ack arguments
+    local answer="$1"
+    shift
+    if script -q /dev/null true </dev/null >/dev/null 2>&1; then
+        { sleep 1; printf '%s\n' "$answer"; sleep 1; } | script -q /dev/null "$CT" ack "$@" >/dev/null 2>&1 || true
+    else
+        { sleep 1; printf '%s\n' "$answer"; sleep 1; } | script -q -c "$CT ack $1 '$2'" /dev/null >/dev/null 2>&1 || true
+    fi
+}
+in_terminal "wrong/repo" "$url" "publish crashed after the push"
+assert_file_not_exists "$XDG_STATE_HOME/claude-test/acks/acme__widgets__31.json" "a wrong confirmation records nothing"
+in_terminal "acme/widgets" "$url" "publish crashed after the push"
+assert_file_exists "$XDG_STATE_HOME/claude-test/acks/acme__widgets__31.json" "ack in a terminal, confirmed, records the check"
+assert_file_contains "$XDG_STATE_HOME/claude-test/acks/acme__widgets__31.json" "publish crashed" "with the reason"
+rm -f "$XDG_STATE_HOME/claude-test/acks/acme__widgets__31.json"
+
 section "forward gate: what isn't forward"
 
 for cmd in \
@@ -257,6 +297,10 @@ red "$FEATURE" 31
 denied forward "gh pr merge 5 --squash" "a red check on the pull request stops the merge"
 assert_contains "$LAST" "publish is failure" "naming the check"
 assert_contains "$LAST" "actions/runs/9/job/31" "with its URL"
+mkdir -p "$XDG_STATE_HOME/claude-test/acks"
+echo '{"url":"x","reason":"not a test","time":0}' >"$XDG_STATE_HOME/claude-test/acks/acme__widgets__31.json"
+allowed forward "gh pr merge 5 --squash" "an acknowledged red check no longer stops it"
+rm -f "$XDG_STATE_HOME/claude-test/acks/acme__widgets__31.json"
 pending "$FEATURE"
 denied forward "gh pr merge 5" "a check still running stops it"
 assert_contains "$LAST" "in_progress" "and says so"

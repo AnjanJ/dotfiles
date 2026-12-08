@@ -3,6 +3,8 @@
 
     claude-test <command...>       run a test command, record pass or fail
     claude-test status             what is recorded for this repository
+    claude-test ack <url> <reason> accept one red CI check that is not a test
+                                   (in your own terminal; Claude can't)
     claude-test hook guard         PreToolUse hook: refuse a test runner that
                                    isn't run through claude-test
     claude-test hook forward       PreToolUse hook: refuse a merge, release,
@@ -13,6 +15,13 @@ Records live in the repository's git directory (<git-common-dir>/claude-test/),
 so every worktree of a repository shares them. A failure clears only when the
 same command passes again, or when the runner's full suite passes with the
 same environment in front of it (`FOO=1 rspec` is not `rspec`).
+
+Acknowledgements live in ${XDG_STATE_HOME:-~/.local/state}/claude-test/acks/.
+`claude-test ack` needs an interactive terminal and a typed confirmation, and
+the guard hook refuses any command of Claude's that mentions it, so only the
+person at the keyboard can accept a red check. Claude Code's docs don't say
+whether `!` shell-mode commands pass through PreToolUse hooks, so run it in
+your own terminal.
 
 The global rule this serves is in ~/.claude/CLAUDE.md: a failing test stops
 everything.
@@ -427,6 +436,15 @@ def records_dir(cwd=None):
     return os.path.join(common, "claude-test", "records") if common else None
 
 
+def state_home():
+    base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+    return os.path.join(base, "claude-test")
+
+
+def acks_dir():
+    return os.path.join(state_home(), "acks")
+
+
 def write_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = "%s.%d.tmp" % (path, os.getpid())
@@ -574,7 +592,60 @@ def show_status():
         if mark == "running" and not pid_alive(r.get("pid")):
             mark = "killed"
         print("%-7s %s  %s%s" % (mark, when, r.get("command"), "  (full suite)" if r.get("full") else ""))
+    acks = load_records(acks_dir())
+    for a in acks:
+        print("ack     %s  %s: %s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(a.get("time", 0))), a.get("url"), a.get("reason")))
     return 1 if blocking_records(directory) else 0
+
+
+# ── claude-test ack ──────────────────────────────────────────────────────────
+
+ACK_URL_PATTERNS = (
+    re.compile(r"github\.com/([^/]+)/([^/]+)/actions/runs/\d+/job(?:s)?/(\d+)"),
+    re.compile(r"api\.github\.com/repos/([^/]+)/([^/]+)/check-runs/(\d+)"),
+    re.compile(r"github\.com/([^/]+)/([^/]+)/runs/(\d+)"),
+)
+
+
+def parse_check_url(url):
+    for pattern in ACK_URL_PATTERNS:
+        m = pattern.search(url)
+        if m:
+            return m.group(1), m.group(2), m.group(3)
+    return None
+
+
+def ack_path(owner, repo, check_id):
+    return os.path.join(acks_dir(), "%s__%s__%s.json" % (owner, repo, check_id))
+
+
+def acknowledge(args):
+    if len(args) < 2 or not " ".join(args[1:]).strip():
+        sys.stderr.write('usage: claude-test ack <check-run-url> "<why this red check is not a failing test>"\n')
+        return 2
+    parsed = parse_check_url(args[0])
+    if not parsed:
+        sys.stderr.write("claude-test: not a check run URL (expected .../actions/runs/<run>/job/<id>): %s\n" % args[0])
+        return 2
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        sys.stderr.write("claude-test: ack needs your own terminal; it can't run from a script or from Claude\n")
+        return 1
+    owner, repo, check_id = parsed
+    reason = " ".join(args[1:]).strip()
+    print("Accept red check %s in %s/%s as not a failing test:\n  %s" % (check_id, owner, repo, reason))
+    sys.stdout.write("Type %s/%s to confirm: " % (owner, repo))
+    sys.stdout.flush()
+    # readline, not input(): input() on a terminal goes through line editing,
+    # which drops text typed before the prompt appeared.
+    typed = sys.stdin.readline().strip()
+    if typed != "%s/%s" % (owner, repo):
+        sys.stderr.write("claude-test: not confirmed, nothing recorded\n")
+        return 1
+    write_json(ack_path(owner, repo, check_id), {
+        "url": args[0], "reason": reason, "time": int(time.time()), "user": os.environ.get("USER", ""),
+    })
+    print("Recorded. The gate now passes over this check.")
+    return 0
 
 
 # ── Hooks ────────────────────────────────────────────────────────────────────
@@ -598,14 +669,36 @@ def deny(reason):
     return 0
 
 
+ACK_PATH = "claude-test/acks"
+
+
+def _mentions_ack(words):
+    for i in range(len(words) - 1):
+        if _base(words[i]) == "claude-test" and words[i + 1] == "ack":
+            return True
+    return False
+
+
 def hook_guard():
     command, _cwd = read_hook_input()
     if not command:
         return 0
+    refusal = (
+        "Only the maintainer can accept a red CI check, in their own terminal: "
+        'claude-test ack <check-run-url> "<reason>". Ask them; don\'t try another way.'
+    )
+    if ACK_PATH in command:
+        return deny(refusal)
     try:
         commands = split_commands(command)
     except Exception:  # noqa: BLE001 - an unparseable line is left to the other hooks
-        return 0
+        return deny(refusal) if re.search(r"claude-test\S*\s+ack\b", command) else 0
+    for words in commands:
+        if _mentions_ack(words) or any(
+            _mentions_ack(inner)
+            for i, w in enumerate(words[:-1]) if w == "-c" for inner in split_commands(words[i + 1])
+        ):
+            return deny(refusal)
     for words in commands:
         found = find_runner(words)
         if not found:
@@ -721,6 +814,8 @@ class Gate:
             if status != "completed":
                 self.problems.append("%s: %s is still %s, not green yet" % (label, name, status))
             elif conclusion in BAD_CONCLUSIONS or conclusion not in OK_CONCLUSIONS:
+                if os.path.exists(ack_path(owner, repo, check_id)):
+                    continue
                 self.problems.append("%s: %s is %s: %s" % (label, name, conclusion or "unknown", url))
         for row in status_lines:
             row += [""] * (3 - len(row))
@@ -1082,7 +1177,8 @@ def hook_forward():
         + ") while:\n- "
         + "\n- ".join(problems)
         + "\nFix the cause and get everything green; a hook that blocks is right until proven wrong. "
-        "If a red check isn't a test and can't go green, ask the maintainer."
+        "If a red check isn't a test and can't go green, only the maintainer can accept it, in their "
+        'own terminal: claude-test ack <check-run-url> "<reason>".'
     )
 
 
@@ -1094,6 +1190,8 @@ def main(argv):
         return 0 if argv else 2
     if argv[0] == "status":
         return show_status()
+    if argv[0] == "ack":
+        return acknowledge(argv[1:])
     if argv[0] == "hook" and len(argv) > 1:
         if argv[1] == "guard":
             return hook_guard()
