@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dotfiles:summary=A new 4K desktop picture every day, fetched for you: Bing's picture of the day
+# dotfiles:summary=A new 4K desktop picture every day, fetched for you: Bing's picture of the day, and a space picture from NOIRLab every other day
 # dotfiles:args=[--force] [--source <name>] [--install|--remove|--status]
 #
 #   dotfiles theme bg daily            # fetch today's picture, if there is a new one, and set it
@@ -15,12 +15,23 @@
 # under 3840 x 2160 (or taller than wide, or not an image at all) is thrown
 # away and the desktop left as it was.
 #
-# Source:
+# Sources, taking turns day by day:
 #   bing       Bing's picture of the day, a credited photograph of a
 #              landscape, an animal or a place, published at 3840 x 2160. Its
 #              address is the one bing.com's own page uses, not a documented
 #              API, so a reply that does not look as expected is refused
 #              rather than guessed at.
+#   noirlab    a space picture, every other day: the newest of NOIRLab's
+#              Images of the Week not used yet. NOIRLab is NSF's optical and
+#              infrared astronomy lab; its staff choose each picture and
+#              publish a 3840 x 2160 crop of it for desktops. A picture
+#              without that crop is skipped, not taken at another size. The
+#              feed lists the latest 25 and one more comes each week, so
+#              once those are used most space days find nothing new and
+#              Bing stands in. CC BY 4.0: the credit is its page.
+#              `dotfiles toggle daily-space off` leaves Bing alone, and
+#              NOIRLab is then never contacted.
+# When the day's source fails, the other one is tried.
 # A source belongs here only when its pictures are chosen by an editor. A
 # site of user uploads searched by keyword hands back whatever its
 # uploaders tagged with that word: Wallhaven's search for "space" (safe
@@ -69,7 +80,9 @@ MIN_HEIGHT=2160
 CLIENT="dotfiles-daily-background"
 TODAY="${DOTFILES_DAILY_TODAY:-$(date +%F)}"
 BING_MARKET="${DOTFILES_DAILY_BING_MARKET:-en-US}"
-SOURCES="bing"
+SOURCES="bing noirlab"
+NOIRLAB_FEED="https://noirlab.edu/public/images/iotw/feed/"
+NOIRLAB_FILES="https://storage.noirlab.edu/media/archives/images/desktopwallpaperuhd"
 
 usage() {
     echo "Usage: dotfiles theme bg daily [--force] [--source <$(printf '%s' "$SOURCES" | tr ' ' '|')>] [--install|--remove|--status]" >&2
@@ -168,6 +181,108 @@ from_bing() {
     # One line each: they are stored tab-separated, one picture per line.
     PICKED_TITLE=$(printf '%s' "$json" | jq -r '(.images[0].title // "") | gsub("[\\t\\n\\r]"; " ")')
     PICKED_CREDIT=$(printf '%s' "$json" | jq -r '(.images[0].copyright // "") | gsub("[\\t\\n\\r]"; " ")')
+}
+
+# xpath <xml> <expression> — the expression's value in a document that came
+# from the network. --nonet: xmllint fetches nothing the document names.
+xpath() {
+    printf '%s' "$1" | xmllint --nonet --xpath "$2" - 2>/dev/null
+}
+
+from_noirlab() {
+    local feed count n=0 link id title tries=0 rc
+    local incoming="$DAILY_DIR/.incoming-noirlab"
+    local link_shape='^https?://noirlab\.edu/public/images/(iotw[0-9]+[a-z]*)/$'
+    command -v xmllint >/dev/null 2>&1 || { note "NOIRLab's feed needs xmllint, which macOS ships"; return 1; }
+    feed=$(get 20 "$NOIRLAB_FEED" 2>/dev/null) || {
+        note "NOIRLab did not answer"
+        return 1
+    }
+    count=$(xpath "$feed" 'count(//item)') || count=""
+    if [[ ! "$count" =~ ^[0-9]+$ || "$count" -eq 0 ]]; then
+        note "NOIRLab's feed was not in the shape expected: not used"
+        return 1
+    fi
+    [[ "$count" -le 50 ]] || count=50
+    while [[ $n -lt $count ]]; do
+        n=$((n + 1))
+        link=$(xpath "$feed" "string(//item[$n]/link)") || continue
+        # The file's address is built here from the picture's name, taken
+        # from its page's address; an item pointing anywhere else is skipped.
+        [[ "$link" =~ $link_shape ]] || continue
+        id="${BASH_REMATCH[1]}"
+        if [[ "$FORCE" != true ]] && was_used noirlab "$id"; then
+            continue
+        fi
+        tries=$((tries + 1))
+        if [[ $tries -gt 3 ]]; then
+            note "three NOIRLab pictures in a row were not fit to use: stopping there"
+            return 1
+        fi
+        rm -f "$incoming"
+        rc=0
+        get 120 --max-filesize 62914560 -o "$incoming" "$NOIRLAB_FILES/$id.jpg" 2>/dev/null || rc=$?
+        if [[ "$rc" -ne 0 ]]; then
+            rm -f "$incoming"
+            # 22 is the server saying no (a picture without the desktop
+            # crop answers 403) and 63 a file over the size cap: both stay
+            # true, so the picture is remembered and not asked for again.
+            # Anything else (no network, a timeout) may pass.
+            if [[ "$rc" -eq 22 || "$rc" -eq 63 ]]; then
+                note "NOIRLab has no 4K desktop version of $id: not used"
+                printf -- '-\tnoirlab\t%s\t\t\trefused\n' "$id" >> "$SEEN"
+                continue
+            fi
+            note "NOIRLab's picture $id could not be downloaded"
+            return 1
+        fi
+        if ! accept_4k "$incoming" "NOIRLab's picture $id"; then
+            printf -- '-\tnoirlab\t%s\t\t\trefused\n' "$id" >> "$SEEN"
+            continue
+        fi
+        # One line: pictures are stored tab-separated, one per line.
+        title=$(xpath "$feed" "string(//item[$n]/title)") || title=""
+        title=$(printf '%s' "$title" | tr '\t\n\r' '   ')
+        PICKED_ID="$id"
+        PICKED_FILE="$DAILY_DIR/$TODAY-noirlab-$id.jpg"
+        mv -f "$incoming" "$PICKED_FILE"
+        PICKED_TITLE="${title:-NOIRLab Image of the Week $id}"
+        PICKED_CREDIT="NOIRLab Image of the Week, CC BY 4.0, https://noirlab.edu/public/images/$id/"
+        return 0
+    done
+    note "NOIRLab has no 4K picture left that has not been used"
+    return 1
+}
+
+# day_number <YYYY-MM-DD> — a count in which each day is one more than the
+# day before, across months and years (the Julian day number), so "every
+# other day" stays every other day.
+day_number() {
+    local y m d a
+    y=$((10#${1%%-*}))
+    m=${1#*-}
+    m=$((10#${m%%-*}))
+    d=$((10#${1##*-}))
+    a=$(((14 - m) / 12))
+    y=$((y + 4800 - a))
+    m=$((m + 12 * a - 3))
+    echo $((d + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045))
+}
+
+space_days_on() {
+    [[ ! -f "$DOTFILES_DIR/bin/dotfiles-toggle" ]] \
+        || bash "$DOTFILES_DIR/bin/dotfiles-toggle" --enabled daily-space
+}
+
+# todays_order — the sources to try today, first choice first
+todays_order() {
+    if ! space_days_on; then
+        echo "bing"
+    elif [[ $(($(day_number "$TODAY") % 2)) -eq 1 ]]; then
+        echo "noirlab bing"
+    else
+        echo "bing noirlab"
+    fi
 }
 
 # catch_up <today's picture> — put it on the screens the first run missed.
@@ -343,6 +458,12 @@ status() {
             *.jpg|*.png) [[ -f "$f" ]] && count=$((count + 1)) ;;
         esac
     done
+    if space_days_on; then
+        echo "Space pictures from NOIRLab: every other day (dotfiles toggle daily-space off)"
+    else
+        echo "Space pictures from NOIRLab: off (dotfiles toggle daily-space on)"
+    fi
+    echo "Today's sources, first choice first: $(todays_order)"
     echo "Kept: $count of the newest $KEEP in $DAILY_DIR"
     echo "Accepts: $MIN_WIDTH x $MIN_HEIGHT or larger only"
 }
@@ -353,7 +474,7 @@ date_shape='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
 [[ "$TODAY" =~ $date_shape ]] || { echo "DOTFILES_DAILY_TODAY wants YYYY-MM-DD, got '$TODAY'" >&2; exit 1; }
 
 FORCE=false
-ORDER="$SOURCES"
+ORDER="$(todays_order)"
 ACTION=fetch
 while [[ $# -gt 0 ]]; do
     case "$1" in

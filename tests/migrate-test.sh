@@ -97,7 +97,7 @@ toggles="$state/toggles"
 mkdir -p "$toggles"
 touch "$toggles/daily-space.off" "$toggles/borders.off"
 DOTFILES_STATE_DIR="$state" bash "$ROOT"/migrations/*-drop-daily-space-toggle.sh >/dev/null
-assert_file_not_exists "$toggles/daily-space.off" "drop-daily-space-toggle removes the flag nothing reads any more"
+assert_file_not_exists "$toggles/daily-space.off" "drop-daily-space-toggle clears the flag set when space pictures came from Wallhaven"
 assert_file_exists "$toggles/borders.off" "and leaves every other flag alone"
 out=$(DOTFILES_STATE_DIR="$state" bash "$ROOT"/migrations/*-drop-daily-space-toggle.sh)
 assert_eq "$out" "" "a second run finds nothing to do and says nothing"

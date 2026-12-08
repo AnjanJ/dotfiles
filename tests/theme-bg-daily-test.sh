@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set, and no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date and leaves a screen given another picture alone; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
+# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from NOIRLab's Image of the Week takes every other day (never the same twice, only its 4K desktop crop taken and only from NOIRLab's own file host, a picture without one remembered and skipped, each source standing in when the other fails, never contacted with `daily-space` off), and no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date and leaves a screen given another picture alone; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
 
 # ============================================
 # DAILY BACKGROUND TEST SUITE
@@ -18,6 +18,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 
 require_command sips
 require_command jq
+require_command xmllint
 
 MOCK="$TEST_TMP/dotfiles"
 mkdir -p "$MOCK/scripts" "$MOCK/bin"
@@ -67,8 +68,11 @@ export CURL_LOG="$TEST_TMP/curl.log" CURL_ALL="$TEST_TMP/curl-all.log" SETTER_LO
 : > "$CURL_ALL"
 # curl: one line per request, "<client> <address>", then the fixture for that
 # address. FAKE_OFFLINE: no network. FAKE_BING_IMAGE: which picture Bing
-# serves. FAKE_BING_DOWN: Bing answers with an error. Any other address is
-# answered with an error too: the command has no business there.
+# serves. FAKE_BING_DOWN, FAKE_NOIRLAB_DOWN: that site answers with an
+# error. FAKE_NOIRLAB_OFFLINE: NOIRLab's file host cannot be reached.
+# NOIRLab's feed is noirlab.xml and its desktop crops nl-<id>; a picture
+# with no fixture answers 403, as one without a crop does. Any other
+# address is answered with an error: the command has no business there.
 cat > "$STUB/curl" <<'F'
 #!/bin/bash
 out="" url="" client=""
@@ -86,10 +90,18 @@ printf '%s\n' "$url" >> "$CURL_ALL"
 [[ -z "${FAKE_OFFLINE:-}" ]] || exit 6
 case "$url" in
     https://www.bing.com/*) [[ -z "${FAKE_BING_DOWN:-}" ]] || exit 22 ;;
+    https://noirlab.edu/*|https://storage.noirlab.edu/*) [[ -z "${FAKE_NOIRLAB_DOWN:-}" ]] || exit 22 ;;
 esac
 case "$url" in
     https://www.bing.com/HPImageArchive.aspx\?*) cat "$FIX/bing.json" ;;
     https://www.bing.com/th\?id=*_UHD.jpg) cp "$FIX/${FAKE_BING_IMAGE:-4k.jpg}" "$out" ;;
+    https://noirlab.edu/public/images/iotw/feed/) cat "$FIX/noirlab.xml" ;;
+    https://storage.noirlab.edu/media/archives/images/desktopwallpaperuhd/*.jpg)
+        [[ -z "${FAKE_NOIRLAB_OFFLINE:-}" ]] || exit 6
+        id="${url##*/}"
+        [[ -f "$FIX/nl-${id%.jpg}" ]] || exit 22
+        cp "$FIX/nl-${id%.jpg}" "$out"
+        ;;
     *) exit 22 ;;
 esac
 F
@@ -141,6 +153,10 @@ run_on() {
 }
 requests() { /usr/bin/grep -c . "$CURL_LOG" || true; }
 size_of() { sips -g pixelWidth -g pixelHeight "$1" | awk '/pixelWidth/ { w = $2 } /pixelHeight/ { h = $2 } END { print w " x " h }'; }
+
+# Bing alone first: with daily-space off NOIRLab must never be contacted,
+# which the last check of these sections holds them all to.
+bash "$MOCK/bin/dotfiles-toggle" daily-space off >/dev/null
 
 section "the first picture"
 
@@ -329,9 +345,12 @@ run_on 2026-12-12 --status
 assert_contains "$out" "Daily background: off" "--status then says it is off"
 run_on 2026-12-12 --remove
 assert_contains "$out" "was not on" "a second --remove says it was not on"
+run_on 2026-12-12 --status
+assert_contains "$out" "Space pictures from NOIRLab: off" "--status says space pictures are off"
 FAKE_BING_DOWN=1 run_on 2026-12-13
-assert_eq "$rc" "1" "with Bing down exits 1"
+assert_eq "$rc" "1" "with daily-space off and Bing down exits 1"
 assert_contains "$out" "no new picture could be fetched" "and says the desktop stays as it is"
+assert_file_not_contains "$CURL_ALL" "noirlab" "with daily-space off NOIRLab was never contacted, in any run so far"
 
 section "screens the first run missed"
 
@@ -375,15 +394,111 @@ bash "$MOCK/bin/dotfiles-toggle" background on >/dev/null
 run_on 2026-12-13
 assert_eq "$rc|$(cat "$SETTER_LOG")" "0|" "when what the screens show cannot be read, nothing is set and the run still exits 0"
 
+section "a space picture every other day"
+
+bash "$MOCK/bin/dotfiles-toggle" daily-space on >/dev/null
+order() { DOTFILES_DAILY_TODAY="$1" /bin/bash "$T" --status | sed -n "s/^Today's sources, first choice first: //p"; }
+assert_eq "$(order 2026-12-31)|$(order 2027-01-01)|$(order 2027-01-02)|$(order 2027-01-03)" \
+    "bing noirlab|noirlab bing|bing noirlab|noirlab bing" "the two sources take turns day by day, across the end of a year"
+assert_eq "$(order 2028-02-28)|$(order 2028-02-29)|$(order 2028-03-01)" \
+    "bing noirlab|noirlab bing|bing noirlab" "and across a leap day"
+
+# NOIRLab's feed, newest first: an item on another site, one that is not an
+# Image of the Week, one with no desktop crop, one whose crop is under 4K,
+# then three fit to use.
+nl_item() { printf '<item><title>%s</title><link>%s</link><enclosure url="https://elsewhere.example/%s.jpg" type="image/jpeg"/></item>' "$1" "$2" "$3"; }
+nl_feed() { printf '<?xml version="1.0" encoding="utf-8"?>\n<rss version="2.0"><channel><title>NOIRLab Image of The Week</title>%s</channel></rss>\n' "$*" > "$FIX/noirlab.xml"; }
+PAGE="http://noirlab.edu/public/images"
+nl_feed \
+    "$(nl_item "Somewhere else" "http://elsewhere.example/public/images/iotw9001a/" x1)" \
+    "$(nl_item "Not of the week" "$PAGE/potw9001a/" x2)" \
+    "$(nl_item "No crop" "$PAGE/iotw9002a/" x3)" \
+    "$(nl_item "Too small" "$PAGE/iotw9003a/" x4)" \
+    "$(nl_item "The	fourth
+picture" "$PAGE/iotw9004a/" x5)" \
+    "$(nl_item "Larger than 4K" "$PAGE/iotw9005a/" x6)" \
+    "$(nl_item "The last one" "https://noirlab.edu/public/images/iotw9006a/" x7)"
+cp "$FIX/1440p.jpg" "$FIX/nl-iotw9003a"
+cp "$FIX/4k.jpg" "$FIX/nl-iotw9004a"
+cp "$FIX/6k.jpg" "$FIX/nl-iotw9005a"
+cp "$FIX/4k.jpg" "$FIX/nl-iotw9006a"
+FILES="https://storage.noirlab.edu/media/archives/images/desktopwallpaperuhd"
+
+bing_json "/th?id=OHR.NotToday_EN-US0000000010"
+run_on 2027-01-01
+assert_eq "$rc" "0" "a space day exits 0"
+assert_file_contains "$CURL_LOG" "^dotfiles-daily-background https://noirlab.edu/public/images/iotw/feed/$" "NOIRLab's Image of the Week feed is read under the fixed client name"
+assert_file_exists "$DAILY/2027-01-01-noirlab-iotw9004a.jpg" "the newest picture fit to use is kept under the day's date"
+assert_eq "$(size_of "$DAILY/2027-01-01-noirlab-iotw9004a.jpg")" "3840 x 2160" "and it measures 4K"
+assert_file_contains "$SETTER_LOG" "^desktoppr $DAILY/2027-01-01-noirlab-iotw9004a.jpg$" "it is put on every screen"
+assert_file_contains "$CURL_LOG" "^dotfiles-daily-background $FILES/iotw9004a.jpg$" "only its desktop crop is downloaded, from NOIRLab's file host"
+assert_contains "$out" "NOIRLab has no 4K desktop version of iotw9002a: not used" "a picture without a desktop crop is skipped"
+assert_contains "$out" "NOIRLab's picture iotw9003a is 2560 x 1440, under 4K (3840 x 2160): not used" "a crop under 4K is measured and refused"
+assert_file_not_contains "$CURL_LOG" "elsewhere\|9001a" "an item on another site, an item that is not of the week and the feed's enclosures are never followed"
+assert_file_not_contains "$CURL_LOG" "bing.com" "Bing is not contacted on a space day that worked"
+assert_contains "$out" "2027-01-01 → The fourth picture (NOIRLab Image of the Week, CC BY 4.0, https://noirlab.edu/public/images/iotw9004a/)" "the output gives the title on one line, the licence and the picture's page"
+run_on 2027-01-01 --status
+assert_contains "$out" "Today (2027-01-01): The fourth picture, from noirlab" "--status says where today's picture is from"
+assert_contains "$out" "https://noirlab.edu/public/images/iotw9004a/" "and gives its page"
+
+RUN_WITH="$BASH" run_on 2027-01-03
+assert_file_exists "$DAILY/2027-01-03-noirlab-iotw9005a.jpg" "the next space day takes the next picture, one larger than 4K (and under the suite's own bash)"
+assert_file_not_contains "$CURL_LOG" "iotw9002a\|iotw9003a\|iotw9004a" "the pictures refused and the one used are not downloaded again"
+run_on 2027-01-05
+assert_file_exists "$DAILY/2027-01-05-noirlab-iotw9006a.jpg" "a page address on https is followed as well"
+
+bing_json "/th?id=OHR.StandIn_EN-US0000000011"
+run_on 2027-01-07
+assert_eq "$rc" "0" "a space day with nothing unused left exits 0"
+assert_contains "$out" "NOIRLab has no 4K picture left that has not been used" "says NOIRLab has none left"
+assert_file_exists "$DAILY/2027-01-07-bing.jpg" "and Bing stands in"
+
+bing_json "/th?id=OHR.StandIn_EN-US0000000012"
+FAKE_NOIRLAB_DOWN=1 run_on 2027-01-09
+assert_contains "$out" "NOIRLab did not answer" "with NOIRLab down on a space day, it says so"
+assert_file_exists "$DAILY/2027-01-09-bing.jpg" "and Bing stands in"
+
+nl_feed "$(nl_item "A new week" "$PAGE/iotw9007a/" x8)" "$(nl_item "The last one" "$PAGE/iotw9006a/" x7)"
+cp "$FIX/4k.jpg" "$FIX/nl-iotw9007a"
+FAKE_BING_DOWN=1 run_on 2027-01-10
+assert_eq "$rc" "0" "with Bing down on a Bing day exits 0"
+assert_file_exists "$DAILY/2027-01-10-noirlab-iotw9007a.jpg" "and NOIRLab stands in with the week's new picture"
+
+run_on 2027-01-12
+assert_eq "$rc" "0" "a Bing day on which Bing's picture has not changed exits 0"
+assert_contains "$out" "nothing new yet" "and waits for the next run"
+assert_file_not_contains "$CURL_LOG" "noirlab" "without turning to NOIRLab: not yet is not a failure"
+assert_count "$SETTER_LOG" "." "0" "and without touching the desktop"
+
+nl_feed "$(nl_item "Next week" "$PAGE/iotw9008a/" x9)"
+cp "$FIX/4k.jpg" "$FIX/nl-iotw9008a"
+FAKE_NOIRLAB_OFFLINE=1 run_on 2027-01-13 --source noirlab
+assert_eq "$rc" "1" "a picture that cannot be downloaded exits 1"
+assert_contains "$out" "NOIRLab's picture iotw9008a could not be downloaded" "and says so"
+run_on 2027-01-13 --source noirlab
+assert_file_exists "$DAILY/2027-01-13-noirlab-iotw9008a.jpg" "and it is tried again once the network is back: only a refusal is remembered"
+assert_file_not_contains "$CURL_LOG" "bing.com" "--source noirlab does not fall back to Bing"
+
+echo "not a feed" > "$FIX/noirlab.xml"
+run_on 2027-01-15 --source noirlab
+assert_eq "$rc" "1" "a feed that is not XML exits 1"
+assert_contains "$out" "NOIRLab's feed was not in the shape expected" "and says so"
+assert_eq "$(requests)" "1" "and nothing more is asked for"
+nl_feed ""
+run_on 2027-01-15 --source noirlab
+assert_eq "$rc" "1" "a feed with no pictures exits 1"
+assert_eq "$(requests)" "1" "and nothing more is asked for"
+
 section "where pictures come from"
 
-# Bing's editors choose its picture. A site of user uploads searched by a
-# keyword returns whatever its uploaders tagged with that word, so it is
-# no source for this: every request the suite saw went to bing.com.
-assert_eq "$(/usr/bin/grep -vc '^https://www\.bing\.com/' "$CURL_ALL" || true)" "0" "no site but bing.com was contacted, in any run"
+# Bing's editors and NOIRLab's staff choose their pictures. A site of user
+# uploads searched by a keyword returns whatever its uploaders tagged with
+# that word, so it is no source for this: every request the suite saw went
+# to Bing, NOIRLab's feed or NOIRLab's desktop crops.
+assert_eq "$(/usr/bin/grep -Evc '^https://www\.bing\.com/|^https://noirlab\.edu/public/images/iotw/feed/$|^https://storage\.noirlab\.edu/media/archives/images/desktopwallpaperuhd/iotw[0-9]+[a-z]*\.jpg$' "$CURL_ALL" || true)" "0" "no site but Bing and NOIRLab was contacted, in any run"
 run_on 2026-12-13 --status
 assert_not_contains "$out" "Wallhaven" "--status names no other source"
 run_on 2026-12-13 --source wallhaven
 assert_eq "$rc" "1" "--source wallhaven is refused"
-assert_contains "$out" "there is: bing" "and the output names the one source there is"
+assert_contains "$out" "there is: bing noirlab" "and the output names the sources there are"
 assert_eq "$(requests)" "0" "and nothing is contacted"
