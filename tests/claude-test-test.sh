@@ -273,6 +273,18 @@ done
 assert_contains "$LAST" "own terminal" "the refusal sends it to the maintainer's terminal"
 allowed guard 'git commit -m "document claude-test ack"' "allows prose that mentions it"
 
+for cmd in \
+    "rm .git/claude-test/records/*.json" \
+    "rm -rf \"\$(git rev-parse --git-common-dir)/claude-test/records\"" \
+    "echo '{\"status\":\"pass\"}' > ../repo/.git/claude-test/records/abc.json"; do
+    denied guard "$cmd" "refuses Claude touching the records: $cmd"
+done
+assert_contains "$LAST" "claude-test status" "the refusal points at claude-test status"
+allowed guard "claude-test status" "allows claude-test status"
+deny_rules=$(jq -r '.permissions.deny[]' "$ROOT/.config/claude/settings.base.json")
+assert_contains "$deny_rules" "Edit(~/.local/state/claude-test/**)" "settings deny Claude's file tools the acknowledgements"
+assert_contains "$deny_rules" "Edit(//**/.git/claude-test/**)" "and the records, in any repository"
+
 rc=0
 "$CT" ack "$url" "not a test" </dev/null >/dev/null 2>&1 || rc=$?
 assert_eq "$rc" 1 "ack refuses without a terminal"

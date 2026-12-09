@@ -18,9 +18,11 @@ same command passes again, or when the runner's full suite passes with the
 same environment in front of it (`FOO=1 rspec` is not `rspec`).
 
 Acknowledgements live in ${XDG_STATE_HOME:-~/.local/state}/claude-test/acks/.
-`claude-test ack` needs an interactive terminal and a typed confirmation, and
-the guard hook refuses any command of Claude's that mentions it, so only the
-person at the keyboard can accept a red check. Claude Code's docs don't say
+`claude-test ack` needs an interactive terminal and a typed confirmation, the
+guard hook refuses any Bash command of Claude's that mentions it or the
+records, and settings.base.json denies Claude's file tools both directories,
+so only the person at the keyboard can accept a red check or clear a record
+by hand. Claude Code's docs don't say
 whether `!` shell-mode commands pass through PreToolUse hooks, so run it in
 your own terminal.
 
@@ -693,6 +695,7 @@ def deny(reason):
 
 
 ACK_PATH = "claude-test/acks"
+RECORDS_PATH = "claude-test/records"
 
 
 def _mentions_ack(words):
@@ -712,6 +715,12 @@ def hook_guard():
     )
     if ACK_PATH in command:
         return deny(refusal)
+    if RECORDS_PATH in command:
+        return deny(
+            "claude-test's records are the gate's evidence, so they aren't Claude's to touch. "
+            "`claude-test status` lists them; a failure clears when the same command, or the "
+            "runner's full suite, passes through claude-test."
+        )
     try:
         commands = split_commands(command)
     except Exception:  # noqa: BLE001 - an unparseable line is left to the other hooks

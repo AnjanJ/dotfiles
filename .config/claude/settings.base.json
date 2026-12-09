@@ -16,6 +16,8 @@
       "Read(**/.aws/**)",
       "Read(**/.ssh/**)",
       "Read(~/.config/gh/**)",
+      "Edit(~/.local/state/claude-test/**)",
+      "Edit(//**/.git/claude-test/**)",
       "Bash(security find-generic-password:*)",
       "SendFeedback",
       "ScheduleWakeup",
