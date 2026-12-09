@@ -190,6 +190,37 @@ rc=0
 assert_eq "$rc" 0 "a plain make test passing clears a narrower make test failure"
 rm -f "$STUB/make"
 
+# A command's result is kept per commit: running it on another commit adds a
+# record beside the earlier one instead of replacing it.
+git switch -q -c recorded
+rspec_exits 1
+"$CT" rspec spec/c_spec.rb >/dev/null 2>&1 || true
+git commit -q --allow-empty -m recorded-two
+rspec_exits 0
+"$CT" rspec spec/c_spec.rb >/dev/null 2>&1
+rc=0
+"$CT" status >/dev/null || rc=$?
+assert_eq "$rc" 0 "the same command passing on a later commit clears its failure on an earlier one"
+git commit -q --allow-empty -m recorded-three
+rspec_exits 1
+"$CT" rspec spec/c_spec.rb >/dev/null 2>&1 || true
+rc=0
+out=$("$CT" status) || rc=$?
+assert_eq "$rc" 1 "a failure on a later commit stops, whatever passed on an earlier one"
+assert_contains "$out" "$(git rev-parse --short=8 HEAD)" "status names the commit a run was on"
+rspec_exits 0
+records="$(git rev-parse --git-common-dir)/claude-test/records"
+for _ in $(seq 22); do
+    git commit -q --allow-empty -m recorded-more
+    "$CT" rspec spec/c_spec.rb >/dev/null 2>&1
+done
+kept=$(grep -l '"command": "rspec spec/c_spec.rb"' "$records"/*.json | wc -l | tr -d ' ')
+assert_eq "$kept" 20 "a command's passes are kept for its 20 newest commits"
+out=$("$CT" status)
+assert_contains "$out" "$(git rev-parse --short=8 HEAD)" "the newest of them among them"
+git switch -q feature
+rm -rf "$(git rev-parse --git-common-dir)/claude-test"
+
 mkdir -p "$TEST_TMP/norepo"
 cd "$TEST_TMP/norepo"
 rc=0
@@ -406,6 +437,17 @@ denied forward "git push" "so does a bare git push on main"
 rspec_exits 0
 "$CT" rspec >/dev/null 2>&1
 allowed forward "git push origin main" "after the full suite passed on that commit, clean, it goes"
+git switch -q -c later
+git commit -q --allow-empty -m later
+"$CT" rspec >/dev/null 2>&1
+git switch -q main
+allowed forward "git push origin main" "the full suite passing again on another commit keeps this commit's pass"
+echo staged >staged.txt
+git add staged.txt
+"$CT" rspec >/dev/null 2>&1
+git rm -q --cached staged.txt
+rm staged.txt
+allowed forward "git push origin main" "and so does a pass on this commit with uncommitted changes"
 git switch -q -c topic
 git commit -q --allow-empty -m four
 git switch -q main

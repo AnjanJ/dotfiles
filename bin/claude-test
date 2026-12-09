@@ -13,9 +13,13 @@
                                    in CI (also inside bash -c and eval)
 
 Records live in the repository's git directory (<git-common-dir>/claude-test/),
-so every worktree of a repository shares them. A failure clears only when the
-same command passes again, or when the runner's full suite passes with the
-same environment in front of it (`FOO=1 rspec` is not `rspec`).
+so every worktree of a repository shares them. Each command has a record per
+commit (a run with uncommitted changes gets its own), and its passes are kept
+for its 20 newest commits, so a clean full-suite pass stays on record for a
+direct push of that commit after the suite runs elsewhere. A failure clears
+only when the same command passes again, on any commit, or when the runner's
+full suite passes with the same environment in front of it (`FOO=1 rspec` is
+not `rspec`).
 
 Acknowledgements live in ${XDG_STATE_HOME:-~/.local/state}/claude-test/acks/.
 `claude-test ack` needs an interactive terminal and a typed confirmation, the
@@ -43,6 +47,7 @@ BAD_CONCLUSIONS = {"failure", "timed_out", "cancelled", "startup_failure", "acti
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
 RESERVED = {"!", "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "time", "{", "}", "esac"}
 GH_TIMEOUT = 25
+PASSES_KEPT = 20
 
 
 # ── Shell parsing ────────────────────────────────────────────────────────────
@@ -524,6 +529,35 @@ def full_pass_at(directory, sha):
     return False
 
 
+def record_path(directory, words, sha, dirty):
+    """One record per command, commit and tree state, so the same command run
+    on another commit, or on this one with uncommitted changes, doesn't
+    replace a clean pass that a direct push of this commit may rely on."""
+    key = "\0".join(words) + "\0\0" + sha + ("\0dirty" if dirty else "")
+    return os.path.join(directory, hashlib.sha256(key.encode()).hexdigest()[:24] + ".json")
+
+
+def remove_records(directory, keep, match):
+    for other in load_records(directory):
+        if other["_path"] != keep and match(other):
+            try:
+                os.remove(other["_path"])
+            except OSError:
+                pass
+
+
+def prune_passes(directory, command):
+    """Keep a command's passes for its newest PASSES_KEPT commits; the forward
+    hook reads every record on every Bash command."""
+    passes = [r for r in load_records(directory) if r.get("command") == command and r.get("status") == "pass"]
+    passes.sort(key=lambda r: r.get("finished") or r.get("started") or 0, reverse=True)
+    for old in passes[PASSES_KEPT:]:
+        try:
+            os.remove(old["_path"])
+        except OSError:
+            pass
+
+
 # ── claude-test <command> ────────────────────────────────────────────────────
 
 def run_command(argv):
@@ -533,11 +567,10 @@ def run_command(argv):
         sys.stderr.write("claude-test: not in a git repository, so this run isn't recorded\n")
         return _spawn(words)
 
-    key = hashlib.sha256("\0".join(words).encode()).hexdigest()[:24]
-    path = os.path.join(directory, key + ".json")
     signature, full = describe_run(words)
     sha = git(["rev-parse", "HEAD"]) or ""
     dirty = bool(git(["status", "--porcelain", "--untracked-files=no"]))
+    path = record_path(directory, words, sha, dirty)
     record = {
         "command": " ".join(shlex.quote(w) for w in words),
         "signature": signature,
@@ -555,15 +588,15 @@ def run_command(argv):
 
     record.update({"status": "pass" if status == 0 else "fail", "exit": status, "finished": int(time.time())})
     write_json(path, record)
-    if status == 0 and full and signature:
-        # The whole suite passed with the same environment: every narrower
-        # failure of this runner is covered by it.
-        for other in load_records(directory):
-            if other["_path"] != path and other.get("signature") == signature and other.get("status") != "pass":
-                try:
-                    os.remove(other["_path"])
-                except OSError:
-                    pass
+    if status == 0:
+        # The same command passing clears its own failures on any commit, as
+        # it did when each command had one record that a pass overwrote.
+        remove_records(directory, path, lambda r: r.get("command") == record["command"] and r.get("status") != "pass")
+        if full and signature:
+            # The whole suite passed with the same environment: every narrower
+            # failure of this runner is covered by it.
+            remove_records(directory, path, lambda r: r.get("signature") == signature and r.get("status") != "pass")
+        prune_passes(directory, record["command"])
     sys.stderr.write("claude-test: %s, recorded (%s)\n" % ("passed" if status == 0 else "FAILED, exit %d" % status, record["command"]))
     return status
 
@@ -610,12 +643,14 @@ def show_status():
     records = load_records(directory)
     if not records:
         print("No test runs recorded for this repository.")
+    records.sort(key=lambda r: r.get("finished") or r.get("started") or 0)
     for r in records:
         when = time.strftime("%Y-%m-%d %H:%M", time.localtime(r.get("finished") or r.get("started") or 0))
         mark = r.get("status", "?")
         if mark == "running" and not pid_alive(r.get("pid")):
             mark = "killed"
-        print("%-7s %s  %s%s" % (mark, when, r.get("command"), "  (full suite)" if r.get("full") else ""))
+        notes = ("  (full suite)" if r.get("full") else "") + ("  (uncommitted changes)" if r.get("dirty") else "")
+        print("%-7s %s  %-8s  %s%s" % (mark, when, (r.get("sha") or "-")[:8], r.get("command"), notes))
     acks = load_records(acks_dir())
     for a in acks:
         print("ack     %s  %s: %s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(a.get("time", 0))), a.get("url"), a.get("reason")))
