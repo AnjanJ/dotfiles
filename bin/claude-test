@@ -15,6 +15,8 @@
                                    the same check for one git or gh call that
                                    a script made (bin/claude-shims asks it);
                                    exit 0 lets the call run, 1 refuses it
+    claude-test hook session-start SessionStart hook: put bin/claude-shims first
+                                   on the Bash tool's PATH (CLAUDE_ENV_FILE)
 
 Records live in the repository's git directory (<git-common-dir>/claude-test/),
 so every worktree of a repository shares them. Each command has a record per
@@ -1563,6 +1565,50 @@ def without_shims(path_value):
                            if os.path.basename(p.rstrip("/")) != "claude-shims")
 
 
+SHIM_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "claude-shims")
+# Written into a shell line between double quotes and in a case pattern.
+PLAIN_PATH = re.compile(r"^[A-Za-z0-9._/@+-]+$")
+
+
+def shim_path_line(shim_dir):
+    """Shell code (bash 3.2, bash 5, zsh) that moves shim_dir to the front of
+    PATH, once. SessionStart runs again on resume, /clear and compaction and
+    appends to the same CLAUDE_ENV_FILE, so the line must be idempotent. It walks
+    PATH with patterns that hold no slash: /bin/bash 3.2 mangles a quoted
+    slash in ${PATH//pattern/}."""
+    d = shim_dir
+    return (
+        'case ":$PATH:" in ":' + d + ':"*) ;; *) _cs_p=""; _cs_r="$PATH:"; '
+        'while [ -n "$_cs_r" ]; do _cs_e="${_cs_r%%:*}"; _cs_r="${_cs_r#*:}"; '
+        '[ -z "$_cs_e" ] || [ "$_cs_e" = "' + d + '" ] || _cs_p="$_cs_p:$_cs_e"; done; '
+        'export PATH="' + d + '$_cs_p"; unset _cs_p _cs_r _cs_e ;; esac\n'
+    )
+
+
+def hook_session_start():
+    """SessionStart hook: Claude Code runs CLAUDE_ENV_FILE's contents before each
+    Bash command, so a line there puts the git/gh shims first on the Bash tool's
+    PATH, and a script's push meets the gate. Prints nothing on stdout: a
+    SessionStart hook's stdout becomes context. Never fails the session."""
+    try:
+        sys.stdin.read()
+    except (OSError, ValueError):
+        pass
+    env_file = os.environ.get("CLAUDE_ENV_FILE")
+    if not env_file:
+        return 0
+    if not os.path.isfile(os.path.join(SHIM_DIR, "git")):
+        sys.stderr.write("claude-test: no git shim in %s; the Bash tool's PATH is left alone\n" % SHIM_DIR)
+        return 0
+    if not PLAIN_PATH.match(SHIM_DIR):
+        sys.stderr.write("claude-test: %s has characters a shell line can't hold plainly; "
+                         "the Bash tool's PATH is left alone\n" % SHIM_DIR)
+        return 0
+    with open(env_file, "a") as f:
+        f.write(shim_path_line(SHIM_DIR))
+    return 0
+
+
 def gate(argv):
     if argv and argv[0] == "--":
         argv = argv[1:]
@@ -1609,6 +1655,8 @@ def main(argv):
             return hook_guard()
         if argv[1] == "forward":
             return hook_forward()
+        if argv[1] == "session-start":
+            return hook_session_start()
         sys.stderr.write("claude-test: unknown hook %s\n" % argv[1])
         return 2
     if argv[0] == "--":

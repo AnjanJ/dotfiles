@@ -85,6 +85,17 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/bin/claude-test\" hook session-start",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "enableArtifact": false,

@@ -11,6 +11,9 @@
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 
+require_command python3
+require_command jq
+
 CO="$TEST_TMP/checkout"
 SHIMS="$CO/bin/claude-shims"
 REAL="$TEST_TMP/real-bin"
@@ -165,3 +168,48 @@ fresh
 PATH="$SHIMS:$REAL:$PATH" /bin/bash "$SHIMS/gh" api -X PUT repos/acme/widgets/pulls/5/merge
 assert_eq "$(gate_log)" "gate -- gh api -X PUT repos/acme/widgets/pulls/5/merge" "and a gh api write"
 
+section "the SessionStart hook puts the shims first"
+
+# Claude Code runs CLAUDE_ENV_FILE before each Bash command; SessionStart runs
+# again on resume, /clear and compaction and appends to the same file.
+CT="$ROOT/bin/claude-test"
+SD="$(cd "$ROOT/bin/claude-shims" && pwd -P)"
+ENVF="$TEST_TMP/session-env.sh"
+rc=0
+out=$(echo '{"source":"startup"}' | CLAUDE_ENV_FILE="$ENVF" "$CT" hook session-start) || rc=$?
+assert_eq "$rc:$out" "0:" "the hook exits 0 and prints nothing (its stdout would become context)"
+assert_eq "$(wc -l <"$ENVF" | tr -d ' ')" 1 "it writes one line"
+echo '{"source":"resume"}' | CLAUDE_ENV_FILE="$ENVF" "$CT" hook session-start
+assert_eq "$(wc -l <"$ENVF" | tr -d ' ')" 2 "a resume appends a second"
+shells=(/bin/bash /opt/homebrew/bin/bash /bin/zsh)
+for sh in "${shells[@]}"; do
+    [[ -x "$sh" ]] || continue
+    for start in "/a:/b" "/a:$SD:/b" "$SD:/a:/b" "/a::$SD:$SD:/b"; do
+        got=$(PATH_START="$start" ENVF="$ENVF" "$sh" -c 'PATH=$PATH_START; . "$ENVF"; printf "%s" "$PATH"')
+        assert_eq "$got" "$SD:/a:/b" "$sh: from $start the shims end up first, once"
+    done
+done
+got=$(ENVF="$ENVF" /bin/bash -c 'PATH=/usr/bin:/bin; . "$ENVF"; command -v git')
+assert_eq "$got" "$SD/git" "after it, git is the shim"
+
+rm -f "$ENVF"
+rc=0
+out=$(echo '{}' | env -u CLAUDE_ENV_FILE "$CT" hook session-start 2>&1) || rc=$?
+assert_eq "$rc:$out" "0:" "without CLAUDE_ENV_FILE it does nothing"
+for odd in "no-shims" "has space"; do
+    mkdir -p "$TEST_TMP/$odd/bin"
+    cp "$CT" "$TEST_TMP/$odd/bin/claude-test"
+done
+mkdir -p "$TEST_TMP/has space/bin/claude-shims"
+cp "$ROOT/bin/claude-shim" "$TEST_TMP/has space/bin/claude-shims/git"
+for odd in "no-shims" "has space"; do
+    rc=0
+    err=$(echo '{}' | CLAUDE_ENV_FILE="$ENVF" "$TEST_TMP/$odd/bin/claude-test" hook session-start 2>&1 >/dev/null) || rc=$?
+    assert_eq "$rc" 0 "$odd: the hook still exits 0"
+    assert_file_not_exists "$ENVF" "$odd: and writes nothing"
+    assert_contains "$err" "left alone" "$odd: and says why on stderr"
+done
+
+settings="$ROOT/.config/claude/settings.base.json"
+assert_eq "$(jq -r '[.hooks.SessionStart[].hooks[] | select(.command == "\"$HOME/bin/claude-test\" hook session-start")] | length' "$settings")" 1 "settings.base.json runs the hook at session start"
+assert_eq "$(jq -r '[.hooks.SessionStart[] | select(.hooks[].command | test("session-start")) | has("matcher")] | any' "$settings")" false "with no matcher, so resume, /clear and compaction run it too"
