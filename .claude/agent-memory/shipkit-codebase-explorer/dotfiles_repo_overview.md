@@ -6,7 +6,7 @@ type: project
 
 # AJ's Dotfiles Repository — Architecture
 
-**Last refreshed**: 2026-11-09 at commit `bbd946c`. Counts and full lists are left out on purpose: the ones written here that day were wrong within weeks. Read them from the repo when you need one: `dotfiles commands --plain` (commands), `ls tests/*-test.sh` (suites, each with a `# doc:` line), `ls migrations` (migrations), `dotfiles toggle --list` (toggles), `ls themes/_templates` (templates), the Brewfile's `# @group` sections (packages), `wc -l` (sizes).
+**Last refreshed**: 2026-12-09 at commit `dd49f6e`. Counts and full lists are left out on purpose: the ones written here that day were wrong within weeks. Read them from the repo when you need one: `dotfiles commands --plain` (commands), `ls tests/*-test.sh` (suites, each with a `# doc:` line), `ls migrations` (migrations), `dotfiles toggle --list` (toggles), `ls themes/_templates` (templates), the Brewfile's `# @group` sections (packages), `wc -l` (sizes).
 **Repo**: https://github.com/AnjanJ/dotfiles
 **Philosophy**: DHH's Omakub ("everything in one place, everything just works"), adapted for macOS
 **Contributor rules**: `AGENTS.md` (loaded by `CLAUDE.md`). End-user guide for agents: `agents/skills/dotfiles/`.
@@ -22,11 +22,11 @@ A complete macOS development environment as code, opinionated for Ruby/Rails and
 - **Terminals**: Ghostty (primary), WezTerm, Warp.
 - **Multiplexer**: Zellij (rails, phoenix, work layouts).
 - **Window management**: AeroSpace (tiling), JankyBorders, SketchyBar (with a Claude usage item).
-- **Editors**: Neovim (AstroNvim), Zed and VS Code (both generated from a tracked `settings.base.json`).
+- **Editors**: Neovim (AstroNvim, plugins pinned by the tracked `lazy-lock.json`, applied by `scripts/nvim-plugins.sh`), Zed and VS Code (both generated from a tracked `settings.base.json`), Sublime Text (`scripts/sublime-setup.sh`). CSV, TSV and Markdown keep their bytes in every editor; `tests/editors-test.sh` pins those rules.
 - **Git**: lazygit, git-delta, GitHub CLI.
 - **Runtimes**: mise (`.config/mise/config.toml`): elixir, erlang, go, node, python, ruby, rust, yarn at `latest`; java `temurin-17` for Android/Flutter.
 - **Databases** (Brewfile `databases` group): postgresql@16 with pgvector, mysql, redis (services restart on change), plus pgcli, mycli, litecli, lazysql, Beekeeper Studio, Postico, Redis Insight.
-- **AI**: Claude Code (and `.config/claude/` settings, statusline, handoff hook), Codex, ChatGPT, llm + Ollama (one local model built by `dotfiles agent model`).
+- **AI**: Claude Code, Codex, ChatGPT, llm + Ollama (one local model built by `dotfiles agent model`). Claude Code's `.config/claude/`: `settings.base.json` is tracked and `scripts/claude-settings.sh` merges it into the generated `settings.json` (keys in `CLAUDE_LOCAL_KEYS` stay on the machine); `CLAUDE.md` is the global instruction file; the status line takes its colours from the theme; a Stop hook (`handoff-check.sh`) suggests a handoff; and the test gate below.
 
 ### Homebrew
 
@@ -44,6 +44,16 @@ Also in `bin/`: `work-*` and `repos-clone` (own names), `erb-lint-formatter`, `r
 **Toggles** (`dotfiles toggle`, flag files under `~/.local/state/dotfiles/toggles/`): `dotfiles toggle --list` names the flags, and the table in `bin/dotfiles-toggle`'s header says what each one switches.
 **Hooks**: user scripts in `~/.config/dotfiles/hooks/<event>.d/` for theme-set, font-set, post-sync, post-update, post-install; samples in `hooks/`.
 **Migrations**: `migrations/<unix-ts>-<slug>.sh`, idempotent per-machine repairs run by sync and update.
+**Groups with verbs** include `agent`, `default`, `mempalace`, `repos`, `tap`, `theme`, `tui`, `webapp` and `work`; AGENTS.md keeps the list.
+
+## Claude Code test gate
+
+`bin/claude-test` (linked to `~/bin/claude-test`) runs a test command and records pass or fail per command and commit in the repository's git directory. Two PreToolUse hooks in `settings.base.json` run it on every Bash command: `hook guard` refuses a test runner run without it (except in a session started in a temp directory) and any command naming the records or acknowledgements outside message text; `hook forward` refuses a merge, release, publish, deploy, dispatch or default-branch push while a recorded run or a CI check is red, reading inside `bash -c`, `eval` and `xargs`. Only the maintainer accepts a red non-test check (`claude-test ack`, in a terminal). `docs/STRUCTURE.md` describes it; `tests/claude-test-test.sh` covers it.
+
+## Repo hygiene
+
+- **Commit hooks**: `scripts/git-hooks/` (`core.hooksPath`, set by a migration) stops a commit whose added lines, new file names or message hold a word from the committer's private-words lists. The repo is public.
+- **Generated docs**: `scripts/docs-sync.py` writes the suite counts, MAINTENANCE's Testing list and every toggle list from each suite's `# doc:` line and the toggle header; `tests/docs-test.sh` runs it with `--check`.
 
 ## Installation Flow (`install.sh`)
 
@@ -79,10 +89,10 @@ Runs under stock macOS `/bin/bash` 3.2 (curl bootstrap clones the repo and re-ex
 ## Directory Structure
 
 - **Root**: `install.sh`, `update.sh`, `Brewfile` (+ gitignored `Brewfile.backup`), `README.md`, `QUICK_REFERENCE.md`, `TOOL_GUIDE.md`, `AGENTS.md`, `CLAUDE.md`
-- **`.config/`**: aerospace, borders, claude, ghostty, lazygit, llm, mise, nvim, sketchybar, vscode, wezterm, zed, zellij
+- **`.config/`**: aerospace, borders, claude, ghostty, lazygit, llm, mise, nvim, sketchybar, sublime-text, vscode, wezterm, zed, zellij
 - **`themes/`**: `_templates/` (one `.tpl` per rendered file), `_shared/` (palette-driven Neovim fallback), and one directory per theme: tokyo-night, aura, catppuccin (dark); catppuccin-latte, flexoki-light (light, flip macOS appearance)
 - **`bin/`**: the commands above plus libraries
-- **`scripts/`**: `_helpers.sh`, `apply-theme.sh`, `theme-render.sh`, `theme-utils.sh`, `theme-background.sh`, `symlink-map.sh`, `package-utils.sh`, `personal-tap.sh`, `install-answers.sh`, `health-check.sh`, `setup-git.sh`, `setup-ssh.sh`, `catalog/`
+- **`scripts/`**: `_helpers.sh`, `apply-theme.sh`, `theme-render.sh`, `theme-utils.sh`, `theme-background.sh`, `symlink-map.sh`, `package-utils.sh`, `personal-tap.sh`, `install-answers.sh`, `health-check.sh`, `setup-git.sh`, `setup-git-signing.sh`, `setup-ssh.sh`, `claude-settings.sh`, `docs-sync.py`, `nvim-plugins.sh`, `sublime-setup.sh`, `default-app.swift`, `catalog/`, `git-hooks/`
 - **`homebrew-tap/`**, **`migrations/`**, **`hooks/`**, **`agents/skills/dotfiles/`** (the agent skill, linked into `~/.claude/skills` and other agents' skill dirs when present)
 - **`docs/`**: AI_TOOLS, DAILY_WORKFLOWS, KEYBINDINGS (generated block from aerospace.toml), MAINTENANCE, OMARCHY_QUATTRO_COMPARISON (dated plan of record), PACKAGE_CATALOG (generated), SSH, STRUCTURE, THEMES, `dotfiles-answers.example.json`, `screenshots/`
 
@@ -91,7 +101,7 @@ Runs under stock macOS `/bin/bash` 3.2 (curl bootstrap clones the repo and re-ex
 Each theme is `themes/<name>/colors.toml` (palette) plus `theme.conf`. `apply-theme.sh` renders every `themes/_templates/*.tpl` through `theme-render.sh` (`{{ token }}` substitution, bash + awk) into a staging directory and swaps it atomically into `~/.local/state/dotfiles/current/theme/`; apps read the rendered files, and a failed render leaves the previous theme in place. The chosen theme is recorded in `~/.dotfiles-theme`. Colours never go in tracked configs.
 
 - **Rendered automatically**: Ghostty, WezTerm, Zellij, Starship, Neovim, Zed, VS Code, Warp, bat, git-delta, fzf, lazygit, lsd, borders, sketchybar, Claude Code, and Xcode/Sublime Text when installed and the theme ships a file
-- **Manual**: Slack, Chrome, Zen/Firefox, Telegram, Raycast
+- **Manual**: Slack, Chrome, Zen/Firefox, Telegram
 - **Also**: `dotfiles theme bg` (desktop picture per theme, palette gradient fallback), `dotfiles font` (one monospace family, default Fira Code, for Ghostty, WezTerm, Zed and VS Code), `dotfiles theme install <git-url>` (user themes, colour data only)
 
 ## Tests and CI
@@ -112,5 +122,9 @@ Each theme is `themes/<name>/colors.toml` (palette) plus `theme.conf`. `apply-th
 | `scripts/apply-theme.sh` | Theme render, atomic swap, app installs |
 | `scripts/personal-tap.sh` | Personal Homebrew tap for dropped packages |
 | `scripts/catalog/build-catalog.py` | Generates `docs/PACKAGE_CATALOG.md` |
+| `scripts/claude-settings.sh` | Merges `settings.base.json` into Claude Code's generated settings |
+| `bin/claude-test` | The test gate: recorder and the guard and forward hooks |
+| `scripts/docs-sync.py` | Writes the generated parts of the docs |
+| `scripts/git-hooks/` | Private-words commit hooks |
 | `.github/workflows/test.yml` | CI |
 | `AGENTS.md` | Conventions for changing the repo |

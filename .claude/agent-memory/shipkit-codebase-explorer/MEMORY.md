@@ -5,4 +5,4 @@ This memory system tracks persistent knowledge about the dotfiles repository str
 ## Memories Saved
 
 ### Project Context
-- **[dotfiles_repo_overview.md](dotfiles_repo_overview.md)** — Architecture overview, refreshed 2026-11-09, with counts left out on purpose (read them from the repo): tools managed, install flow, update flow with the personal tap, directory layout, theme pipeline, the `dotfiles` CLI, toggles and hooks, tests and CI
+- **[dotfiles_repo_overview.md](dotfiles_repo_overview.md)** — Architecture overview, refreshed 2026-12-09, with counts left out on purpose (read them from the repo): tools managed, install flow, update flow with the personal tap, directory layout, theme pipeline, the `dotfiles` CLI, toggles and hooks, the Claude Code test gate, repo hygiene, tests and CI
