@@ -1,17 +1,28 @@
 #!/bin/bash
-# Claude Code status line
-# Theme: Aura (matches the Aura starship palette)
-#   purple #a277ff | cyan #82e2ff | yellow #ffca85 | green #61ffca
-# Colors are dimmed since the status line is rendered dim by the terminal.
+# Claude Code status line: directory | branch | model | context used.
+#
+# Colours come from the active theme: `dotfiles theme` renders
+# themes/_templates/claude-statusline.sh.tpl into the state directory, and
+# this sources it. Without a rendered theme the line is printed uncoloured.
 
 input=$(cat)
 
-# --- Aura palette (approx 256-color codes) ---
-PURPLE=$'\033[38;5;141m'
-CYAN=$'\033[38;5;117m'
-YELLOW=$'\033[38;5;222m'
-GREEN=$'\033[38;5;121m'
-RESET=$'\033[0m'
+# --- Colours from the rendered theme ---
+STATUSLINE_DIR_RGB="" STATUSLINE_BRANCH_RGB="" STATUSLINE_MODEL_RGB=""
+STATUSLINE_CONTEXT_RGB="" STATUSLINE_SEPARATOR_RGB=""
+theme_colours="${DOTFILES_STATE_DIR:-$HOME/.local/state/dotfiles}/current/theme/claude-statusline.sh"
+# shellcheck source=/dev/null  # generated per machine by dotfiles theme
+[ -f "$theme_colours" ] && . "$theme_colours"
+
+# "r,g,b" → 24-bit foreground escape; empty in, empty out.
+rgb_fg() { [ -n "$1" ] && printf '\033[38;2;%sm' "${1//,/;}"; }
+CYAN=$(rgb_fg "$STATUSLINE_DIR_RGB")
+PURPLE=$(rgb_fg "$STATUSLINE_BRANCH_RGB")
+YELLOW=$(rgb_fg "$STATUSLINE_MODEL_RGB")
+GREEN=$(rgb_fg "$STATUSLINE_CONTEXT_RGB")
+SEPARATOR=$(rgb_fg "$STATUSLINE_SEPARATOR_RGB")
+RESET=""
+[ -n "$CYAN$PURPLE$YELLOW$GREEN$SEPARATOR" ] && RESET=$'\033[0m'
 
 # --- Directory (cyan) ---
 current_dir=$(echo "$input" | jq -r '.workspace.current_dir // .cwd')
@@ -65,7 +76,7 @@ for i in "${!parts[@]}"; do
   if [ "$i" -eq 0 ]; then
     out="${parts[$i]}"
   else
-    out="${out} ${PURPLE}|${RESET} ${parts[$i]}"
+    out="${out} ${SEPARATOR}|${RESET} ${parts[$i]}"
   fi
 done
 

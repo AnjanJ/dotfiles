@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Claude handoff — the status line records context usage per session, and the Stop hook offers a handoff prompt once at 45%
+# doc: Claude handoff — the status line records context usage per session, and the Stop hook offers a handoff prompt once at 45%; the status line takes its colours from the rendered theme, and prints uncoloured without one
 # ============================================
 # CLAUDE HANDOFF SUITE — the 45% handoff offer
 # ============================================
@@ -63,6 +63,29 @@ assert_contains "$(stop s1)" "46%" "crossing the threshold again after compactio
 
 printf 'junk' >"$STATE/s2.pct"
 assert_eq "$(stop s2)" "" "an unreadable percentage stays silent"
+
+section "status line colours follow the theme"
+
+ESC=$'\033'
+out=$(status colours 30)
+assert_eq "$(grep -c "$ESC" <<<"$out" || true)" "0" "without a rendered theme the line is uncoloured"
+
+vars="$TEST_TMP/vars"
+printf 'theme_name = aura\n' >"$vars"
+rendered="$TEST_TMP/state/current/theme"
+mkdir -p "$rendered"
+bash "$ROOT/scripts/theme-render.sh" "$ROOT/themes/aura/colors.toml" "$vars" \
+    "$ROOT/themes/_templates/claude-statusline.sh.tpl" "$rendered/claude-statusline.sh"
+assert_file_contains "$rendered/claude-statusline.sh" 'STATUSLINE_DIR_RGB="130,226,255"' "Aura's directory colour renders as its bright cyan"
+out=$(DOTFILES_STATE_DIR="$TEST_TMP/state" status colours 30)
+assert_contains "$out" "${ESC}[38;2;130;226;255m" "the status line paints the directory in the theme's colour"
+assert_contains "$out" "${ESC}[38;2;162;119;255m|" "and the separators in its accent"
+
+printf 'STATUSLINE_DIR_RGB="1,2,3"\nSTATUSLINE_BRANCH_RGB="4,5,6"\nSTATUSLINE_MODEL_RGB="7,8,9"\nSTATUSLINE_CONTEXT_RGB="10,11,12"\nSTATUSLINE_SEPARATOR_RGB="13,14,15"\n' \
+    >"$rendered/claude-statusline.sh"
+out=$(DOTFILES_STATE_DIR="$TEST_TMP/state" status colours 30)
+assert_contains "$out" "${ESC}[38;2;10;11;12m30% ctx" "another palette changes the colours, the context in its green"
+assert_file_not_contains "$STATUSLINE" "38;5;" "the script itself names no colour"
 
 section "wiring"
 

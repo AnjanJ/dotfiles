@@ -20,7 +20,7 @@ A theme is a single palette file. `dotfiles theme <name>` renders it through a s
 themes/
 ├── _templates/               # one template per rendered file ({{ accent }}, {{ mix bg fg 10% }} …)
 │   ├── ghostty.tpl  ghostty-font.tpl  wezterm.lua.tpl  wezterm-font.lua.tpl  zellij.kdl.tpl
-│   ├── starship.toml.tpl  lazygit.yml.tpl  nvim.lua.tpl  claude.json.tpl  fzf.zsh.tpl
+│   ├── starship.toml.tpl  lazygit.yml.tpl  nvim.lua.tpl  claude.json.tpl  claude-statusline.sh.tpl  fzf.zsh.tpl
 │   ├── eza.yml.tpl  bat.conf.tpl  sketchybar-colors.sh.tpl  borders-colors.sh.tpl  delta.gitconfig.tpl
 │   ├── glow.json.tpl  glow.yml.tpl
 │   └── sublime-reading.sublime-color-scheme.tpl  sublime-code.sublime-color-scheme.tpl  sublime-preferences.sublime-settings.tpl
@@ -52,7 +52,7 @@ Nothing tracked in git changes when you switch themes. Each app gets its colours
 
 | Mechanism | Apps |
 |-----------|------|
-| Reads the rendered file directly | Starship (`$STARSHIP_CONFIG`), lazygit (`$LG_CONFIG_FILE`), WezTerm (`dofile`), Neovim (`dofile` in `astroui.lua` and `plugins/theme.lua`), git-delta (`[include]`), fzf (`~/.zshrc-theme-env`) |
+| Reads the rendered file directly | Starship (`$STARSHIP_CONFIG`), lazygit (`$LG_CONFIG_FILE`), WezTerm (`dofile`), Neovim (`dofile` in `astroui.lua` and `plugins/theme.lua`), git-delta (`[include]`), fzf (`~/.zshrc-theme-env`), Claude Code's status line (`statusline-command.sh` sources `claude-statusline.sh`) |
 | Gitignored generated copy inside its config dir | Ghostty (`theme.generated`), Zellij (`themes/dotfiles.kdl`), sketchybar and borders (`colors.sh`), Sublime Text (`Reading.sublime-color-scheme`, `Code.sublime-color-scheme` and `Preferences.sublime-settings` in `.config/sublime-text/Dotfiles/`, which is linked into Sublime's `Packages` folder as a package; a running Sublime Text picks both up) |
 | Generated from a tracked base | Zed and VS Code: `settings.base.json` is tracked, `settings.json` is rendered next to it with the theme name filled in (Zed's `theme.mode` and slot, VS Code's `workbench.colorTheme` placeholder), and each render merges three ways against a copy of the last one: anything changed in the editor's own settings UI is adopted into the base, and a base pulled from another machine or edited by hand reaches the editor instead of being overwritten by the older `settings.json` |
 | Own settings edited, best-effort | Warp (`defaults write`), bat (`~/.config/bat/config` + custom `.tmTheme`), eza (`~/.config/eza/theme.yml`), glow (`~/Library/Preferences/glow/glow.yml`, which names the rendered `glow.json` by its full path because glow expands no `~`), Claude Code (`~/.claude/themes/dotfiles.json`), Xcode, and a theme's own Sublime Text scheme, copied beside the generated one for anyone who prefers it (only when installed and the theme ships `xcode/` or `sublime-text/` files) |
