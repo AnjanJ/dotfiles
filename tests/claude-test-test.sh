@@ -27,6 +27,8 @@ export GH_LOG="$TEST_TMP/gh.log"
 export XDG_STATE_HOME="$TEST_TMP/state"
 export PATH="$STUB:$PATH"
 export GIT_CONFIG_NOSYSTEM=1
+# The guard reads where the session started; set only where a test says so.
+unset CLAUDE_PROJECT_DIR
 
 # gh stub: `gh api [options] <path>` prints the fixture named after the
 # path; a .exit file next to it makes the call fail with that code and the
@@ -290,6 +292,26 @@ allowed guard "$heredoc" "allows a heredoc whose body names a runner"
 denied guard "DB=mysql claude-test rspec" "refuses VAR=value in front of claude-test"
 assert_contains "$LAST" "after claude-test" "and says to put it after claude-test"
 
+# A session started in a scratch directory (a test harness starts Claude Code
+# there) runs its tests as it likes; a session started anywhere else is held
+# to claude-test wherever its commands cd, and the records stay out of reach.
+export CLAUDE_PROJECT_DIR=/tmp/harness-scratch/project
+allowed guard "make test" "a session started in a temp directory runs tests as it likes"
+allowed guard "python3 -m unittest discover -s tests" "with any runner"
+denied guard "ls .git/claude-test/records" "but still can't touch the records"
+denied guard "claude-test ack https://github.com/acme/widgets/actions/runs/9/job/31 why" "or acknowledge a check"
+export CLAUDE_PROJECT_DIR=/tmp
+allowed guard "make test" "the temp directory itself counts"
+export CLAUDE_PROJECT_DIR=/var/folders/xy/abc/T/run.1/project
+allowed guard "bundle exec rspec" "so does the per-user temp directory"
+export CLAUDE_PROJECT_DIR=/opt/widgets
+denied guard "make test" "a session started anywhere else is held to claude-test"
+denied guard "make test" "even when its command runs in a temp directory" "/tmp"
+CLAUDE_PROJECT_DIR="$(cd /tmp && pwd -P)foo/widgets"
+export CLAUDE_PROJECT_DIR
+denied guard "make test" "and a folder whose name only starts like the temp directory isn't one"
+unset CLAUDE_PROJECT_DIR
+
 section "acknowledgements are the maintainer's"
 
 url="https://github.com/acme/widgets/actions/runs/9/job/31"
@@ -462,6 +484,9 @@ cd "$REPO"
 "$CT" sh -c 'exit 3' 2>/dev/null || true
 denied forward "gh pr merge 5" "a failed local test run stops a merge"
 assert_contains "$LAST" "local test run failed" "naming the local run"
+export CLAUDE_PROJECT_DIR=/tmp/harness-scratch/project
+denied forward "gh pr merge 5" "in a session started in a temp directory too"
+unset CLAUDE_PROJECT_DIR
 rm -rf "$(git rev-parse --git-common-dir)/claude-test"
 
 git switch -q main
