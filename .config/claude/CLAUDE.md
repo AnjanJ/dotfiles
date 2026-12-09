@@ -19,7 +19,7 @@ This rule has no exceptions. It outranks deadlines, approvals already given, and
 
 Search first when a task touches an earlier decision, a past bug, or anything already tried. Skip this for self-contained work.
 
-- Rules and decisions: load `mempalace_search` with ToolSearch and use a short topic query with the project's `wing` and `room: "general"`, where the old notes live. Leave `room` off to search conversations. `mempalace_list_wings` names the wings; RED's is `rails_error_dashboard`.
+- Rules and decisions: load `mempalace_search` with ToolSearch and use a short topic query with the project's `wing` and `room: "general"`, where the old notes live. Leave `room` off to search conversations. Pass `limit: 3` and `max_distance: 0.65` on every search: right answers came back at 0.29 to 0.63, and hits for questions with no note at 0.62 to 0.90 (measured 2026-12-09). An empty result means nothing close; rephrase once in the words a note would use before concluding there is none. `mempalace_list_wings` names the wings; RED's is `rails_error_dashboard`.
 - Exact word or error string: `sqlite3 -readonly ~/.mempalace/palace/chroma.sqlite3 "select string_value from embedding_metadata where key='chroma:document' and string_value like '%<word>%' limit 5"`. Semantic search misses details deep inside a note.
 - Only RED's sessions are mined as they end (a SessionEnd hook in its local settings). dotfiles and shipkit were last mined 2026-12-09, everything else 2026-11-01, and nothing is scheduled, so a miss there says nothing about recent work. Check `git log` and the repo as well.
 - Before committing in a repo, search that wing's `general` room for `commit rules`. Some repos have rules about what stays out of git.
