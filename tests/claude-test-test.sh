@@ -240,6 +240,11 @@ for cmd in \
     "X=1 bundle exec rspec" \
     "bin/rails test" \
     "python3 -m pytest -q" \
+    "python3 -m unittest discover -s tests" \
+    "python3 -I -m unittest" \
+    "python3 -B -W ignore -m pytest -q" \
+    "python3 -X dev -Im pytest" \
+    "python3.12 -mpytest" \
     "go test ./..." \
     "npm test" \
     "npm run test:unit" \
@@ -284,7 +289,12 @@ for cmd in \
     "make build" \
     "make -n test" \
     "ruby -c test/models/user_test.rb" \
-    "ruby script/seed.rb"; do
+    "ruby script/seed.rb" \
+    "python3 -c 'import unittest'" \
+    "python3 -I scripts/report.py" \
+    "python3 -m pip install pytest" \
+    "python3 -W ignore -m http.server" \
+    "python3 -m unittest --help"; do
     allowed guard "$cmd" "allows: $cmd"
 done
 heredoc=$(printf "cat > notes.md <<'EOF'\nbundle exec rspec\nEOF\necho done")

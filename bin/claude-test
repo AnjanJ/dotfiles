@@ -360,6 +360,33 @@ SCRIPT_RUNNERS = (
 EXEMPT_ARGS = {"--version", "--help", "-h", "--dry-run", "--collect-only", "--co", "--init"}
 
 
+def _python_module(words, i):
+    """(module, index past it) for `python [options] -m <module> ...` with words
+    from index i on, or (None, i). Interpreter options may come first, and
+    short ones cluster as python allows: -I, -B, -W ignore, -X dev, -Im pytest.
+    A -c command or a script runs no module."""
+    n = len(words)
+    while i < n and words[i].startswith("-") and words[i] != "-":
+        w = words[i]
+        if w.startswith("--"):
+            i += 2 if w == "--check-hash-based-pycs" else 1
+            continue
+        for j in range(1, len(w)):
+            c = w[j]
+            if c in "mWX":
+                value = w[j + 1:]
+                if not value:
+                    i += 1
+                    value = words[i] if i < n else None
+                if c == "m":
+                    return value, i + 1
+                break
+            if c == "c":
+                return None, i
+        i += 1
+    return None, i
+
+
 def find_runner(words, depth=0):
     """What test runner `words` starts, if any.
 
@@ -408,8 +435,9 @@ def find_runner(words, depth=0):
     runner = None
     args = k + 1
     if b in ("python", "python3") or re.match(r"^python3\.\d+$", b):
-        if nxt == "-m" and k + 2 < n and words[k + 2] == "pytest":
-            runner, args = "pytest", k + 3
+        module, args = _python_module(words, k + 1)
+        if module in ("pytest", "unittest"):
+            runner = module
     elif b in ("rspec", "pytest", "jest", "vitest"):
         runner = b
     elif b == "rails" and nxt and (nxt == "test" or nxt.startswith("test:")):
