@@ -8,8 +8,9 @@
     claude-test hook guard         PreToolUse hook: refuse a test runner that
                                    isn't run through claude-test
     claude-test hook forward       PreToolUse hook: refuse a merge, release,
-                                   publish, dispatch or push to the default
-                                   branch while a test fails here or in CI
+                                   publish, deploy, dispatch or push to the
+                                   default branch while a test fails here or
+                                   in CI (also inside bash -c and eval)
 
 Records live in the repository's git directory (<git-common-dir>/claude-test/),
 so every worktree of a repository shares them. A failure clears only when the
@@ -1026,7 +1027,22 @@ def _cd_target(words, cwd):
     return None
 
 
-def find_forward_actions(command, cwd):
+SHELLS = ("bash", "sh", "zsh", "dash")
+DEPLOY_SUBCOMMANDS = {"kamal": ("deploy", "redeploy", "rollback")}
+
+
+def _shell_script(w):
+    """The script of `bash [options] -c '<script>' ...`, or None."""
+    j = 1
+    while j < len(w) and w[j].startswith("-"):
+        opt = w[j]
+        if opt == "-c" or (not opt.startswith("--") and "c" in opt[1:]):  # -c, -lc, -ec
+            return w[j + 1] if j + 1 < len(w) else None
+        j += 2 if opt in ("--rcfile", "--init-file", "-o", "-O") else 1
+    return None
+
+
+def find_forward_actions(command, cwd, depth=0):
     """Each forward action in the line: (description, cwd it runs in, simple command)."""
     actions = []
     here = cwd
@@ -1040,6 +1056,15 @@ def find_forward_actions(command, cwd):
             continue
         w = words[k:]
         b = _base(w[0])
+        if b in SHELLS or b == "eval":
+            # A step run by an inner shell is still a step: bash -c 'git push origin main'.
+            script = _shell_script(w) if b in SHELLS else " ".join(w[1:])
+            if script and depth < 2:
+                actions += find_forward_actions(script, here, depth + 1)
+            continue
+        if b in DEPLOY_SUBCOMMANDS and len(w) > 1 and w[1] in DEPLOY_SUBCOMMANDS[b]:
+            actions.append({"kind": "deploy", "cwd": here, "why": " ".join(w[:2])})
+            continue
         if b == "git":
             directory, sub = _git_global(w)
             run_in = _resolve(here, directory) if directory else here
@@ -1092,6 +1117,8 @@ def find_forward_actions(command, cwd):
         elif (b == "gem" and len(w) > 1 and w[1] == "push") or (
             b in ("npm", "yarn", "pnpm") and len(w) > 1 and w[1] == "publish"
         ) or (b == "cargo" and len(w) > 1 and w[1] == "publish") or (
+            b == "mix" and len(w) > 1 and w[1] == "hex.publish"
+        ) or (
             b == "rake" and len(w) > 1 and (w[1] == "release" or w[1].startswith("release:"))
         ):
             actions.append({"kind": "publish", "cwd": here, "why": " ".join(w[:2])})
@@ -1120,7 +1147,7 @@ def run_gate(actions):
 def _check_action_ci(gate, action, cwd, records):
     """CI checks for one forward action; raises GateError when it can't check."""
     kind = action["kind"]
-    if kind in ("git-push", "git-merge", "publish"):
+    if kind in ("git-push", "git-merge", "publish", "deploy"):
         repo = repo_of(cwd)
         if not repo:
             raise GateError("%s: can't tell which GitHub repository %s belongs to" % (action["why"], cwd))

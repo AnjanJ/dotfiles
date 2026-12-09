@@ -310,7 +310,11 @@ for cmd in \
     "gh run list" \
     "gh api repos/acme/widgets/pulls/5/merge" \
     "gh api repos/acme/widgets/git/refs -f ref=refs/heads/feature -f sha=$FEATURE" \
-    "git merge main"; do
+    "git merge main" \
+    "bash -c 'git status && git push origin feature'" \
+    "eval echo deploy" \
+    "kamal app logs" \
+    "mix hex.build"; do
     allowed forward "$cmd" "allows: $cmd"
 done
 
@@ -354,7 +358,15 @@ for cmd in \
     "git push --tags" \
     "git push origin v1" \
     "git push origin main" \
-    "env GIT_TRACE=0 git push origin HEAD:refs/heads/main"; do
+    "env GIT_TRACE=0 git push origin HEAD:refs/heads/main" \
+    "bash -c 'git push origin main'" \
+    "bash -lc 'git push origin main'" \
+    "nohup sh -c \"git fetch && git push origin main\"" \
+    "eval git push origin main" \
+    "bin/kamal deploy" \
+    "bundle exec kamal deploy -d production" \
+    "kamal rollback 4f2a" \
+    "mix hex.publish --yes"; do
     denied forward "$cmd" "a red main stops: $cmd"
     assert_contains "$LAST" "publish is failure" "because main's check is red: $cmd"
 done
