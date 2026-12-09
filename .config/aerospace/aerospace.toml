@@ -479,11 +479,6 @@ run = 'layout floating'
 # A second rule here would never fire -- only the FIRST matching
 # [[on-window-detected]] block runs.
 
-# Raycast
-[[on-window-detected]]
-if.app-id = 'com.raycast.macos'
-run = 'layout floating'
-
 # Additional auto-float rules (Added: 2025-11-23)
 # Software Update
 [[on-window-detected]]
