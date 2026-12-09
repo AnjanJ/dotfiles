@@ -286,6 +286,16 @@ def strip_wrappers(words):
             k += 1
             while k < n and words[k].startswith("-"):
                 k += 1
+        elif b == "xcrun":
+            k += 1
+            while k < n and words[k].startswith("-"):
+                k += 2 if words[k] in ("--sdk", "-sdk", "--toolchain", "-toolchain") else 1
+        elif b == "xargs":
+            # `xargs git push origin` runs git with arguments from stdin; what
+            # it runs is the command after xargs's own options.
+            k += 1
+            while k < n and words[k].startswith("-"):
+                k += 2 if words[k] in ("-I", "-L", "-n", "-P", "-s", "-E", "-d", "-a") else 1
         else:
             return k, assignments_end
     return None, assignments_end
@@ -362,6 +372,18 @@ def find_runner(words, depth=0):
         runner, args = "cargo " + nxt, k + 2
     elif b == "mix" and nxt == "test":
         runner, args = "mix test", k + 2
+    elif b == "swift" and nxt == "test":
+        runner, args = "swift test", k + 2
+    elif b == "xcodebuild" and any(w in ("test", "test-without-building") for w in words[k + 1:]):
+        # The action can sit anywhere among xcodebuild's options.
+        runner, args = "xcodebuild test", k + 1
+    elif b in ("make", "gmake") and "test" in words[k + 1:] and not any(
+        w in ("-n", "--just-print", "--dry-run", "--recon", "-q", "--question") for w in words[k + 1:]
+    ):
+        runner, args = "make test", k + 1
+    elif b == "ruby" and "-c" not in words[k + 1:] and any(re.search(r"_test\.rb$", w) for w in words[k + 1:]):
+        # Minitest files run straight through ruby: ruby -Itest test/x_test.rb
+        runner, args = "ruby", k + 1
     elif b in ("npm", "yarn", "pnpm", "bun") and nxt in ("test", "t"):
         runner, args = b + " test", k + 2
     elif b in ("npm", "yarn", "pnpm") and nxt == "run" and k + 2 < n and (
@@ -388,7 +410,7 @@ FLAG_OPTIONS = {
     "--color", "--no-color", "--force-color", "-v", "--verbose", "-q", "--quiet",
     "--fail-fast", "-x", "--profile", "-b", "--backtrace", "--warnings", "-w",
 }
-FULL_POSITIONALS = {"go test": {"./..."}, "bin/pre-release-test": {"all"}}
+FULL_POSITIONALS = {"go test": {"./..."}, "bin/pre-release-test": {"all"}, "make test": {"test"}}
 
 
 def is_full_suite(runner, args):

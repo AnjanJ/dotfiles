@@ -176,6 +176,20 @@ rc=0
 "$CT" status >/dev/null || rc=$?
 assert_eq "$rc" 0 "the same environment passing clears it"
 
+cat >"$STUB/make" <<'STUB'
+#!/usr/bin/env bash
+exit "$(cat "$TEST_TMP/make.exit" 2>/dev/null || echo 0)"
+STUB
+chmod +x "$STUB/make"
+echo 2 >"$TEST_TMP/make.exit"
+"$CT" make -j4 test >/dev/null 2>&1 || true
+echo 0 >"$TEST_TMP/make.exit"
+"$CT" make test >/dev/null 2>&1
+rc=0
+"$CT" status >/dev/null || rc=$?
+assert_eq "$rc" 0 "a plain make test passing clears a narrower make test failure"
+rm -f "$STUB/make"
+
 mkdir -p "$TEST_TMP/norepo"
 cd "$TEST_TMP/norepo"
 rc=0
@@ -205,7 +219,16 @@ for cmd in \
     'bash -c "bundle exec rspec"' \
     "echo \$(bundle exec rspec)" \
     "taskpolicy -c background bundle exec rspec --seed 1" \
-    "timeout 60 pytest"; do
+    "timeout 60 pytest" \
+    "swift test" \
+    "swift test --filter ParserTests" \
+    "xcodebuild test -scheme App" \
+    "xcodebuild -scheme App -destination 'platform=macOS' test" \
+    "xcrun --sdk macosx xcodebuild test-without-building -scheme App" \
+    "make test" \
+    "make -C app test" \
+    "ruby -Itest test/models/user_test.rb" \
+    "ls spec | xargs -n 1 rspec"; do
     denied guard "$cmd" "refuses: $cmd"
 done
 assert_contains "$LAST" "claude-test" "the refusal says to run it through claude-test"
@@ -222,7 +245,13 @@ for cmd in \
     "rspec --version" \
     "# bundle exec rspec" \
     "rg 'go test' ." \
-    "ls spec"; do
+    "ls spec" \
+    "swift build" \
+    "xcodebuild -list" \
+    "make build" \
+    "make -n test" \
+    "ruby -c test/models/user_test.rb" \
+    "ruby script/seed.rb"; do
     allowed guard "$cmd" "allows: $cmd"
 done
 heredoc=$(printf "cat > notes.md <<'EOF'\nbundle exec rspec\nEOF\necho done")
