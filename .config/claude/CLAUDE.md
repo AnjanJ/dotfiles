@@ -19,7 +19,7 @@ Search first when a task touches an earlier decision, a past bug, or anything al
 
 - Rules and decisions: load `mempalace_search` with ToolSearch and use a short topic query with the project's `wing` and `room: "general"`, where the old notes live. Leave `room` off to search conversations. `mempalace_list_wings` names the wings; RED's is `rails_error_dashboard`.
 - Exact word or error string: `sqlite3 -readonly ~/.mempalace/palace/chroma.sqlite3 "select string_value from embedding_metadata where key='chroma:document' and string_value like '%<word>%' limit 5"`. Semantic search misses details deep inside a note.
-- MemPalace was last mined 2026-11-01 and nothing is scheduled, so a miss says nothing about recent work. Check `git log` and the repo as well.
+- Only RED's sessions are mined as they end (a SessionEnd hook in its local settings). Everything else was last mined 2026-11-01 and nothing is scheduled, so a miss there says nothing about recent work. Check `git log` and the repo as well.
 - Before committing in a repo, search that wing's `general` room for `commit rules`. Some repos have rules about what stays out of git.
 - Asked to remember something: `mempalace_add_drawer` in the project's wing, room `general`.
 
