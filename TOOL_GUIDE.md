@@ -68,7 +68,7 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 **Tips**: Config is a template at `themes/_templates/starship.toml.tpl`; the palette is rendered per theme and read via `$STARSHIP_CONFIG`.
 
 ### Zsh Configuration
-**What**: Your shell is zsh with 150+ aliases across 4 config files.
+**What**: Your shell is zsh, with its aliases and functions spread over the `.zshrc*` files.
 **When**: Always loaded. Use `alias-list` to see what's available.
 
 **Key environment variables**:
@@ -148,15 +148,15 @@ Everything installed by your dotfiles — what it does, when to use it, and how 
 - All five themes' Neovim plugins are installed and only the active one is loaded, so `dotfiles theme` switches Neovim without a download
 
 ### VS Code (GUI IDE)
-**What**: Microsoft's editor with 110 extensions installed.
+**What**: Microsoft's editor; its extensions are the `vscode` lines of the Brewfile.
 **When**: Complex debugging, Flutter/Dart development, pair programming, or when you want a full GUI IDE.
 **Key extensions**:
-- GitHub Copilot + Chat for AI assistance
-- GitLens for deep git history
-- Ruby LSP + Solargraph for Ruby intelligence
-- SQLTools for inline database queries
-- Docker integration
-- 9 theme extensions (Tokyo Night, Aura, Kanagawa, GitHub, Material)
+- Claude Code
+- Ruby LSP and Sorbet (Shopify's Ruby pack), ElixirLS and Phoenix, Dart and Flutter, Python and Pylance, rust-analyzer
+- GitLens, GitHub Pull Requests and GitHub Actions
+- Error Lens, Code Spell Checker, Prettier, ESLint, Tailwind CSS
+- Rainbow CSV and Markdown Preview Enhanced
+- Themes: Catppuccin, Aura, Tokyo Night and Flexoki Light, with the Material icon theme
 
 **Tips**: Extensions are managed in your Brewfile — `brew bundle install` restores them all. Settings work like Zed's: edit `.config/vscode/settings.base.json`, never the generated `settings.json` beside it.
 
@@ -248,7 +248,7 @@ findd              # Original find if you need it
 
 ### bat (`cat` replacement)
 **What**: `cat` with syntax highlighting, line numbers, and git integration.
-**When**: Viewing file contents. Also used as the `$PAGER`.
+**When**: Viewing file contents. `$PAGER` stays `less`; git output goes through delta.
 **Usage**:
 ```bash
 cat app/models/user.rb   # Syntax-highlighted output
@@ -291,17 +291,6 @@ la                # Long listing including hidden files
 tree              # eza tree view with icons
 lss               # Original ls
 ```
-
-### yazi (Terminal File Manager)
-**What**: Blazing-fast terminal file manager written in Rust.
-**When**: When you need to browse, preview, and manage files visually in the terminal — like a TUI version of Finder.
-**Usage**:
-```bash
-yazi              # Opens file manager in current directory
-yazi ~/projects   # Opens in specific directory
-```
-**Key features**: Image previews, syntax-highlighted file previews, bulk rename, tab support, vim keybindings.
-**Tips**: Press `q` to quit and cd to the directory you were browsing (if configured).
 
 ### tree
 **What**: Directory tree viewer (via eza's tree mode).
@@ -390,15 +379,10 @@ gh run view               # View specific run details
 
 **Tips**: Press `?` in any panel to see available keybindings. Press `x` for context menu.
 
-### gitui (Alternative Git TUI)
-**What**: Rust-based git TUI, faster than lazygit on very large repos.
-**When**: If lazygit feels slow on a massive repo, or if you prefer gitui's keyboard-driven style.
-**Usage**: `gitui`
-
 ### delta (Git Diff Viewer)
-**What**: Syntax-highlighted, side-by-side git diffs.
+**What**: Syntax-highlighted git diffs, in one column (`side-by-side = false` in `.gitconfig`; set it to `true` for a split view).
 **When**: Always active — configured as your git pager. Every `git diff`, `git log -p`, and lazygit diff uses delta.
-**Key features**: Line-by-line change highlighting, side-by-side view, syntax highlighting matching your colorscheme.
+**Key features**: Line-by-line change highlighting, syntax highlighting matching your colorscheme, a side-by-side view when you turn it on.
 
 ---
 
@@ -472,7 +456,7 @@ zc                # Close tab
 
 ## 7. Database Tools
 
-### PostgreSQL 14
+### PostgreSQL 16
 **What**: Your primary relational database. Runs as a Homebrew service.
 **When**: Rails/Phoenix development (default database).
 **Management**:
@@ -562,30 +546,9 @@ docker-nuke       # docker system prune -a --volumes: removes every unused image
 
 ## 9. Cloud & Deployment
 
-### Fly.io CLI (`flyctl`)
-**What**: Deploy and manage apps on Fly.io.
-**When**: Deploying Rails/Phoenix apps to Fly.io.
-**Usage**: `fly deploy`, `fly status`, `fly logs`, `fly ssh console`
-
-### Heroku CLI
-**What**: Manage Heroku apps from terminal.
-**When**: Heroku-hosted projects.
-**Aliases**:
-```bash
-h                 # heroku
-hl                # heroku logs --tail
-hc                # heroku run rails console
-hm                # heroku run rake db:migrate
-```
-
 ### Render CLI
 **What**: Manage Render deployments.
 **When**: Projects deployed on Render.
-
-### Cloudflare Tunnel (`cloudflared`)
-**What**: Expose local services to the internet securely via Cloudflare.
-**When**: Sharing a local dev server, testing webhooks, demoing to clients.
-**Usage**: `cloudflared tunnel --url http://localhost:3000`
 
 ### Supabase CLI
 **What**: Manage Supabase projects (Postgres + Auth + Storage + Realtime).
@@ -595,17 +558,6 @@ hm                # heroku run rake db:migrate
 ---
 
 ## 10. API & HTTP Tools
-
-### Bruno (API Client)
-**What**: Git-friendly Postman alternative. Stores collections as `.bru` files.
-**When**: Testing APIs, documenting endpoints, sharing API collections with your team via git.
-**Key features**:
-- Offline-first — no account required
-- Collections stored as plain text in your project repo
-- Environment variables, scripting, assertions
-- Import Postman collections
-
-**Tips**: Create an `api-collections/` folder in your Rails project. Commit `.bru` files alongside code.
 
 ### HTTPie
 **What**: Ergonomic HTTP client with intuitive syntax.
@@ -620,10 +572,6 @@ http -a user:pass GET localhost:3000/api/admin         # Basic auth
 http localhost:3000/api/users Authorization:"Bearer token123"  # Bearer token
 ```
 **Tips**: HTTPie auto-detects JSON. Key=value becomes JSON body. Key==value becomes query parameter.
-
-### Requestly
-**What**: HTTP interceptor and API debugging proxy.
-**When**: Debugging API calls, mocking responses, testing error scenarios, redirect rules.
 
 ---
 
@@ -640,7 +588,7 @@ mise ls                  # List installed versions
 mise outdated            # Check for updates
 mise upgrade             # Upgrade all tools
 ```
-**Config**: `~/.config/mise/config.toml` sets global defaults (all "latest").
+**Config**: `~/.config/mise/config.toml` sets global defaults: "latest" for each language, and `java = "temurin-17"`, the JDK Flutter's Android tools need. Zig comes from Homebrew, not mise.
 **Tips**: Mise is activated in your `.zshrc`. It's faster than asdf (no shims). `delgems <ruby-version>` wipes every gem under mise's install of that Ruby (asks you to type `yes` first); `killspring` kills stray Rails Spring processes.
 
 ### Direnv
@@ -905,11 +853,6 @@ pandoc input.html -o output.md                         # HTML to Markdown
 
 ## 16. macOS Productivity
 
-### Raycast (Launcher)
-**What**: Spotlight replacement with extensions, clipboard history, snippets, window management.
-**When**: Launching apps, quick calculations, clipboard history, emoji picker, snippets.
-**Tips**: Extensive extension ecosystem. Search "Raycast Store" for integrations.
-
 ### TextSniper (OCR)
 **What**: Extract text from any screen region via OCR.
 **When**: Copying text from images, screenshots, videos, or non-selectable UI elements.
@@ -952,12 +895,6 @@ pandoc input.html -o output.md                         # HTML to Markdown
 | **Signal** | Privacy-focused messaging |
 | **Zoom** | Video meetings |
 
-### Terminal messaging (steipete tools)
-```bash
-imsg "Hey!" +1234567890   # Send iMessage from terminal
-wacli                      # WhatsApp CLI
-```
-
 ---
 
 ## 18. Security & Privacy
@@ -984,10 +921,6 @@ op read "op://vault/item/field"                # Read secret in scripts
 **What**: Another password manager.
 **When**: Secondary/work password management.
 
-### Okta Verify
-**What**: SSO authentication for work.
-**When**: Work single sign-on.
-
 ### Tailscale
 **What**: Zero-config mesh VPN.
 **When**: Accessing home/work machines remotely, connecting personal devices securely.
@@ -996,7 +929,7 @@ op read "op://vault/item/field"                # Read secret in scripts
 
 ## 19. AI & Assistant Tools
 
-The shell-native AI stack is layered: **`llm`** is the daily-driver client, **`ollama`** is the local runtime that backs it, **`llama.cpp`** is the inference engine inside Ollama. See README's "🤖 AI-Augmented Shell" for the full picture.
+The shell-native AI stack is layered: **`llm`** is the daily-driver client, **`ollama`** is the local runtime that backs it, **`llama.cpp`** is the inference engine inside Ollama. See [docs/AI_TOOLS.md](docs/AI_TOOLS.md) for the full picture.
 
 ### llm (Simon Willison) — daily-driver pipe
 **What**: Pipe stdin through any LLM (local or hosted), get text back. Plugin-based.
@@ -1049,10 +982,6 @@ ghce "git rebase --interactive HEAD~5"
 **What**: OpenAI's coding agent that runs in your terminal.
 **When**: A second opinion from a different model on a change or a bug.
 
-### Perplexity (Mac App Store)
-**What**: AI-powered search engine.
-**When**: Research questions that need sourced/cited answers.
-
 ---
 
 ## 20. Browsers
@@ -1094,16 +1023,12 @@ These are specialized tools you might forget about:
 | `notesmd-cli` | Manage Obsidian vaults from terminal (the community CLI, formerly `obsidian-cli`) | Batch operations on notes |
 | `peekaboo` | Screenshots + AI vision analysis | Analyzing UI screenshots |
 | `summarize` | Summarize any URL | Quick article summaries |
-| `sag` | ElevenLabs text-to-speech | Generate speech from text |
-| `songsee` | Audio visualization | Visualize audio files |
 | `gifgrep` | Search through GIFs | Finding specific GIFs |
-| `goplaces` | Google Places API | Location lookups |
 | `remindctl` | Apple Reminders from terminal | Quick reminders without opening app |
 | `shellcheck` | Bash script linter | Lint your shell scripts before committing |
 | `actionlint` | GitHub Actions workflow checker | Before pushing a change to `.github/workflows/` |
 | `zizmor` | GitHub Actions security audit | Same moment: injection, over-broad permissions, unpinned actions |
 | `updatebrew` | `brew update && brew upgrade && brew cleanup` | Manual Homebrew refresh outside `dotfiles update` |
-| `criterion` | Benchmarking library | Performance testing |
 | `poppler` | PDF rendering library | Used by other tools for PDF support |
 
 ---
@@ -1127,4 +1052,4 @@ help <command>        # tldr examples for any command
 
 ---
 
-*This guide covers 325+ packages across your dotfiles. Run `dotfiles health` to verify everything is installed. Run `dotfiles update` to keep everything current.*
+*The Brewfile is the list of what's installed, and [docs/PACKAGE_CATALOG.md](docs/PACKAGE_CATALOG.md) describes every entry. Run `dotfiles health` to verify everything is installed. Run `dotfiles update` to keep everything current.*
