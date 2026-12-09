@@ -7,8 +7,8 @@ on:
     branches: [main]
 
 # A newer push to the same branch or PR cancels the run it replaces: the
-# tests matrix is one macOS job per suite, billed at ten times Linux
-# minutes, and the newer commit is tested anyway.
+# tests matrix runs on macOS, billed at ten times Linux minutes, and the
+# newer commit is tested anyway.
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
@@ -104,33 +104,47 @@ jobs:
             bash scripts/git-hooks/private-words range "origin/$BASE_REF" HEAD
 
   # The suite list is discovered from tests/*-test.sh so a new suite is
-  # covered the moment it exists; nothing here to keep in step.
+  # covered the moment it exists; nothing here to keep in step. Suites are
+  # dealt round-robin, by name, into SUITE_GROUPS macOS jobs. One job per suite
+  # (about 55 a push) kept losing jobs to "not acquired by Runner of type
+  # hosted" when macOS arm64 runners were short (four pushes, 2026-12-04 to
+  # 12-09), and each job paid its own checkout and bash install for about
+  # 20 s of tests. A group runs its suites with tests/run, which goes on past
+  # a failing suite and names every failure at the end of the log.
   discover:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      suites: ${{ steps.list.outputs.suites }}
+      groups: ${{ steps.list.outputs.groups }}
+    env:
+      SUITE_GROUPS: 6
     steps:
       - uses: actions/checkout@v4
       - id: list
         run: |
-          suites=$(ls tests/*-test.sh \
-            | sed -E 's|^tests/||; s|-test\.sh$||' \
-            | grep -vx base \
-            | jq -R . | jq -sc .)
-          echo "suites=$suites" >> "$GITHUB_OUTPUT"
-          echo "Discovered: $suites"
+          names=$(printf '%s\n' tests/*-test.sh | sed -E 's|^tests/||; s|-test\.sh$||' | grep -vx base)
+          # The names reach a shell in the tests job; refuse anything but a plain name.
+          if bad=$(printf '%s\n' "$names" | grep -vE '^[a-z0-9-]+$'); then
+            echo "::error::suite file names must match [a-z0-9-]+: $bad"
+            exit 1
+          fi
+          groups=$(printf '%s\n' "$names" | jq -R . | jq -sc --argjson n "$SUITE_GROUPS" '
+            [to_entries | group_by(.key % $n)[]
+             | {id: (.[0].key % $n + 1), suites: (map(.value) | join(" "))}]')
+          echo "groups=$groups" >> "$GITHUB_OUTPUT"
+          echo "Discovered: $groups"
 
   tests:
     needs: discover
+    name: tests ${{ matrix.group.id }} (${{ matrix.group.suites }})
     runs-on: macos-latest
-    # A suite takes a few minutes with the bash install; a hang should not
-    # hold a runner for GitHub's six-hour default.
+    # A group took 56 to 79 s with the bash install in its first runs; a hang
+    # should not hold a runner for GitHub's six-hour default.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJson(needs.discover.outputs.suites) }}
+        group: ${{ fromJson(needs.discover.outputs.groups) }}
     steps:
       - uses: actions/checkout@v4
       - name: Install bash 5.x
@@ -139,8 +153,13 @@ jobs:
         # bash 4+ features. Brew installs bash 5+ at /opt/homebrew/bin which
         # we then call explicitly below.
         run: brew install bash
-      - name: Run ${{ matrix.suite }} suite
-        run: /opt/homebrew/bin/bash tests/run ${{ matrix.suite }}
+      - name: Run suites
+        env:
+          SUITES: ${{ matrix.group.suites }}
+        # One argument per suite.
+        run: |
+          read -ra suites <<<"$SUITES"
+          /opt/homebrew/bin/bash tests/run "${suites[@]}"
 
   # The real install.sh, under stock /bin/bash 3.2, into a fresh HOME with
   # only the core package group. Slow and stateful, so it is its own job
