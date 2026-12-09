@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# doc: Claude shims — the git and gh in bin/claude-shims hand every call that can't move a repository forward straight to the real binary, ask claude-test gate about pushes, merges, releases, dispatches and API writes (also from scripts, xargs and find -exec), and refuse when the gate refuses, fails or is missing
+# ============================================
+# CLAUDE SHIMS SUITE — bin/claude-shim, bin/claude-shims/{git,gh}
+# ============================================
+# A fake checkout holds the real shim and its links, and a stand-in
+# claude-test whose answer is a file. Stand-in git and gh log their
+# arguments, one per line, so a test can tell what reached them. The gate's
+# own rules are tested in claude-test-test.sh, end to end included.
+# ============================================
+set -euo pipefail
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
+
+CO="$TEST_TMP/checkout"
+SHIMS="$CO/bin/claude-shims"
+REAL="$TEST_TMP/real-bin"
+mkdir -p "$SHIMS" "$REAL"
+cp "$ROOT/bin/claude-shim" "$CO/bin/claude-shim"
+ln -s ../claude-shim "$SHIMS/git"
+ln -s ../claude-shim "$SHIMS/gh"
+export GATE_LOG="$TEST_TMP/gate.log" REAL_LOG="$TEST_TMP/real.log" GATE_RC_FILE="$TEST_TMP/gate.rc"
+
+cat >"$CO/bin/claude-test" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$GATE_LOG"
+exit "$(cat "$GATE_RC_FILE" 2>/dev/null || echo 0)"
+STUB
+chmod +x "$CO/bin/claude-test"
+for n in git gh; do
+    cat >"$REAL/$n" <<STUB
+#!/usr/bin/env bash
+{ printf '$n'; for a in "\$@"; do printf ' [%s]' "\$a"; done; echo; } >>"\$REAL_LOG"
+STUB
+    chmod +x "$REAL/$n"
+done
+
+gate_says() { echo "$1" >"$GATE_RC_FILE"; }
+fresh() { rm -f "$GATE_LOG" "$REAL_LOG"; }
+shimmed() { # command... : run with the shims first, then the stand-ins
+    PATH="$SHIMS:$REAL:$PATH" "$@"
+}
+real_log() { cat "$REAL_LOG" 2>/dev/null || true; }
+gate_log() { cat "$GATE_LOG" 2>/dev/null || true; }
+
+section "calls that move nothing go straight through"
+
+gate_says 1 # a refusing gate proves these never ask it
+for call in "status" "-C /tmp log --oneline" "fetch origin" "commit -m wip" "--no-pager diff" "-c core.pager=cat show"; do
+    fresh
+    # shellcheck disable=SC2086 # one word per argument, on purpose
+    shimmed git $call
+    assert_eq "$(gate_log)" "" "git $call never asks the gate"
+done
+fresh
+shimmed git commit -m "two words"
+assert_eq "$(real_log)" "git [commit] [-m] [two words]" "arguments reach the real git unchanged"
+for call in "pr view 5" "pr checks 5" "release list" "workflow list" "api repos/acme/widgets" "api --paginate repos/acme/widgets/pulls"; do
+    fresh
+    # shellcheck disable=SC2086
+    shimmed gh $call
+    assert_eq "$(gate_log)" "" "gh $call never asks the gate"
+done
+assert_eq "$(real_log)" "gh [api] [--paginate] [repos/acme/widgets/pulls]" "and they reach the real gh"
+
+section "forward steps ask the gate"
+
+gate_says 0
+check_gated() { # label command...
+    local label=$1
+    shift
+    fresh
+    shimmed "$@"
+    assert_eq "$(gate_log)" "gate -- $*" "$label asks the gate"
+    assert_eq "$(real_log)" "$1$(printf ' [%s]' "${@:2}")" "and runs once it agrees"
+}
+check_gated "git push" git push origin main
+check_gated "git push after -c" git -c push.default=simple push
+check_gated "git push after -C" git -C /tmp push origin main
+check_gated "git merge after --no-pager" git --no-pager merge topic
+check_gated "gh pr merge" gh pr merge 5 --merge
+check_gated "gh release create" gh release create v1.0.0
+check_gated "gh release upload" gh release upload v1.0.0 a.tgz
+check_gated "gh workflow run" gh workflow run ci.yml
+check_gated "gh api -X PUT" gh api -X PUT repos/acme/widgets/pulls/5/merge
+check_gated "gh api --method=POST" gh api --method=POST repos/acme/widgets/dispatches
+check_gated "gh api -f" gh api repos/acme/widgets/releases -f tag_name=v1
+
+section "a refusal stops the call"
+
+for rc in 1 2; do
+    gate_says "$rc"
+    fresh
+    status=0
+    err=$(shimmed git push origin main 2>&1) || status=$?
+    assert_eq "$status" 1 "gate exit $rc: the shim exits 1"
+    assert_eq "$(real_log)" "" "gate exit $rc: the real git never runs"
+    assert_contains "$err" "not running \`git push origin main\`" "gate exit $rc: and it says what it didn't run"
+done
+fresh
+status=0
+shimmed gh pr merge 5 >/dev/null 2>&1 || status=$?
+assert_eq "$status:$(real_log)" "1:" "a refused gh pr merge never reaches gh"
+
+mv "$CO/bin/claude-test" "$TEST_TMP/claude-test.away"
+fresh
+status=0
+err=$(shimmed git push origin main 2>&1) || status=$?
+assert_eq "$status:$(real_log)" "1:" "with claude-test missing, a push is refused"
+assert_contains "$err" "fail closed" "and says it failed closed"
+fresh
+shimmed git status
+assert_eq "$(real_log)" "git [status]" "while git status still runs"
+mv "$TEST_TMP/claude-test.away" "$CO/bin/claude-test"
+
+section "scripts, xargs and find -exec"
+
+gate_says 1
+fresh
+status=0
+shimmed bash -c 'set -e; git status; git push origin main; echo after >>"$REAL_LOG"' 2>/dev/null || status=$?
+assert_eq "$status" 1 "a script's push is refused and stops a set -e script"
+assert_eq "$(real_log)" "git [status]" "after running its earlier steps, and nothing after"
+fresh
+echo main | shimmed xargs git push origin 2>/dev/null || true
+assert_eq "$(gate_log)" "gate -- git push origin main" "xargs hands the gate the argument from stdin"
+assert_eq "$(real_log)" "" "and the refused push never runs"
+fresh
+shimmed find "$TEST_TMP" -maxdepth 0 -exec git push origin main \; 2>/dev/null || true
+assert_eq "$(gate_log)" "gate -- git push origin main" "find -exec reaches the gate too"
+
+section "finding the real binary"
+
+gate_says 0
+cp -R "$CO" "$TEST_TMP/checkout2"
+fresh
+PATH="$TEST_TMP/checkout2/bin/claude-shims:$SHIMS:$REAL:$PATH" git status &
+pid=$!
+for _ in $(seq 1 50); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+done
+if kill -0 "$pid" 2>/dev/null; then
+    kill -9 "$pid"
+    fail "two shim folders on PATH do not loop" "git status was still running after 5 s"
+fi
+wait "$pid"
+assert_eq "$(real_log)" "git [status]" "two shim folders on PATH do not loop: the real git runs once"
+
+status=0
+err=$(PATH="$SHIMS:$TEST_TMP/empty" /bin/bash "$SHIMS/git" status 2>&1) || status=$?
+assert_eq "$status" 127 "with no real git on PATH the shim exits 127"
+assert_contains "$err" "no git on PATH" "and says why"
+
+status=0
+err=$(/bin/bash "$CO/bin/claude-shim" status 2>&1) || status=$?
+assert_eq "$status" 2 "run under its own name it refuses"
+
+section "bash 3.2"
+
+gate_says 0
+fresh
+PATH="$SHIMS:$REAL:$PATH" /bin/bash "$SHIMS/git" -C /tmp push origin main
+assert_eq "$(gate_log)" "gate -- git -C /tmp push origin main" "under /bin/bash the shim still finds the subcommand"
+fresh
+PATH="$SHIMS:$REAL:$PATH" /bin/bash "$SHIMS/gh" api -X PUT repos/acme/widgets/pulls/5/merge
+assert_eq "$(gate_log)" "gate -- gh api -X PUT repos/acme/widgets/pulls/5/merge" "and a gh api write"
+

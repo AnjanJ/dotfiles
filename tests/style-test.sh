@@ -23,7 +23,7 @@ code_lines_matching() {
     /usr/bin/grep -nE -- "$pattern" "$@" 2>/dev/null | /usr/bin/grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true
 }
 
-commands=(bin/dotfiles bin/dotfiles-* bin/work-* bin/repos-clone)
+commands=(bin/dotfiles bin/dotfiles-* bin/work-* bin/repos-clone bin/claude-shim)
 libraries=(bin/_work-helpers bin/_launcher-helpers scripts/*.sh)
 
 section "shebang and strict mode"

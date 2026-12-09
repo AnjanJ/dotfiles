@@ -153,7 +153,7 @@ The hub is what lets several Claude Code sessions use MemPalace at once. Without
 
 ## Testing
 
-Every push and PR runs 54 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
+Every push and PR runs 55 test suites, an end-to-end install, shellcheck, `dotfiles commands --check`, `dotfiles keys --check` and `dotfiles keys --lint` via GitHub Actions. The suites are discovered from `tests/*-test.sh`, so a new file is in CI the moment it exists:
 
 - **Shellcheck** — lints all shell scripts
 <!-- SUITES_START -->
@@ -165,6 +165,7 @@ Every push and PR runs 54 test suites, an end-to-end install, shellcheck, `dotfi
 - **Backup** (`backup`) — create, list, restore, prune cycle
 - **Claude handoff** (`claude-handoff`) — the status line records context usage per session, and the Stop hook offers a handoff prompt once at 45%; the status line takes its colours from the rendered theme, and prints uncoloured without one
 - **Claude settings** (`claude-settings`) — `scripts/claude-settings.sh` against a fake repo: the live file generated from the base, Claude Code edits and deletions adopted, a pulled base not undone by a stale live file, both sides changing different keys, `autoMode` and the answer to the dangerous-mode warning kept out of the base and taken out of one that holds them, invalid JSON left alone, a no-op run rewriting nothing; the migration on a machine whose local edits were auto-stashed, both when git applies them to the renamed base and when the pop conflicts; and the tracked base free of `autoMode` and `/Users/` paths, with every file deny rule anchored at `//` or `~/`
+- **Claude shims** (`claude-shims`) — the git and gh in bin/claude-shims hand every call that can't move a repository forward straight to the real binary, ask claude-test gate about pushes, merges, releases, dispatches and API writes (also from scripts, xargs and find -exec), and refuse when the gate refuses, fails or is missing
 - **Claude test gate** (`claude-test`) — claude-test records test runs; Claude Code hooks refuse an unrecorded test runner, Claude's own acknowledgements, and any merge, release, publish, dispatch or default-branch push while a test is red locally or in CI
 - **Cleanup** (`cleanup`) — `dotfiles cleanup` against a fake brew: the dry run never passes `--force`, `--force` does and then runs `brew cleanup`, packages kept in the personal tap reach the Brewfile brew is handed so they are never removed, a clean system says so, a missing Brewfile stops it, and bash 3.2
 - **CLI router** (`cli`) — route resolution, `--help` never executes, required-arg guard, metadata lint, JSON

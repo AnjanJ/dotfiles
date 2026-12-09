@@ -57,6 +57,7 @@ jobs:
             bin/_launcher-helpers \
             bin/erb-lint-formatter \
             bin/rubocop-auto \
+            bin/claude-shim \
             .config/aerospace/scripts/*.sh \
             .config/sketchybar/sketchybarrc \
             .config/sketchybar/plugins/*.sh \

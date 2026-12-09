@@ -668,3 +668,23 @@ rm -rf "$(git rev-parse --git-common-dir)/claude-test"
 denied forward "git push origin main" "the forward hook still refuses Claude's own push there" "$LOCAL"
 rspec_exits 0
 cd "$REPO"
+
+section "shims end to end"
+
+# The real bin/claude-shims in front of real git, with this repository's
+# fetch URL on GitHub (stubbed) and its push URL a local bare repository, so
+# a push the gate lets through lands there and never touches the network.
+PUSHED="$TEST_TMP/pushed.git"
+git init -q --bare -b main "$PUSHED"
+git -C "$REPO" remote set-url --push origin "$PUSHED"
+cd "$REPO"
+SHIMMED_PATH="$ROOT/bin/claude-shims:$PATH"
+red "$LMAIN" 93
+rc=0
+PATH="$SHIMMED_PATH" bash -c 'git push -q origin main' >/dev/null 2>&1 || rc=$?
+assert_eq "$rc" 1 "a script's push to main on red CI is refused by the real gate"
+assert_eq "$(git -C "$PUSHED" rev-parse -q --verify refs/heads/main || true)" "" "and nothing reaches the remote"
+green "$LMAIN"
+PATH="$SHIMMED_PATH" bash -c 'git push -q origin main'
+assert_eq "$(git -C "$PUSHED" rev-parse refs/heads/main)" "$LMAIN" "once CI is green the script's push goes through"
+git -C "$REPO" remote set-url --delete --push origin "$PUSHED"

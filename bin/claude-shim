@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# The git and gh in bin/claude-shims are links to this script. A SessionStart
+# hook (claude-test hook session-start) puts that folder first on Claude Code's
+# Bash tool PATH, so a push, merge, release, dispatch or API write that a script
+# makes meets the same forward gate as one typed on the command line: the
+# PreToolUse hook reads only the command line.
+#
+# Every other call goes straight to the real binary after a few string tests,
+# with no Python: each git call in a session passes through here. The rest is
+# handed to `claude-test gate -- <name> <args...>` with the arguments as given;
+# its exit 0 lets the call run, anything else refuses it (fail closed, so a
+# missing or broken claude-test refuses too).
+#
+# Limits: a script that calls git or gh by full path (/usr/bin/git) is not seen.
+# Neither is a push from a git alias or a git hook: git expands a plain alias
+# itself, and runs a `!` alias or a hook with its own exec-path first on PATH,
+# where a `git` link points at the real binary. gem push, npm publish and the
+# like run by a script are not covered.
+set -euo pipefail
+
+self=${BASH_SOURCE[0]}
+name=${self##*/}
+shim_dir=${self%/*}
+case "$name" in
+    git | gh) ;;
+    *)
+        echo "claude-shim: run as git or gh from bin/claude-shims, not as $name" >&2
+        exit 2
+        ;;
+esac
+
+# The real binary: the first on PATH outside any claude-shims folder, so two
+# shim folders on PATH (a worktree's and the main checkout's) can't loop, and
+# never this script itself, wherever its folder sits.
+real=""
+IFS=: read -r -a dirs <<<"$PATH"
+for d in "${dirs[@]}"; do
+    [[ -n "$d" && "${d%/}" != */claude-shims ]] || continue
+    if [[ -x "$d/$name" && ! -d "$d/$name" && ! "$d/$name" -ef "$self" ]]; then
+        real="$d/$name"
+        break
+    fi
+done
+if [[ -z "$real" ]]; then
+    echo "claude-shim: no $name on PATH outside bin/claude-shims" >&2
+    exit 127
+fi
+
+gated=0
+if [[ "$name" == git ]]; then
+    # Skip git's own options to find the subcommand; the ones listed take a value.
+    i=1
+    while ((i <= $#)); do
+        case "${!i}" in
+            -C | -c | --git-dir | --work-tree | --namespace | --config-env) i=$((i + 2)) ;;
+            -*) i=$((i + 1)) ;;
+            *) break ;;
+        esac
+    done
+    if ((i <= $#)); then
+        case "${!i}" in
+            push | merge) gated=1 ;;
+        esac
+    fi
+else
+    case "${1:-} ${2:-}" in
+        "pr merge" | "release create" | "release upload" | "release edit" | "workflow run") gated=1 ;;
+        "api "*)
+            # A read has none of these; whether a write moves anything is the gate's call.
+            for a in "$@"; do
+                case "$a" in
+                    -X* | --method | --method=* | -f* | -F* | --field | --field=* | --raw-field | --raw-field=* | --input | --input=*)
+                        gated=1
+                        break
+                        ;;
+                esac
+            done
+            ;;
+    esac
+fi
+
+if ((gated)); then
+    gate="$shim_dir/../claude-test"
+    if [[ ! -x "$gate" ]]; then
+        echo "claude-shim: $gate is missing, so \`$name $*\` is refused (fail closed)" >&2
+        exit 1
+    fi
+    rc=0
+    "$gate" gate -- "$name" "$@" || rc=$?
+    if ((rc != 0)); then
+        echo "claude-shim: not running \`$name $*\` (claude-test gate exit $rc)" >&2
+        exit 1
+    fi
+fi
+exec "$real" "$@"
