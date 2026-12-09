@@ -32,10 +32,4 @@ TELEGRAM
   No official Tokyo Night port available.
   Use Telegram's built-in "Night" theme as a close alternative.
 
-──────────────────────────────────────────────────────
-RAYCAST
-──────────────────────────────────────────────────────
-  No official Tokyo Night port available.
-  Use Raycast's default dark theme.
-
 ══════════════════════════════════════════════════════

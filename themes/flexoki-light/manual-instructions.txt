@@ -15,11 +15,10 @@ SLACK
      #fffcf0,#f2f0e5,#205ea6,#fffcf0,#e6e4d9,#100f0f,#66800b,#af3029,#fffcf0,#100f0f
 
 ──────────────────────────────────────────────────────
-OBSIDIAN / BROWSERS / RAYCAST
+OBSIDIAN / BROWSERS
 ──────────────────────────────────────────────────────
   Flexoki started as an Obsidian theme: Settings → Appearance → Themes → "Flexoki".
   Chrome and Firefox have no official Flexoki theme; the light system
-  appearance is enough for both. Raycast: search "Flexoki" at
-  https://ray.so/themes/ and click "Add to Raycast".
+  appearance is enough for both.
 
 ══════════════════════════════════════════════════════

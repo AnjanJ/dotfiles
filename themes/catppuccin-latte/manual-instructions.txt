@@ -35,9 +35,4 @@ TELEGRAM
   3. Under "Chat background", click "Choose from file"
   4. Select the downloaded .tdesktop-theme file
 
-──────────────────────────────────────────────────────
-RAYCAST
-──────────────────────────────────────────────────────
-  Search "Catppuccin Latte" at https://ray.so/themes/ and click "Add to Raycast"
-
 ══════════════════════════════════════════════════════

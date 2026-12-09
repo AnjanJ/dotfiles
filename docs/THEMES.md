@@ -2,11 +2,11 @@
 
 Choose between **[Tokyo Night](https://github.com/folke/tokyonight.nvim)** (dark blue), **[Aura Dark](https://github.com/daltonmenezes/aura-theme)** (deep purple), or **[Catppuccin Mocha](https://github.com/catppuccin/catppuccin)** (warm pastels) during install, and switch anytime after. Two light themes, **Catppuccin Latte** and **[Flexoki Light](https://stephango.com/flexoki)**, switch macOS to light appearance along with every app.
 
-The theme is applied across **24 apps**: 19 configured automatically, 5 with manual one-click instructions.
+The theme is applied across **23 apps**: 19 configured automatically, 4 with manual one-click instructions.
 
-| Auto-configured (19) | Manual — links provided (5) |
+| Auto-configured (19) | Manual — links provided (4) |
 |----------------------|------------------------------|
-| Ghostty, WezTerm, Zellij, Starship, Neovim, Zed, VS Code, Warp, bat, git-delta, fzf, lazygit, eza, glow, borders, sketchybar, Claude Code, Sublime Text, Xcode (when installed and the theme ships a file for it) | Slack, Chrome, Zen/Firefox, Telegram, Raycast |
+| Ghostty, WezTerm, Zellij, Starship, Neovim, Zed, VS Code, Warp, bat, git-delta, fzf, lazygit, eza, glow, borders, sketchybar, Claude Code, Sublime Text, Xcode (when installed and the theme ships a file for it) | Slack, Chrome, Zen/Firefox, Telegram |
 
 Sublime Text gets three things from every theme: `Reading`, a softened colour scheme that its Markdown, CSV and TSV settings use, `Code`, the palette at full strength for every other file, and the font family (the setup is described under Editors in [TOOL_GUIDE.md](../TOOL_GUIDE.md)). Xcode is the exception to "automatic": it gets a file only when the app is installed *and* the theme carries `xcode/*.xccolortheme`. The colour scheme Sublime Text uses for code files works the same way, from `sublime-text/*.tmTheme`. Of the bundled themes only `aura` carries either; with the others Xcode and Sublime's code files keep the colours they had.
 
@@ -30,7 +30,7 @@ themes/
 └── <name>/
     ├── colors.toml               # THE palette (same keys as Omarchy themes)
     ├── theme.conf                # what a palette can't say: editor theme names, bat theme
-    ├── manual-instructions.txt   # printed after applying: the Slack, browser, Telegram, Raycast steps
+    ├── manual-instructions.txt   # printed after applying: the Slack, browser and Telegram steps
     ├── nvim/<name>-theme.lua     # optional lazy.nvim spec; without one the _shared fallback is used.
     │                             # Every theme's plugin is installed on every machine (only the active
     │                             # one loads), so a new spec also means committing .config/nvim/lazy-lock.json
@@ -85,7 +85,7 @@ dotfiles theme catppuccin-latte  # Light: Catppuccin Latte
 dotfiles theme flexoki-light     # Light: Flexoki
 ```
 
-Then reload what is already open: a new shell for the prompt and fzf, `cmd+shift+,` in Ghostty, restart Neovim (and `:Lazy sync` if the theme plugin is new). Zellij and WezTerm pick the theme up on next launch. The command ends by printing the manual steps for Slack, browsers, Telegram, and Raycast.
+Then reload what is already open: a new shell for the prompt and fzf, `cmd+shift+,` in Ghostty, restart Neovim (and `:Lazy sync` if the theme plugin is new). Zellij and WezTerm pick the theme up on next launch. The command ends by printing the manual steps for Slack, browsers and Telegram.
 
 ## Light themes and macOS appearance
 

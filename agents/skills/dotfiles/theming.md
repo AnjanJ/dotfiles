@@ -39,7 +39,7 @@ Palette keys (same schema as Omarchy themes): `mode`, `accent`, `selection`, `mu
 ## After applying
 
 - New shell for the prompt and fzf (`exec zsh`), `cmd+shift+,` in Ghostty, restart Neovim (`:Lazy sync` if the theme plugin is new), Zellij and WezTerm on next launch. sketchybar reloads by itself.
-- `dotfiles theme` prints manual steps for Slack, Chrome, Zen, Telegram, Raycast.
+- `dotfiles theme` prints manual steps for Slack, Chrome, Zen, Telegram.
 - Automation on theme change: scripts in `~/.config/dotfiles/hooks/theme-set.d/` run with the theme name as `$1`.
 
 ## Fonts
