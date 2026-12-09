@@ -1,7 +1,7 @@
 # My Personal Aerospace Setup
 ## Work/Personal Split Organization
 
-**Last Updated**: 2026-12-05 (chords and workspace numbers follow the generated table in [KEYBINDINGS.md](KEYBINDINGS.md); `dotfiles keys` prints the live list)
+**Last Updated**: 2026-12-09 (chords and workspace numbers follow the generated table in [KEYBINDINGS.md](KEYBINDINGS.md); `dotfiles keys` prints the live list)
 
 ---
 
@@ -317,7 +317,7 @@ dotfiles debug --print           # One report of the whole state; without --prin
 ### VS Code (Workspace 4)
 
 **Best setup:**
-- Full-screen (`F11`)
+- Full-screen with `Ctrl+Shift+F` (AeroSpace's fullscreen: the window stays on its workspace, where macOS's own fullscreen would move it to a separate Space AeroSpace can't manage)
 - Split editor for multiple files
 - Integrated terminal at bottom
 
@@ -398,7 +398,7 @@ Ctrl+Shift+1 (Warp)
 ```bash
 # Focus on coding only
 Ctrl+Shift+4    # Zed / VS Code
-F11             # Full-screen
+Ctrl+Shift+F    # Full-screen (AeroSpace's; press again to go back)
 
 # Kill distractions
 Ctrl+Shift+;    # Service mode
@@ -413,11 +413,11 @@ Ctrl+Shift+Tab  # Quick switch
 ```bash
 # Focus on side project
 Ctrl+Shift+4    # Zed
-F11             # Full-screen
+Ctrl+Shift+F    # Full-screen (AeroSpace's; press again to go back)
 
 # Or focus on writing
 Ctrl+Shift+6    # Obsidian
-F11             # Full-screen
+Ctrl+Shift+F    # Full-screen (AeroSpace's; press again to go back)
 ```
 
 ### Multi-Browser Window Flow 🆕
@@ -469,7 +469,7 @@ Alt+Shift+N     # Cycle through Firefox windows
 #### Solution A: Accordion Layout (Recommended)
 
 ```bash
-# 1. With App A focused, toggle accordion mode
+# 1. With App A focused, switch to accordion
 Ctrl+Shift+,
 
 # Now App A fills the screen
@@ -479,29 +479,28 @@ Ctrl+Shift+,
 # 3. Switch to App B (it auto-fills the screen)
 Ctrl+Shift+L
 
-# 4. Toggle back to side-by-side
-Ctrl+Shift+,
+# 4. Back to side-by-side
+Ctrl+Shift+/
 ```
 
 **How it works:**
 - Accordion mode makes the focused window fill the workspace
 - Switching focus automatically maximizes the new window
-- Toggle off to return to tiles (side-by-side)
+- Pressing `Ctrl+Shift+,` again flips the accordion between horizontal and vertical; it does not leave accordion. `Ctrl+Shift+/` returns to tiles (side-by-side)
 
-#### Solution B: Cycle Layouts
+#### Solution B: Fullscreen One Window
 
 ```bash
-# 1. Cycle through layouts
-Ctrl+Shift+/
-
-# Cycles: tiles → horizontal → vertical → back to tiles
-# Press until focused app fills screen
+# 1. Fill the screen with the focused window; it stays on its workspace
+Ctrl+Shift+F
 
 # 2. Do your work...
 
-# 3. Cycle back to tiles (side-by-side)
-Ctrl+Shift+/
+# 3. Back to the layout it came from
+Ctrl+Shift+F
 ```
+
+`Ctrl+Shift+/` doesn't fill the screen: it puts the windows back in tiles, and pressed again it flips the tiles between side by side and stacked.
 
 #### Solution C: Reset Layout (Emergency)
 
@@ -621,8 +620,9 @@ Ctrl+Shift+=  →  Grow (resize smart +50)
 
 LAYOUT TOGGLES
 -----------------------------
-Ctrl+Shift+/  →  Cycle: tiles → horizontal → vertical
-Ctrl+Shift+,  →  Cycle: accordion → horizontal → vertical
+Ctrl+Shift+/  →  Tiles; again: flip horizontal ↔ vertical
+Ctrl+Shift+,  →  Accordion; again: flip horizontal ↔ vertical
+Ctrl+Shift+F  →  Fullscreen (AeroSpace's), again to go back
 
 SERVICE MODE RESET
 -----------------------------
@@ -630,6 +630,10 @@ Ctrl+Shift+;  →  Enter service mode
 R             →  Reset layout (flatten workspace tree)
 F             →  Toggle floating/tiling
 Backspace     →  Close all windows except current
+K             →  Keybinding cheatsheet in Ghostty
+Ctrl+Alt+H/J/K/L → Join with the window left/down/up/right
+Up / Down     →  Volume up / down (stays in service mode)
+Shift+Down    →  Mute
 Esc           →  Reload config & exit service mode
 ```
 
@@ -640,7 +644,7 @@ Esc           →  Reload config & exit service mode
 **1. Use Accordion for Focus Work**
 ```bash
 # When you need full screen for one app:
-Ctrl+Shift+,    # Toggle accordion
+Ctrl+Shift+,    # Accordion (Ctrl+Shift+/ goes back to tiles)
 # Work on focused app
 # Switch apps with Ctrl+Shift+H/J/K/L
 # Each app auto-maximizes when focused
