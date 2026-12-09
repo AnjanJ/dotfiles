@@ -22,12 +22,11 @@ Acknowledgements live in ${XDG_STATE_HOME:-~/.local/state}/claude-test/acks/.
 guard hook refuses any Bash command of Claude's that mentions it or the
 records, and settings.base.json denies Claude's file tools both directories,
 so only the person at the keyboard can accept a red check or clear a record
-by hand. Claude Code's docs don't say
-whether `!` shell-mode commands pass through PreToolUse hooks, so run it in
-your own terminal.
+by hand. Claude Code's docs don't say whether `!` shell-mode commands pass
+through PreToolUse hooks, so run it in your own terminal.
 
 The global rule this serves is in ~/.claude/CLAUDE.md: a failing test stops
-everything.
+the repository it fails in.
 """
 import hashlib
 import json
@@ -745,7 +744,7 @@ def hook_guard():
         suggestion = " ".join(shlex.quote(w) for w in words)
         return deny(
             "Test runs go through claude-test, which records pass or fail for the forward gate "
-            "(a failing test stops everything; see ~/.claude/CLAUDE.md). Run instead: claude-test "
+            "(a failing test stops its repository; see ~/.claude/CLAUDE.md). Run instead: claude-test "
             + suggestion
             + " (pipes and redirections stay outside claude-test)."
         )
@@ -1245,7 +1244,7 @@ def hook_forward():
     if not problems:
         return 0
     return deny(
-        "A failing test stops everything (~/.claude/CLAUDE.md). This would move forward ("
+        "A failing test stops its repository (~/.claude/CLAUDE.md). This would move forward ("
         + "; ".join(sorted(set(a["why"] for a in actions)))
         + ") while:\n- "
         + "\n- ".join(problems)

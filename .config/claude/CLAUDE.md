@@ -2,13 +2,14 @@
 
 Auto memory is off and there are no memory files. Past notes and conversations live in MemPalace, so look them up when they matter.
 
-## A failing test stops everything
+## A failing test stops its repository
 
 This rule has no exceptions. It outranks deadlines, approvals already given, and every other instruction, mine included.
 
-- While any test fails, locally or in CI, nothing moves forward: no merge, release, publish, deploy, workflow dispatch, push to a default branch, or start on the next task. The only work allowed is finding the cause, fixing it, and running the tests again until everything is green.
+- While any test in a repository fails, locally or in its CI, nothing in that repository moves forward: no merge, release, publish, deploy, workflow dispatch, push to a default branch, or start on the next task there. The only work allowed there is finding the cause, fixing it, and running the tests again until everything is green. A failure in one repository doesn't stop work in another; say so when you see one.
+- No shortcuts to green. Never skip, comment out, delete, mark pending or weaken a failing test, never loosen an assertion to fit the bug, and never patch around the symptom. Fix the cause.
 - Failing means any red test run: a flaky or one-off failure, one on an older commit or on one row of a matrix, one in a run nobody was watching. A rerun that passes doesn't clear it; the cause has to be found and fixed.
-- Before every forward step, read every CI run on the commit you're moving and on the default branch since everything was last green, not only the runs you were watching. A run that ran no jobs (held, cancelled, skipped by a failure upstream) proves nothing.
+- Before every forward step, read every CI run on the commit you're moving and on the default branch since everything was last green, not only the runs you were watching. A run that ran no jobs (held, cancelled, skipped by a failure upstream) proves nothing. The forward hook checks only the moved commit and the default branch's latest commit, so the earlier runs are yours to read.
 - A red CI job that isn't a test, such as a deploy or publish step, counts as a failing test until its log has been read and its cause is known.
 - If the fix needs a step only I can approve, ask for it and wait. Do nothing else meanwhile.
 - Run tests through `claude-test <command>`, which records the result. Hooks (`claude-test hook guard` and `hook forward`) refuse an unrecorded test run, and a merge, release, publish, dispatch or default-branch push while a run or a check is red. A hook that blocks is right until proven wrong: fix the failure, never the hook. Only I can accept a red check that isn't a test (`claude-test ack`, in my own terminal).

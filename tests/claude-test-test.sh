@@ -3,8 +3,8 @@
 # ============================================
 # CLAUDE TEST GATE SUITE — bin/claude-test
 # ============================================
-# The global rule (.config/claude/CLAUDE.md) is that a failing test stops
-# everything. claude-test is the part a hook can enforce: it records every
+# The global rule (.config/claude/CLAUDE.md) is that a failing test stops the
+# repository it fails in. claude-test is the part a hook can enforce: it records every
 # test run in the repository's git directory, the guard hook makes Claude
 # run tests through it, and the forward hook reads those records and the
 # repository's CI before letting a merge, release or default-branch push
