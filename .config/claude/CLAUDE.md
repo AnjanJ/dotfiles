@@ -13,6 +13,7 @@ This rule has no exceptions. It outranks deadlines, approvals already given, and
 - A red CI job that isn't a test, such as a deploy or publish step, counts as a failing test until its log has been read and its cause is known.
 - If the fix needs a step only I can approve, ask for it and wait. Do nothing else meanwhile.
 - Run tests through `claude-test <command>`, which records the result. Hooks (`claude-test hook guard` and `hook forward`) refuse an unrecorded test run, and a merge, release, publish, dispatch or default-branch push while a run or a check is red. A hook that blocks is right until proven wrong: fix the failure, never the hook. Only I can accept a red check that isn't a test (`claude-test ack`, in my own terminal).
+- One exception to running tests through `claude-test`: a session that was started in a temp directory (under `/tmp`, `/var/tmp` or `/var/folders`), as a test harness starts its scratch sessions, runs tests directly, because its records are thrown away with it. Where a session's commands `cd` doesn't count, and the rest of this rule still applies there.
 
 ## Past context
 
