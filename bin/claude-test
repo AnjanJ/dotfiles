@@ -1304,8 +1304,22 @@ def _shell_script(w):
     return None
 
 
-def find_forward_actions(command, cwd, depth=0):
-    """Each forward action in the line: (description, cwd it runs in, simple command)."""
+def _push_default(cwd):
+    """The default branch a push from cwd would move, for a push whose target
+    the gate can't read."""
+    default = _default_branch_local(cwd)
+    if default is None:
+        repo = repo_of(cwd)
+        if not repo:
+            raise GateError("git push from %s: can't tell which GitHub repository it is" % cwd)
+        default = gh_api("repos/%s/%s" % repo, jq=".default_branch").strip()
+    return default
+
+
+def find_forward_actions(command, cwd, depth=0, from_stdin=False):
+    """Each forward action in the line: (description, cwd it runs in, simple command).
+    from_stdin: the line runs under xargs, so its commands get arguments the gate
+    can't see."""
     actions = []
     here = cwd
     for words in split_commands(command):
@@ -1318,11 +1332,14 @@ def find_forward_actions(command, cwd, depth=0):
             continue
         w = words[k:]
         b = _base(w[0])
+        # `echo main | xargs git push origin`: xargs adds arguments from stdin,
+        # so what the command moves can't be read from the line.
+        via_xargs = from_stdin or any(_base(x) == "xargs" for x in words[:k])
         if b in SHELLS or b == "eval":
             # A step run by an inner shell is still a step: bash -c 'git push origin main'.
             script = _shell_script(w) if b in SHELLS else " ".join(w[1:])
             if script and depth < 2:
-                actions += find_forward_actions(script, here, depth + 1)
+                actions += find_forward_actions(script, here, depth + 1, via_xargs)
             continue
         if b in DEPLOY_SUBCOMMANDS and len(w) > 1 and w[1] in DEPLOY_SUBCOMMANDS[b]:
             actions.append({"kind": "deploy", "cwd": here, "why": " ".join(w[:2])})
@@ -1332,7 +1349,12 @@ def find_forward_actions(command, cwd, depth=0):
             run_in = _resolve(here, directory) if directory else here
             if sub >= len(w):
                 continue
-            if w[sub] == "push":
+            if w[sub] == "push" and via_xargs:
+                if not any(a in ("-d", "--delete") for a in w[sub + 1:]):
+                    # Checked as a push to the default branch, of HEAD or of that branch.
+                    actions.append({"kind": "git-push", "cwd": run_in, "srcs": ["HEAD", _push_default(run_in)],
+                                    "why": "git push run by xargs (what it pushes comes from stdin)"})
+            elif w[sub] == "push":
                 forward, srcs, why = git_push_targets(w, sub, run_in)
                 if forward:
                     actions.append({"kind": "git-push", "cwd": run_in, "srcs": srcs, "why": why})
@@ -1345,6 +1367,8 @@ def find_forward_actions(command, cwd, depth=0):
                 if default is None and repo:
                     default = gh_api("repos/%s/%s" % repo, jq=".default_branch").strip()
                 if branch and branch == default:
+                    if via_xargs:
+                        raise GateError("git merge run by xargs into %s: what it merges comes from stdin" % branch)
                     targets = [a for a in w[sub + 1:] if not a.startswith("-")] or ["@{u}"]
                     actions.append({"kind": "git-merge", "cwd": run_in, "srcs": targets[:1], "why": "git merge into %s" % branch})
         elif b == "gh" and len(w) > 1:
@@ -1352,6 +1376,8 @@ def find_forward_actions(command, cwd, depth=0):
             if w[1] == "pr" and len(w) > 2 and w[2] == "merge":
                 if "--disable-auto" in w:
                     continue
+                if via_xargs:
+                    raise GateError("gh pr merge run by xargs: which pull request comes from stdin")
                 selector = _first_positional(w[3:], GH_PR_MERGE_VALUE_OPTS)
                 actions.append({"kind": "gh-pr-merge", "cwd": here, "repo": repo_flag, "selector": selector, "why": "gh pr merge"})
             elif w[1] == "workflow" and len(w) > 2 and w[2] == "run":

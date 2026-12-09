@@ -435,6 +435,7 @@ section "forward gate: green lets it through"
 allowed forward "gh pr merge 5 --squash --subject 'x (#5)'" "a pull request merges when it and main are green"
 allowed forward "git push origin HEAD:main" "a push to main of a green commit"
 allowed forward "gh workflow run upgrade.yml --ref main" "a dispatch on a green main"
+allowed forward "echo feature | xargs git push origin" "a push run by xargs goes when HEAD and main are green"
 
 section "forward gate: red stops it"
 
@@ -486,6 +487,17 @@ for cmd in "cd $REPO && git push origin main" "git -C $REPO push origin HEAD:mai
     denied forward "$cmd" "from another folder too: $cmd" "$TEST_TMP"
     assert_contains "$LAST" "publish is failure" "because main's check is red: $cmd"
 done
+# xargs adds arguments from stdin, so a push it runs may move main whatever
+# the line says; it is checked as one.
+for cmd in \
+    "echo main | xargs git push origin" \
+    "echo main | xargs -I{} git push origin {}" \
+    "printf '%s\\n' main | xargs -n 1 git push origin" \
+    "echo main | xargs bash -c 'git push origin \"\$0\"'"; do
+    denied forward "$cmd" "a red main stops a push run by xargs: $cmd"
+    assert_contains "$LAST" "publish is failure" "because main's check is red: $cmd"
+done
+allowed forward "echo old | xargs git push origin --delete" "deleting a branch through xargs isn't forward, even on a red main"
 green "$MAIN"
 
 section "forward gate: local records and direct pushes"
@@ -540,6 +552,14 @@ assert_contains "$LAST" "local test run failed" "names the local failure"
 assert_contains "$LAST" "fail closed" "and the unanswered check, both"
 rm -rf "$(git rev-parse --git-common-dir)/claude-test"
 export GH_FIXTURES="$saved"
+
+# A command run by xargs whose target only stdin knows can't be checked.
+denied forward "echo 5 | xargs gh pr merge --squash" "gh pr merge run by xargs is refused"
+assert_contains "$LAST" "which pull request comes from stdin" "as a step the gate can't check"
+git switch -q main
+denied forward "echo topic | xargs git merge" "so is git merge into main run by xargs"
+assert_contains "$LAST" "comes from stdin" "and it says why"
+git switch -q feature
 
 # The forward hook runs on every Bash command, so a parser bug must not
 # stop ordinary work, yet must still stop anything naming a forward step.
