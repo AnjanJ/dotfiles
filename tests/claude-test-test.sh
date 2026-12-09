@@ -415,6 +415,14 @@ assert_contains "$LAST" "fail closed" "and the unanswered check, both"
 rm -rf "$(git rev-parse --git-common-dir)/claude-test"
 export GH_FIXTURES="$saved"
 
+# The forward hook runs on every Bash command, so a parser bug must not
+# stop ordinary work, yet must still stop anything naming a forward step.
+export CLAUDE_TEST_FAULT=parse
+allowed forward "ls -la && echo ok" "a line the parser trips on that names no forward step goes"
+denied forward "git push origin main" "one that names a forward step is refused"
+assert_contains "$LAST" "fail closed" "and says it failed closed"
+unset CLAUDE_TEST_FAULT
+
 OTHER="$TEST_TMP/elsewhere"
 git init -q -b main "$OTHER"
 git -C "$OTHER" remote add origin https://gitlab.example.test/acme/widgets.git

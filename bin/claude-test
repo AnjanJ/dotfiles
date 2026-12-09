@@ -1203,15 +1203,30 @@ def _check_action_ci(gate, action, cwd, records):
                 gate.check_commit(owner, name, sha, "dispatch ref %s" % ref, records)
 
 
+# Words a forward step starts with. The forward hook runs on every Bash
+# command, so a line the parser trips on is refused only when it names one.
+FORWARD_WORDS = re.compile(r"\b(git|gh|gem|npm|yarn|pnpm|cargo|rake|kamal|mix)\b")
+
+
 def hook_forward():
     command, cwd = read_hook_input()
     if not command:
         return 0
     cwd = cwd or os.getcwd()
     try:
+        if os.environ.get("CLAUDE_TEST_FAULT") == "parse":  # tests only: a parser that trips
+            raise ValueError("injected parser fault")
         actions = find_forward_actions(command, cwd)
-        if not actions:
+    except GateError as e:
+        return deny("Forward gate can't check, so it refuses (fail closed): %s" % e)
+    except Exception as e:  # noqa: BLE001 - see FORWARD_WORDS
+        if not FORWARD_WORDS.search(command):
             return 0
+        return deny("Forward gate failed (%s: %s), so it refuses (fail closed). Fix the gate or the cause; "
+                    "don't work around it." % (type(e).__name__, e))
+    if not actions:
+        return 0
+    try:
         problems = run_gate(actions)
     except GateError as e:
         return deny("Forward gate can't check, so it refuses (fail closed): %s" % e)
