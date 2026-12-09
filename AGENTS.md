@@ -11,6 +11,7 @@ Guidance for anyone changing the dotfiles source, human or agent. End-user help 
 | `scripts/apply-theme.sh`, `scripts/theme-render.sh` | Theme pipeline: `themes/<name>/colors.toml` rendered through `themes/_templates/*.tpl` into `~/.local/state/dotfiles/current/theme/`. |
 | `bin/dotfiles` | CLI router. `dotfiles a b c` runs `bin/dotfiles-a-b-c`, else `bin/dotfiles-a-b`, else `bin/dotfiles-a`; `work-*` and `repos-clone` route under their own names. |
 | `bin/dotfiles-*` | One command per file. |
+| `bin/claude-test`, `bin/claude-shim`, `bin/claude-shims/` | The test-record gate for Claude Code (hooks in `.config/claude/settings.base.json`), and the git/gh shims a SessionStart hook puts first on the Bash tool's PATH so a script's push meets the same gate. See `docs/STRUCTURE.md`. |
 | `migrations/<unix-ts>-<slug>.sh` | One-off, idempotent per-machine repairs run by sync/update. |
 | `themes/` | `_templates/` plus one directory per theme. |
 | `homebrew-tap/` | Personal Homebrew tap: recipes for packages kept after Homebrew dropped them. Written by `dotfiles tap check`/`tap update`, installed per machine by `dotfiles tap install` (asks once), and committed by `update.sh`'s snapshot; Homebrew reads a mirrored working copy under its `Library/Taps` (see `scripts/personal-tap.sh`). Do not hand-edit a version or checksum. |
