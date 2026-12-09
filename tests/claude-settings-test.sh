@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Claude settings — `scripts/claude-settings.sh` against a fake repo: the live file generated from the base, Claude Code edits and deletions adopted, a pulled base not undone by a stale live file, both sides changing different keys, `autoMode` and the answer to the dangerous-mode warning kept out of the base and taken out of one that holds them, invalid JSON left alone, a no-op run rewriting nothing; the migration on a machine whose local edits were auto-stashed, both when git applies them to the renamed base and when the pop conflicts; and the tracked base free of `autoMode` and `/Users/` paths
+# doc: Claude settings — `scripts/claude-settings.sh` against a fake repo: the live file generated from the base, Claude Code edits and deletions adopted, a pulled base not undone by a stale live file, both sides changing different keys, `autoMode` and the answer to the dangerous-mode warning kept out of the base and taken out of one that holds them, invalid JSON left alone, a no-op run rewriting nothing; the migration on a machine whose local edits were auto-stashed, both when git applies them to the renamed base and when the pop conflicts; and the tracked base free of `autoMode` and `/Users/` paths, with every file deny rule anchored at `//` or `~/`
 
 # ============================================
 # CLAUDE SETTINGS TEST SUITE
@@ -107,6 +107,11 @@ assert_eq "$(jq 'has("skipDangerousModePermissionPrompt")' "$REAL")" "false" "an
 assert_file_not_contains "$REAL" "/Users/" "and no local paths"
 assert_eq "$(jq '.idleCompaction' "$REAL")" "false" "idleCompaction stays false"
 assert_eq "$(cd "$ROOT" && git check-ignore -q .config/claude/settings.json && echo ignored)" "ignored" "the generated settings.json is gitignored"
+# A Read or Edit rule without // or ~/ matches only under the folder the
+# session started in, so a deny like Read(**/.ssh/**) never covered ~/.ssh.
+unanchored=$(jq -r '.permissions.deny[] | select(test("^(Read|Edit)\\(")) | select(test("^(Read|Edit)\\((//|~/)") | not)' "$REAL")
+assert_eq "$unanchored" "" "every file deny rule is anchored at / or ~, so it holds outside the session's folder"
+assert_contains "$(jq -r '.permissions.deny[]' "$REAL")" "Read(//**/.env*)" "an .env file is denied anywhere"
 echo ""
 
 section "Test 7: The migration on a machine with local edits"
