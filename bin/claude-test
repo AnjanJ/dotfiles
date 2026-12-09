@@ -24,7 +24,9 @@ not `rspec`).
 Acknowledgements live in ${XDG_STATE_HOME:-~/.local/state}/claude-test/acks/.
 `claude-test ack` needs an interactive terminal and a typed confirmation, the
 guard hook refuses any Bash command of Claude's that mentions it or the
-records, and settings.base.json denies Claude's file tools both directories,
+records anywhere but message text that runs nothing (a commit, tag, pull
+request, issue or release message), and settings.base.json denies Claude's
+file tools both directories,
 so only the person at the keyboard can accept a red check or clear a record
 by hand. Claude Code's docs don't say whether `!` shell-mode commands pass
 through PreToolUse hooks, so run it in your own terminal.
@@ -109,18 +111,40 @@ def _read_word(s, i):
 
 def _skip_heredocs(s, i, pending):
     n = len(s)
-    for delim, strip_tabs in pending:
+    for heredoc in pending:
+        body = []
         while i < n:
             j = s.find("\n", i)
             j = n if j < 0 else j
             line = s[i:j]
             i = j + 1
-            if (line.lstrip("\t") if strip_tabs else line) == delim:
+            if (line.lstrip("\t") if heredoc["strip_tabs"] else line) == heredoc["delim"]:
                 break
+            body.append(line)
+        heredoc["body"] = "\n".join(body)
     return min(i, n)
 
 
-def split_commands(s):
+def _dq_expands(raw):
+    """Whether the inside of a double-quoted string holds a command substitution
+    bash would run: an unescaped backtick or $( that isn't arithmetic."""
+    j = 0
+    while j < len(raw):
+        c = raw[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == "`" or (raw.startswith("$(", j) and not raw.startswith("$((", j)):
+            return True
+        j += 1
+    return False
+
+
+def split_commands(s, notes=None):
+    """notes, when given, collects what the guard needs to tell message text from
+    commands: "heredocs" (each with its delimiter, whether it was quoted, its body
+    and the word list of the command it feeds) and "dq_subst" (the text of every
+    double-quoted string holding a command substitution)."""
     commands = []
     words = []
     cur = None
@@ -155,7 +179,10 @@ def split_commands(s):
             cur = (cur or "") + s[i + 1:j]
             i = j + 1
         elif c == '"':
-            text, i = _read_quoted_double(s, i + 1)
+            start = i + 1
+            text, i = _read_quoted_double(s, start)
+            if notes is not None and _dq_expands(s[start:i]):
+                notes["dq_subst"].append(text)
             cur = (cur or "") + text
         elif c == "$" and s.startswith("$((", i):
             # Arithmetic: keep it in the word, it runs nothing.
@@ -210,8 +237,19 @@ def split_commands(s):
                 strip_tabs = i < n and s[i] == "-"
                 if strip_tabs:
                     i += 1
+                start = i
                 delim, i = _read_word(s, i)
-                pending.append((delim, strip_tabs))
+                heredoc = {
+                    "delim": delim,
+                    "strip_tabs": strip_tabs,
+                    # A quoted delimiter ('EOF', "EOF", \EOF) leaves the body unexpanded.
+                    "quoted": any(q in s[start:i] for q in "'\"\\"),
+                    "body": "",
+                    "owner": words,
+                }
+                pending.append(heredoc)
+                if notes is not None:
+                    notes["heredocs"].append(heredoc)
                 continue
             if s.startswith("<(", i) or s.startswith(">(", i):
                 end_command()
@@ -731,6 +769,130 @@ def deny(reason):
 ACK_PATH = "claude-test/acks"
 RECORDS_PATH = "claude-test/records"
 
+# Options whose value is message text. git: the short letters that take a value
+# (the message letter, the file letter, the rest) per subcommand. gh: per
+# command, the text options and the file options, whose value `-` is stdin.
+GIT_PROSE = {"commit": "mFCct", "tag": "mFu"}
+GH_TEXT = {"-t", "--title", "-b", "--body", "-n", "--notes", "--subject"}
+GH_FILE = {"-F", "--body-file", "--notes-file"}
+GH_PROSE = {("pr", "create"), ("pr", "edit"), ("pr", "comment"), ("pr", "review"), ("pr", "merge"),
+            ("issue", "create"), ("issue", "edit"), ("issue", "comment"),
+            ("release", "create"), ("release", "edit")}
+CAT_HEREDOC = re.compile(r"\$\(\s*cat\s*<<(-?)\s*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\(\S+))[ \t]*\n")
+
+
+def _prose_values(words):
+    """(indexes of the words that are message text, whether the message comes
+    from stdin) for one simple command; nothing for any other command."""
+    k = 0
+    while k < len(words) and words[k] in RESERVED:
+        k += 1
+    start, _ = strip_wrappers(words[k:])
+    if start is None:
+        return set(), False
+    base = k + start
+    head = _base(words[base])
+    values, stdin = set(), False
+    if head == "git":
+        _, sub = _git_global(words[base:])
+        sub += base
+        if sub >= len(words) or words[sub] not in GIT_PROSE:
+            return set(), False
+        takes_value = GIT_PROSE[words[sub]]
+        i = sub + 1
+        while i < len(words) and words[i] != "--":
+            w = words[i]
+            name, eq, val = w.partition("=")
+            if name in ("--message", "--file"):
+                idx = i
+                if not eq and i + 1 < len(words):
+                    i += 1
+                    idx, val = i, words[i]
+                if name == "--message":
+                    values.add(idx)
+                elif val == "-":
+                    stdin = True
+            elif len(w) > 1 and w[0] == "-" and w[1] != "-":
+                for j in range(1, len(w)):
+                    if w[j] in takes_value:
+                        idx, val = i, w[j + 1:]
+                        if not val and i + 1 < len(words):
+                            i += 1
+                            idx, val = i, words[i]
+                        if w[j] == "m":
+                            values.add(idx)
+                        elif w[j] == "F" and val == "-":
+                            stdin = True
+                        break
+            i += 1
+    elif head == "gh":
+        if base + 2 >= len(words) or (words[base + 1], words[base + 2]) not in GH_PROSE:
+            return set(), False
+        i = base + 3
+        while i < len(words):
+            w = words[i]
+            name, eq, val = w.partition("=") if w.startswith("--") else (w, "", "")
+            if name in GH_TEXT:
+                if eq:
+                    values.add(i)
+                elif i + 1 < len(words):
+                    i += 1
+                    values.add(i)
+            elif name in GH_FILE:
+                if not eq and i + 1 < len(words):
+                    i += 1
+                    val = words[i]
+                if val == "-":
+                    stdin = True
+            i += 1
+    return values, stdin
+
+
+def _literal_cat_heredoc(text):
+    """Whether text is exactly "$(cat <<'EOF' … EOF)": cat with a quoted heredoc,
+    whose body is never expanded, and nothing after the heredoc."""
+    m = CAT_HEREDOC.match(text)
+    if not m:
+        return False
+    delim = m.group(2) or m.group(3) or m.group(4)
+    lines = text[m.end():].split("\n")
+    for k, line in enumerate(lines):
+        if (line.lstrip("\t") if m.group(1) else line) == delim:
+            return "\n".join(lines[k + 1:]).strip() == ")"
+    return False
+
+
+def _named_only_in_prose(command, path):
+    """True when every mention of path in command is message text that runs
+    nothing: the message of git commit or tag, or the title, body or notes of
+    a gh pull request, issue or release, given as a value, as a heredoc with a
+    quoted delimiter on stdin, or as "$(cat <<'EOF' … EOF)". A command that
+    also holds any other double-quoted command substitution gets no pass, nor
+    does a mention in any other word, heredoc, redirection or comment."""
+    notes = {"heredocs": [], "dq_subst": []}
+    try:
+        commands = split_commands(command, notes)
+    except Exception:  # noqa: BLE001 - an unparseable line gets no pass
+        return False
+    if any(not _literal_cat_heredoc(text) for text in notes["dq_subst"]):
+        return False
+    in_prose = 0
+    for words in commands:
+        values, _ = _prose_values(words)
+        for idx, w in enumerate(words):
+            if path in w:
+                if idx not in values:
+                    return False
+                in_prose += w.count(path)
+    for heredoc in notes["heredocs"]:
+        if path in heredoc["body"]:
+            if not (heredoc["quoted"] and _prose_values(heredoc["owner"])[1]):
+                return False
+            in_prose += heredoc["body"].count(path)
+    # Every mention in the raw text is accounted for, so none sits in a
+    # redirection, a comment or anything else the word split drops.
+    return in_prose == command.count(path)
+
 
 def _mentions_ack(words):
     for i in range(len(words) - 1):
@@ -747,9 +909,9 @@ def hook_guard():
         "Only the maintainer can accept a red CI check, in their own terminal: "
         'claude-test ack <check-run-url> "<reason>". Ask them; don\'t try another way.'
     )
-    if ACK_PATH in command:
+    if ACK_PATH in command and not _named_only_in_prose(command, ACK_PATH):
         return deny(refusal)
-    if RECORDS_PATH in command:
+    if RECORDS_PATH in command and not _named_only_in_prose(command, RECORDS_PATH):
         return deny(
             "claude-test's records are the gate's evidence, so they aren't Claude's to touch. "
             "`claude-test status` lists them; a failure clears when the same command, or the "

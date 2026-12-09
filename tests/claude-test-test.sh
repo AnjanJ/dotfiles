@@ -312,6 +312,43 @@ for cmd in \
 done
 assert_contains "$LAST" "claude-test status" "the refusal points at claude-test status"
 allowed guard "claude-test status" "allows claude-test status"
+
+# Message text that names the acknowledgements or the records runs nothing, so
+# it goes; the same words anywhere a shell could act on them are refused.
+nl=$'\n'
+for cmd in \
+    "git commit -m 'docs: runs are kept under claude-test/records'" \
+    "git commit -am \"fix: claude-test/acks are the maintainer's\"" \
+    "git -C repo commit --message='claude-test/records' && git log -1" \
+    "git commit -q -F - <<'MSG' && git log --oneline -1${nl}fix: say where claude-test/records live${nl}MSG" \
+    "git commit -m \"\$(cat <<'EOF'${nl}docs: claude-test/acks and claude-test/records${nl}EOF${nl})\"" \
+    "git tag -a v1 -m 'claude-test/records'" \
+    "gh pr create --title 'gate' --body 'records stay in claude-test/records'" \
+    "gh issue comment 5 --body \"see claude-test/acks\"" \
+    "gh pr create --body-file - <<'EOF'${nl}claude-test/records${nl}EOF" \
+    "gh release create v1 --notes 'claude-test/records'"; do
+    allowed guard "$cmd" "allows message text: $cmd"
+done
+for cmd in \
+    "git commit -m 'x' && rm -rf .git/claude-test/records" \
+    "git commit -m 'claude-test/records'; rm -rf .git/claude-test/records" \
+    "git commit -m 'claude-test/records' && rm -rf .git/claude-test/re\\cords" \
+    "git commit -m \"\$(rm -rf .git/claude-test/records)\"" \
+    "git commit -m \"\`ls .git/claude-test/records\`\"" \
+    "git commit -m 'claude-test/records' -m \"\$(date)\"" \
+    "git commit -F - <<EOF${nl}\$(rm -rf .git/claude-test/records)${nl}EOF" \
+    "git commit -F .git/claude-test/records/abc.json" \
+    "git commit --file .git/claude-test/records/abc.json" \
+    "git commit -m 'note' -- .git/claude-test/records" \
+    "git commit -m \"\$(cat <<'EOF'${nl}ok${nl}EOF${nl}rm -rf .git/claude-test/records${nl}EOF${nl})\"" \
+    "git commit -F - <<'A' ; cat > .git/claude-test/records/x.json <<'B'${nl}claude-test/records${nl}A${nl}{}${nl}B" \
+    "cat > notes.md <<'EOF'${nl}claude-test/records${nl}EOF" \
+    "echo 'claude-test/records'" \
+    "tar --remove-files -cf /dev/null -m '.git/claude-test/records'" \
+    "bash -c \"git commit -m 'claude-test/records'\"" \
+    "gh pr create --body-file .git/claude-test/records/abc.json"; do
+    denied guard "$cmd" "refuses the path outside message text: $cmd"
+done
 deny_rules=$(jq -r '.permissions.deny[]' "$ROOT/.config/claude/settings.base.json")
 assert_contains "$deny_rules" "Edit(~/.local/state/claude-test/**)" "settings deny Claude's file tools the acknowledgements"
 assert_contains "$deny_rules" "Edit(//**/.git/claude-test/**)" "and the records, in any repository"
