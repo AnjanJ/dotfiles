@@ -2,7 +2,7 @@
   "cleanupPeriodDays": 365,
   "syncClaudeAiSkills": false,
   "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "opus",
     "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
   },
   "permissions": {
