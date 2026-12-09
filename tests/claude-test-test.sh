@@ -87,7 +87,8 @@ fixture_fails() { # path exit-code stderr
     echo "$3" >"$FIX/$key.err"
 }
 checks() { # sha tsv-rows (id, name, status, conclusion, url)
-    rm -f "$FIX/$(fixture_key "repos/acme/widgets/commits/$1/check-runs?per_page=100").exit"
+    rm -f "$FIX/$(fixture_key "repos/acme/widgets/commits/$1/check-runs?per_page=100").exit" \
+        "$FIX/$(fixture_key "repos/acme/widgets/commits/$1/status").exit"
     fixture "repos/acme/widgets/commits/$1/check-runs?per_page=100" "$2"
     fixture "repos/acme/widgets/commits/$1/status" ""
 }
@@ -581,3 +582,89 @@ assert_contains "$LAST" "still running" "and says so"
 wait
 rm -rf "$(git rev-parse --git-common-dir)/claude-test"
 allowed forward "gh pr merge 5" "once it has passed, nothing stops it"
+
+section "gate for the git/gh shims"
+
+# bin/claude-shims asks `claude-test gate -- <git|gh> <args...>` about a call a
+# script made: exit 0 lets it run, 1 refuses it with the reason on stderr.
+gate_rc() { # expected-rc label args...
+    local want=$1 label=$2 rc=0
+    shift 2
+    GATE_ERR=$("$CT" gate -- "$@" 2>&1 >/dev/null) || rc=$?
+    assert_eq "$rc" "$want" "$label"
+}
+
+cd "$REPO"
+# Earlier sections moved the local main past $MAIN; the push is of that commit.
+LMAIN=$(git rev-parse main)
+green "$LMAIN"
+gate_rc 0 "a call that moves nothing passes" git status
+gate_rc 0 "a push of a feature branch passes" git push origin feature
+gate_rc 0 "a push to main passes while its CI is green" git push origin main
+red "$LMAIN" 91
+gate_rc 1 "a push to main of a commit whose CI is red is refused" git push origin main
+assert_contains "$GATE_ERR" 'refused `git push origin main`' "the refusal names the call"
+assert_contains "$GATE_ERR" "publish" "and the red check"
+assert_contains "$GATE_ERR" "A failing test stops its repository" "with the forward hook's reason"
+green "$LMAIN"
+red "$MAIN" 92
+git switch -q main
+gate_rc 1 "a merge into main while main's CI is red is refused" git merge feature
+git switch -q feature
+gate_rc 0 "a merge into a feature branch passes" git merge main
+green "$MAIN"
+
+rspec_exits 1
+"$CT" rspec spec/gate_spec.rb >/dev/null 2>&1 || true
+gate_rc 1 "gh pr merge is refused while a local run is red" gh pr merge 5
+assert_contains "$GATE_ERR" "local test run" "and says it is the local run"
+gate_rc 1 "so is a gh api write that merges" gh api -X PUT repos/acme/widgets/pulls/5/merge
+gate_rc 0 "a gh api read passes" gh api repos/acme/widgets/pulls/5
+rm -rf "$(git rev-parse --git-common-dir)/claude-test"
+gate_rc 0 "with the run cleared, gh pr merge passes" gh pr merge 5
+
+export CLAUDE_TEST_FAULT=parse
+gate_rc 1 "a gate that trips refuses (fail closed)" git push origin main
+assert_contains "$GATE_ERR" "fail closed" "and says so"
+unset CLAUDE_TEST_FAULT
+
+rc=0
+"$CT" gate -- ls >/dev/null 2>&1 || rc=$?
+assert_eq "$rc" 2 "the gate takes only git or gh"
+
+# The gate's own git and gh calls must not go back through a shim.
+mkdir -p "$TEST_TMP/shimdir/claude-shims"
+printf '#!/bin/sh\necho called >>"%s/shim-called"\nexit 99\n' "$TEST_TMP" >"$TEST_TMP/shimdir/claude-shims/git"
+cp "$TEST_TMP/shimdir/claude-shims/git" "$TEST_TMP/shimdir/claude-shims/gh"
+chmod +x "$TEST_TMP/shimdir/claude-shims/git" "$TEST_TMP/shimdir/claude-shims/gh"
+rc=0
+PATH="$TEST_TMP/shimdir/claude-shims:$PATH" "$CT" gate -- git push origin main >/dev/null 2>&1 || rc=$?
+assert_eq "$rc" 0 "the gate runs with a claude-shims folder first on PATH"
+assert_file_not_exists "$TEST_TMP/shim-called" "and never calls into it"
+
+# Off GitHub: test suites push to and merge from local bare repositories.
+# That publishes nothing and has no CI, so the gate checks local runs only;
+# the forward hook, for a command Claude types, still refuses it.
+BARE="$TEST_TMP/bare.git"
+LOCAL="$TEST_TMP/local"
+git init -q --bare -b main "$BARE"
+git init -q -b main "$LOCAL"
+git -C "$LOCAL" config user.email test@example.test
+git -C "$LOCAL" config user.name Test
+git -C "$LOCAL" config commit.gpgsign false
+git -C "$LOCAL" commit -q --allow-empty -m one
+git -C "$LOCAL" remote add origin "$BARE"
+git -C "$LOCAL" push -q origin main
+git -C "$LOCAL" remote set-head origin main
+git -C "$LOCAL" branch topic
+cd "$LOCAL"
+gate_rc 0 "off GitHub, a push to main passes on clean local runs" git push origin main
+gate_rc 0 "and so does a merge into main" git merge topic
+"$CT" rspec spec/local_spec.rb >/dev/null 2>&1 || true
+gate_rc 1 "but not while a local run there is red" git push origin main
+assert_contains "$GATE_ERR" "local test run" "and it says so"
+gate_rc 1 "gh steps there still fail closed" gh pr merge 5
+rm -rf "$(git rev-parse --git-common-dir)/claude-test"
+denied forward "git push origin main" "the forward hook still refuses Claude's own push there" "$LOCAL"
+rspec_exits 0
+cd "$REPO"

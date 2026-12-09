@@ -11,6 +11,10 @@
                                    publish, deploy, dispatch or push to the
                                    default branch while a test fails here or
                                    in CI (also inside bash -c and eval)
+    claude-test gate -- <git|gh> <args...>
+                                   the same check for one git or gh call that
+                                   a script made (bin/claude-shims asks it);
+                                   exit 0 lets the call run, 1 refuses it
 
 Records live in the repository's git directory (<git-common-dir>/claude-test/),
 so every worktree of a repository shares them. Each command has a record per
@@ -1413,7 +1417,11 @@ def find_forward_actions(command, cwd, depth=0, from_stdin=False):
     return actions
 
 
-def run_gate(actions):
+def run_gate(actions, off_github_ok=False):
+    """off_github_ok: a git push or merge in a repository with no GitHub remote
+    checks the local records only, instead of failing closed. Only the gate for
+    scripts' calls sets it: test suites push to and merge from local bare
+    repositories, which publishes nothing and has no CI to read."""
     gate = Gate(None)
     for action in actions:
         cwd = action["cwd"]
@@ -1421,6 +1429,8 @@ def run_gate(actions):
         if records:
             for problem in blocking_records(records):
                 gate.problems.append("local test run %s" % problem)
+        if off_github_ok and action["kind"] in ("git-push", "git-merge") and not repo_of(cwd):
+            continue
         try:
             _check_action_ci(gate, action, cwd, records)
         except GateError as e:
@@ -1496,6 +1506,18 @@ def _check_action_ci(gate, action, cwd, records):
 FORWARD_WORDS = re.compile(r"\b(git|gh|gem|npm|yarn|pnpm|cargo|rake|kamal|mix)\b")
 
 
+def forward_refusal(actions, problems):
+    return (
+        "A failing test stops its repository (~/.claude/CLAUDE.md). This would move forward ("
+        + "; ".join(sorted(set(a["why"] for a in actions)))
+        + ") while:\n- "
+        + "\n- ".join(problems)
+        + "\nFix the cause and get everything green; a hook that blocks is right until proven wrong. "
+        "If a red check isn't a test and can't go green, only the maintainer can accept it, in their "
+        'own terminal: claude-test ack <check-run-url> "<reason>".'
+    )
+
+
 def hook_forward():
     command, cwd = read_hook_input()
     if not command:
@@ -1523,15 +1545,51 @@ def hook_forward():
                     "don't work around it." % (type(e).__name__, e))
     if not problems:
         return 0
-    return deny(
-        "A failing test stops its repository (~/.claude/CLAUDE.md). This would move forward ("
-        + "; ".join(sorted(set(a["why"] for a in actions)))
-        + ") while:\n- "
-        + "\n- ".join(problems)
-        + "\nFix the cause and get everything green; a hook that blocks is right until proven wrong. "
-        "If a red check isn't a test and can't go green, only the maintainer can accept it, in their "
-        'own terminal: claude-test ack <check-run-url> "<reason>".'
-    )
+    return deny(forward_refusal(actions, problems))
+
+
+# ── Gate for the git/gh shims ────────────────────────────────────────────────
+#
+# The forward hook reads only the Bash command line, so a push or release that
+# a script makes is never seen. bin/claude-shims puts small git and gh scripts
+# first on the Bash tool's PATH; they hand anything that can't move a
+# repository forward straight to the real binary and ask `claude-test gate`
+# about the rest, with the arguments the script actually passed.
+
+def without_shims(path_value):
+    """PATH minus any claude-shims folder, so the gate's own git and gh calls
+    reach the real binaries."""
+    return os.pathsep.join(p for p in path_value.split(os.pathsep)
+                           if os.path.basename(p.rstrip("/")) != "claude-shims")
+
+
+def gate(argv):
+    if argv and argv[0] == "--":
+        argv = argv[1:]
+    if not argv or argv[0] not in ("git", "gh"):
+        sys.stderr.write("usage: claude-test gate -- <git|gh> <args...>\n")
+        return 2
+    os.environ["PATH"] = without_shims(os.environ.get("PATH", ""))
+    command = shlex.join(argv)
+    cwd = os.getcwd()
+
+    def refuse(reason):
+        sys.stderr.write("claude-test gate: refused `%s`\n%s\n" % (command, reason))
+        return 1
+
+    try:
+        if os.environ.get("CLAUDE_TEST_FAULT") == "parse":  # tests only: a parser that trips
+            raise ValueError("injected parser fault")
+        actions = find_forward_actions(command, cwd)
+        problems = run_gate(actions, off_github_ok=True) if actions else []
+    except GateError as e:
+        return refuse("Forward gate can't check, so it refuses (fail closed): %s" % e)
+    except Exception as e:  # noqa: BLE001 - a bug in the gate must not let a forward step through
+        return refuse("Forward gate failed (%s: %s), so it refuses (fail closed). Fix the gate or the cause; "
+                      "don't work around it." % (type(e).__name__, e))
+    if not problems:
+        return 0
+    return refuse(forward_refusal(actions, problems))
 
 
 # ── Entry point ──────────────────────────────────────────────────────────────
@@ -1544,6 +1602,8 @@ def main(argv):
         return show_status()
     if argv[0] == "ack":
         return acknowledge(argv[1:])
+    if argv[0] == "gate":
+        return gate(argv[1:])
     if argv[0] == "hook" and len(argv) > 1:
         if argv[1] == "guard":
             return hook_guard()
