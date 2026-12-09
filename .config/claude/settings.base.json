@@ -189,7 +189,8 @@
     "legal@synced": false,
     "product-management@synced": false,
     "cowork-plugin-management@synced": false,
-    "ruby-lsp@claude-plugins-official": true
+    "ruby-lsp@claude-plugins-official": true,
+    "swift-lsp@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "shipkit": {
