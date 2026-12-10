@@ -22,6 +22,8 @@ cp "$ROOT/bin/claude-shim" "$CO/bin/claude-shim"
 ln -s ../claude-shim "$SHIMS/git"
 ln -s ../claude-shim "$SHIMS/gh"
 export GATE_LOG="$TEST_TMP/gate.log" REAL_LOG="$TEST_TMP/real.log" GATE_RC_FILE="$TEST_TMP/gate.rc"
+# The shim's loop guards travel in the environment; start from none.
+unset CLAUDE_SHIM_TRAIL CLAUDE_SHIM_DEPTH
 
 cat >"$CO/bin/claude-test" <<'STUB'
 #!/usr/bin/env bash
@@ -148,6 +150,54 @@ if kill -0 "$pid" 2>/dev/null; then
 fi
 wait "$pid"
 assert_eq "$(real_log)" "git [status]" "two shim folders on PATH do not loop: the real git runs once"
+
+within_5s() { # label command... : run in the background, fail the suite if it is still running after 5 s
+    local label=$1
+    shift
+    "$@" &
+    local p=$!
+    for _ in $(seq 1 50); do
+        kill -0 "$p" 2>/dev/null || break
+        sleep 0.1
+    done
+    if kill -0 "$p" 2>/dev/null; then
+        kill -9 "$p"
+        fail "$label" "still running after 5 s"
+    fi
+    wait "$p" || true
+}
+
+# A test's stub git, first on PATH after the shims, that execs the git it found
+# with `command -v git`: in a Claude Code session that is the shim itself.
+WRAP="$TEST_TMP/wrap"
+mkdir -p "$WRAP"
+cat >"$WRAP/git" <<STUB
+#!/bin/sh
+echo wrapped >>"\$REAL_LOG"
+exec "$SHIMS/git" "\$@"
+STUB
+chmod +x "$WRAP/git"
+fresh
+within_5s "a wrapper that calls the shim back does not loop" env PATH="$SHIMS:$WRAP:$REAL:$PATH" git status
+assert_eq "$(real_log)" "wrapped
+git [status]" "a wrapper that calls the shim back by full path runs once, then the real git does"
+fresh
+within_5s "a push through that wrapper does not loop" env PATH="$SHIMS:$WRAP:$REAL:$PATH" git push origin main
+assert_contains "$(gate_log)" "gate -- git push origin main" "a push through that wrapper still asks the gate"
+assert_contains "$(real_log)" "git [push] [origin] [main]" "and then reaches the real git"
+
+# A wrapper with no #! line isn't remembered on the trail; the depth limit
+# stops it with an error instead of a hang.
+NOSHEBANG="$TEST_TMP/noshebang"
+mkdir -p "$NOSHEBANG"
+printf 'exec "%s" "$@"\n' "$SHIMS/git" >"$NOSHEBANG/git"
+chmod +x "$NOSHEBANG/git"
+fresh
+within_5s "a wrapper the trail can't see is stopped" sh -c 'PATH="$1:$2:$3:$PATH" git status >"$4" 2>&1; echo $? >"$5"' _ \
+    "$SHIMS" "$NOSHEBANG" "$REAL" "$TEST_TMP/noshebang.out" "$TEST_TMP/noshebang.rc"
+assert_eq "$(cat "$TEST_TMP/noshebang.rc")" 1 "a loop the trail can't see stops with exit 1"
+assert_contains "$(cat "$TEST_TMP/noshebang.out")" "stopping instead of looping" "and says why"
+assert_eq "$(real_log)" "" "and the real git never runs"
 
 status=0
 err=$(PATH="$SHIMS:$TEST_TMP/empty" /bin/bash "$SHIMS/git" status 2>&1) || status=$?

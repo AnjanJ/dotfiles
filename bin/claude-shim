@@ -29,14 +29,32 @@ case "$name" in
         ;;
 esac
 
+# A wrapper that calls the shim back would loop forever: a test's stub git,
+# first on PATH, that execs the `git` it found with `command -v git` (this
+# shim, in a Claude Code session) would be picked as the real git again on
+# every pass. Each script the shim hands a call to is remembered in
+# CLAUDE_SHIM_TRAIL, which its children inherit, and skipped when it comes
+# round again. A binary never calls back by itself, so it is not remembered,
+# and git's own nested calls (a remote helper's `git config`) keep reaching the
+# same real git. CLAUDE_SHIM_DEPTH stops any other loop with an error instead
+# of a hang.
+depth=$((${CLAUDE_SHIM_DEPTH:-0} + 1))
+if ((depth > 32)); then
+    echo "claude-shim: $name has called itself back $((depth - 1)) times through something on PATH; stopping instead of looping" >&2
+    exit 1
+fi
+export CLAUDE_SHIM_DEPTH=$depth
+trail=":${CLAUDE_SHIM_TRAIL:-}:"
+
 # The real binary: the first on PATH outside any claude-shims folder, so two
-# shim folders on PATH (a worktree's and the main checkout's) can't loop, and
-# never this script itself, wherever its folder sits.
+# shim folders on PATH (a worktree's and the main checkout's) can't loop,
+# never this script itself, wherever its folder sits, and never a script
+# already on the trail.
 real=""
 IFS=: read -r -a dirs <<<"$PATH"
 for d in "${dirs[@]}"; do
     [[ -n "$d" && "${d%/}" != */claude-shims ]] || continue
-    if [[ -x "$d/$name" && ! -d "$d/$name" && ! "$d/$name" -ef "$self" ]]; then
+    if [[ -x "$d/$name" && ! -d "$d/$name" && ! "$d/$name" -ef "$self" && "$trail" != *":$d/$name:"* ]]; then
         real="$d/$name"
         break
     fi
@@ -44,6 +62,11 @@ done
 if [[ -z "$real" ]]; then
     echo "claude-shim: no $name on PATH outside bin/claude-shims" >&2
     exit 127
+fi
+magic=""
+IFS= read -r -n 2 magic <"$real" 2>/dev/null || true
+if [[ "$magic" == "#!" ]]; then
+    export CLAUDE_SHIM_TRAIL="${CLAUDE_SHIM_TRAIL:+$CLAUDE_SHIM_TRAIL:}$real"
 fi
 
 gated=0
