@@ -603,7 +603,7 @@ gate_rc 0 "a push of a feature branch passes" git push origin feature
 gate_rc 0 "a push to main passes while its CI is green" git push origin main
 red "$LMAIN" 91
 gate_rc 1 "a push to main of a commit whose CI is red is refused" git push origin main
-assert_contains "$GATE_ERR" 'refused `git push origin main`' "the refusal names the call"
+assert_contains "$GATE_ERR" "refused \`git push origin main\`" "the refusal names the call"
 assert_contains "$GATE_ERR" "publish" "and the red check"
 assert_contains "$GATE_ERR" "A failing test stops its repository" "with the forward hook's reason"
 green "$LMAIN"

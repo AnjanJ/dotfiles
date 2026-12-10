@@ -185,6 +185,7 @@ shells=(/bin/bash /opt/homebrew/bin/bash /bin/zsh)
 for sh in "${shells[@]}"; do
     [[ -x "$sh" ]] || continue
     for start in "/a:/b" "/a:$SD:/b" "$SD:/a:/b" "/a::$SD:$SD:/b"; do
+        # shellcheck disable=SC2016 # $PATH_START, $ENVF and $PATH are for the inner shell to expand
         got=$(PATH_START="$start" ENVF="$ENVF" "$sh" -c 'PATH=$PATH_START; . "$ENVF"; printf "%s" "$PATH"')
         assert_eq "$got" "$SD:/a:/b" "$sh: from $start the shims end up first, once"
     done
