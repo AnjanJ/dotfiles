@@ -805,8 +805,6 @@ def deny(reason):
     return 0
 
 
-ACK_PATH = "claude-test/acks"
-RECORDS_PATH = "claude-test/records"
 
 # Options whose value is message text. git: the short letters that take a value
 # (the message letter, the file letter, the rest) per subcommand. gh: per
@@ -962,6 +960,41 @@ def scratch_session():
     return False
 
 
+# claude-test keeps its records in <git dir>/claude-test and the acknowledgements
+# in ~/.local/state/claude-test. A command reaches either through a path with
+# `claude-test/` in it, a folder path ending in `/claude-test` (cd there, then
+# act on records/ or acks/), or a bare `claude-test` given to a command that
+# works on files and folders. The program itself is `claude-test`,
+# `bin/claude-test` or a path ending in it, and is not a folder.
+STATE_DIR_MARK = "claude-test/"
+FOLDER_COMMANDS = {"cd", "pushd", "rm", "rmdir", "mv", "cp", "ln", "touch", "mkdir", "find", "ls",
+                   "tar", "rsync", "chmod", "chown", "ditto"}
+
+
+def _names_state_dir(command):
+    """True when the line reaches claude-test's records or acknowledgements by
+    a path, outside message text. Names built at run time, globs and programs
+    that open the files themselves are not seen: this catches the plain ways."""
+    if STATE_DIR_MARK in command and not _named_only_in_prose(command, STATE_DIR_MARK):
+        return True
+    try:
+        commands = split_commands(command)
+    except Exception:  # noqa: BLE001 - the raw check above has run
+        return False
+    for words in commands:
+        prose, _ = _prose_values(words)
+        k, _ = strip_wrappers(words)
+        head = _base(words[k]) if k is not None and k < len(words) else ""
+        for idx, w in enumerate(words):
+            if idx in prose:
+                continue
+            if w.endswith("/claude-test") and not w.endswith("bin/claude-test"):
+                return True
+            if w == "claude-test" and k is not None and idx > k and head in FOLDER_COMMANDS:
+                return True
+    return False
+
+
 def hook_guard():
     command, _cwd = read_hook_input()
     if not command:
@@ -970,13 +1003,13 @@ def hook_guard():
         "Only the maintainer can accept a red CI check, in their own terminal: "
         'claude-test ack <check-run-url> "<reason>". Ask them; don\'t try another way.'
     )
-    if ACK_PATH in command and not _named_only_in_prose(command, ACK_PATH):
-        return deny(refusal)
-    if RECORDS_PATH in command and not _named_only_in_prose(command, RECORDS_PATH):
+    if _names_state_dir(command):
+        if "acks" in command:
+            return deny(refusal)
         return deny(
-            "claude-test's records are the gate's evidence, so they aren't Claude's to touch. "
-            "`claude-test status` lists them; a failure clears when the same command, or the "
-            "runner's full suite, passes through claude-test."
+            "claude-test's records and acknowledgements are the gate's evidence, so they aren't "
+            "Claude's to touch, by any path. `claude-test status` lists them; a failure clears when "
+            "the same command, or the runner's full suite, passes through claude-test."
         )
     try:
         commands = split_commands(command)

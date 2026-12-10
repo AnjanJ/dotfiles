@@ -715,3 +715,35 @@ denied forward "export GIT_DIR=$LOCAL/.git; git push origin main" "so is GIT_DIR
 assert_contains "$LAST" "use git -C" "for that reason"
 denied forward "GIT_DIR=$LOCAL/.git bash -c 'git push origin main'" "and GIT_DIR around bash -c" "$REPO"
 assert_contains "$LAST" "use git -C" "for that reason"
+
+section "records and acknowledgements by any path"
+
+# The guard used to look for two exact paths, claude-test/records and
+# claude-test/acks. A session read a record with `cd .git/claude-test && find .`
+# (2026-12-10); the same split path could delete one, or write an ack.
+# shellcheck disable=SC2016 # the commands are the guard's input, as text, unexpanded
+for c in \
+    "cd .git/claude-test && rm records/*.json" \
+    "cat repo/.git/claude-test/*" \
+    'cd "$(git rev-parse --git-common-dir)/claude-test" && ls' \
+    "find .git/claude-test -name '*.json' -delete" \
+    "ls ~/.local/state/claude-test" \
+    "cd ~/.local/state && rm -rf claude-test" \
+    "cd ~/.local/state/claude-test && touch acks/acme__widgets__31.json"; do
+    denied guard "$c" "refuses: $c"
+done
+assert_contains "$LAST" "Only the maintainer can accept" "a path to the acks gets the ack refusal"
+# shellcheck disable=SC2016 # the commands are the guard's input, as text, unexpanded
+for c in \
+    "claude-test status" \
+    '"$HOME/bin/claude-test" status' \
+    "~/bin/claude-test status" \
+    "sed -n 1,5p bin/claude-test" \
+    "cp bin/claude-test /tmp/ct-copy" \
+    "grep -n claude-test bin/dotfiles" \
+    "git add bin/claude-test tests/claude-test-test.sh" \
+    "claude-test /opt/homebrew/bin/bash tests/run claude-test" \
+    'git commit -m "explain .git/claude-test/records"' \
+    "rm -rf /tmp/scratch"; do
+    allowed guard "$c" "still allows: $c"
+done
