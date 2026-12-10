@@ -3,7 +3,8 @@
   "syncClaudeAiSkills": false,
   "env": {
     "CLAUDE_CODE_SUBAGENT_MODEL": "opus",
-    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
+    "LAST30DAYS_ENGINE": "python"
   },
   "permissions": {
     "allow": [],
@@ -42,7 +43,8 @@
     "security-review": "user-invocable-only",
     "init": "user-invocable-only",
     "code-review": "user-invocable-only",
-    "workflow-authoring": "user-invocable-only"
+    "workflow-authoring": "user-invocable-only",
+    "last30days": "user-invocable-only"
   },
   "deniedMcpServers": [
     {
