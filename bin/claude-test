@@ -1191,6 +1191,23 @@ def _resolve(base, path):
 PUSH_VALUE_OPTS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec", "--signed"}
 
 
+def _local_destination(remote, cwd):
+    """Whether a push's remote (a configured remote's name, or a URL or path
+    given in its place) is a repository on this disk: a path or a file:// URL.
+    Anything with a host (https://, ssh://, git@host:path) is not."""
+    url = git(["config", "--get", "remote.%s.url" % remote], cwd) or remote
+    if url.startswith("file://"):
+        return True
+    if "://" in url:
+        return False
+    if url.startswith(("/", "./", "../", "~")):
+        return True
+    # git reads host:path as ssh unless a slash comes before the colon.
+    if ":" in url.split("/", 1)[0]:
+        return False
+    return os.path.isdir(_resolve(cwd, url))
+
+
 def git_push_targets(words, k, cwd):
     """For `git push ...` starting at subcommand index k: (forward?, src revs, why)."""
     opts_forward = None
@@ -1219,6 +1236,14 @@ def git_push_targets(words, k, cwd):
     if default is None:
         repo = repo_of(cwd)
         if not repo:
+            if _local_destination(remote, cwd):
+                # A push to a repository on this disk from one with no GitHub
+                # remote, such as a test suite seeding its bare repository by
+                # path. It publishes nothing; it still counts as a forward
+                # step, so the gate's off-GitHub rule checks the local records
+                # and the hook, for a push Claude types, still refuses it.
+                srcs = [s.lstrip("+").partition(":")[0] for s in refspecs] or ["HEAD"]
+                return True, [s for s in srcs if s] or ["HEAD"], "git push to a local repository (%s)" % remote
             raise GateError("git push from %s: can't tell which GitHub repository it is" % cwd)
         default = gh_api("repos/%s/%s" % repo, jq=".default_branch").strip()
     srcs = []

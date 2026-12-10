@@ -666,6 +666,26 @@ assert_contains "$GATE_ERR" "local test run" "and it says so"
 gate_rc 1 "gh steps there still fail closed" gh pr merge 5
 rm -rf "$(git rev-parse --git-common-dir)/claude-test"
 denied forward "git push origin main" "the forward hook still refuses Claude's own push there" "$LOCAL"
+
+# A suite seeding its bare repository by path, from a repository with no
+# remote at all (github-auto-test.sh does): the same off-GitHub rule. Before
+# 2026-12-10 the gate failed closed here, so the push never ran.
+SEED="$TEST_TMP/seed"
+git init -q -b main "$SEED"
+git -C "$SEED" config user.email test@example.test
+git -C "$SEED" config user.name Test
+git -C "$SEED" config commit.gpgsign false
+git -C "$SEED" commit -q --allow-empty -m seed
+cd "$SEED"
+gate_rc 0 "off GitHub, a push by path to a local repository passes on clean local runs" git push -q "$BARE" main
+gate_rc 0 "and so does one to a file:// URL" git push -q "file://$BARE" main
+rspec_exits 1
+"$CT" rspec spec/seed_spec.rb >/dev/null 2>&1 || true
+gate_rc 1 "but not while a local run there is red" git push -q "$BARE" main
+rm -rf "$(git rev-parse --git-common-dir)/claude-test"
+gate_rc 1 "a push from there to a GitHub URL still fails closed" git push https://github.com/acme/widgets.git main
+gate_rc 1 "and so does one to a host:path address" git push git@github.com:acme/widgets.git main
+denied forward "git push $BARE main" "the forward hook still refuses Claude's own push by path" "$SEED"
 rspec_exits 0
 cd "$REPO"
 
