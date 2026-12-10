@@ -747,3 +747,24 @@ for c in \
     "rm -rf /tmp/scratch"; do
     allowed guard "$c" "still allows: $c"
 done
+
+section "the gate reads acks from the account's home"
+
+# A script runs with whatever HOME and XDG_STATE_HOME it sets, so the gate
+# reads acknowledgements from the account's own home folder only; the hooks,
+# in Claude Code's environment, keep reading XDG_STATE_HOME (2026-12-10).
+cd "$REPO"
+red "$LMAIN" 95
+mkdir -p "$XDG_STATE_HOME/claude-test/acks"
+echo '{"url":"x","reason":"written by a script","time":0}' >"$XDG_STATE_HOME/claude-test/acks/acme__widgets__95.json"
+allowed forward "git push origin main" "the hook honours an ack in its state folder"
+gate_rc 1 "the gate ignores an ack under XDG_STATE_HOME" git push origin main
+FAKE_HOME="$TEST_TMP/fake-home"
+mkdir -p "$FAKE_HOME/.local/state/claude-test/acks"
+cp "$XDG_STATE_HOME/claude-test/acks/acme__widgets__95.json" "$FAKE_HOME/.local/state/claude-test/acks/"
+rc=0
+env -u XDG_STATE_HOME HOME="$FAKE_HOME" "$CT" gate -- git push origin main >/dev/null 2>&1 || rc=$?
+assert_eq "$rc" 1 "and an ack under a HOME the script set"
+rm -f "$XDG_STATE_HOME/claude-test/acks/acme__widgets__95.json"
+green "$LMAIN"
+gate_rc 0 "with the check green again, the push passes" git push origin main
