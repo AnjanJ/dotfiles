@@ -1322,12 +1322,23 @@ def _push_default(cwd):
     return default
 
 
-def find_forward_actions(command, cwd, depth=0, from_stdin=False):
+GIT_ENV_REDIRECT = re.compile(r"(?:^|[\s;&|(])(?:export\s+)?(?:GIT_DIR|GIT_WORK_TREE)=")
+
+
+def _git_redirected(global_words):
+    """True when git's own options name another repository than the folder the
+    command runs in: --git-dir or --work-tree, as one word or two."""
+    return any(w in ("--git-dir", "--work-tree") or w.startswith(("--git-dir=", "--work-tree="))
+               for w in global_words)
+
+
+def find_forward_actions(command, cwd, depth=0, from_stdin=False, git_env=False):
     """Each forward action in the line: (description, cwd it runs in, simple command).
     from_stdin: the line runs under xargs, so its commands get arguments the gate
-    can't see."""
+    can't see. git_env: an outer line set GIT_DIR or GIT_WORK_TREE."""
     actions = []
     here = cwd
+    git_env = git_env or bool(GIT_ENV_REDIRECT.search(command))
     for words in split_commands(command):
         moved = _cd_target(words, here)
         if moved:
@@ -1345,7 +1356,7 @@ def find_forward_actions(command, cwd, depth=0, from_stdin=False):
             # A step run by an inner shell is still a step: bash -c 'git push origin main'.
             script = _shell_script(w) if b in SHELLS else " ".join(w[1:])
             if script and depth < 2:
-                actions += find_forward_actions(script, here, depth + 1, via_xargs)
+                actions += find_forward_actions(script, here, depth + 1, via_xargs, git_env)
             continue
         if b in DEPLOY_SUBCOMMANDS and len(w) > 1 and w[1] in DEPLOY_SUBCOMMANDS[b]:
             actions.append({"kind": "deploy", "cwd": here, "why": " ".join(w[:2])})
@@ -1355,6 +1366,11 @@ def find_forward_actions(command, cwd, depth=0, from_stdin=False):
             run_in = _resolve(here, directory) if directory else here
             if sub >= len(w):
                 continue
+            if w[sub] in ("push", "merge") and (git_env or _git_redirected(w[1:sub])):
+                # The gate reads the folder the command runs in; these name another
+                # repository, which it would not check.
+                raise GateError("git %s with --git-dir, --work-tree, GIT_DIR or GIT_WORK_TREE: the gate "
+                                "can't tell which repository moves; use git -C <dir> instead" % w[sub])
             if w[sub] == "push" and via_xargs:
                 if not any(a in ("-d", "--delete") for a in w[sub + 1:]):
                     # Checked as a push to the default branch, of HEAD or of that branch.

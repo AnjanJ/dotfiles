@@ -688,3 +688,30 @@ green "$LMAIN"
 PATH="$SHIMMED_PATH" bash -c 'git push -q origin main'
 assert_eq "$(git -C "$PUSHED" rev-parse refs/heads/main)" "$LMAIN" "once CI is green the script's push goes through"
 git -C "$REPO" remote set-url --delete --push origin "$PUSHED"
+
+section "a push that names another repository"
+
+# The gate and the hook read the folder a command runs in. --git-dir,
+# --work-tree, GIT_DIR and GIT_WORK_TREE name another repository, which they
+# would not check: from an off-GitHub folder the gate's off-GitHub rule waved
+# through a push of a GitHub repository (2026-12-10), and from a green
+# repository the hook checked the wrong one's CI. Both now refuse.
+cd "$LOCAL"
+gate_rc 1 "the gate refuses --git-dir pointing at another repository" git --git-dir="$REPO/.git" push origin main
+assert_contains "$GATE_ERR" "use git -C" "and says what to use instead"
+gate_rc 1 "and --git-dir as two words" git --git-dir "$REPO/.git" push origin main
+gate_rc 1 "and --work-tree" git --work-tree="$REPO" merge topic
+gate_rc 0 "a --git-dir call that moves nothing passes" git --git-dir="$REPO/.git" log
+gate_rc 0 "off GitHub, a plain push still passes" git push origin main
+denied forward "git --git-dir=$REPO/.git push origin main" "the hook refuses it from there too" "$LOCAL"
+assert_contains "$LAST" "use git -C" "for that reason"
+denied forward "GIT_DIR=$REPO/.git git push origin main" "and GIT_DIR in front of git" "$LOCAL"
+assert_contains "$LAST" "use git -C" "for that reason"
+allowed forward "git --git-dir=$REPO/.git log --oneline" "a --git-dir read is still allowed" "$LOCAL"
+cd "$REPO"
+denied forward "git --git-dir=$LOCAL/.git push origin main" "from a green GitHub repository, --git-dir elsewhere is refused" "$REPO"
+assert_contains "$LAST" "use git -C" "rather than checking this repository's CI"
+denied forward "export GIT_DIR=$LOCAL/.git; git push origin main" "so is GIT_DIR exported earlier in the line" "$REPO"
+assert_contains "$LAST" "use git -C" "for that reason"
+denied forward "GIT_DIR=$LOCAL/.git bash -c 'git push origin main'" "and GIT_DIR around bash -c" "$REPO"
+assert_contains "$LAST" "use git -C" "for that reason"
