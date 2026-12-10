@@ -958,17 +958,6 @@ ollama run qwen3.6-35b-a3b:iq4xs "..."  # direct (rarely needed; prefer `llm`)
 ```
 **Local model**: `qwen3.6-35b-a3b:iq4xs` is the single local model. See `docs/AI_TOOLS.md` for which tool uses what.
 
-### gh copilot — GitHub Copilot CLI
-**What**: Built into `gh ≥ 2.49`. Suggests + explains shell commands.
-**When**: "What's the syntax for X?" / "What does this command do?"
-**Aliased as**: `ghcs` (suggest), `ghce` (explain).
-**Usage**:
-```bash
-ghcs "find files larger than 100MB modified in last week"
-ghce "git rebase --interactive HEAD~5"
-```
-**Setup**: needs an active Copilot subscription. First run prompts for auth.
-
 ### explain-last — instant context
 **What**: Custom function in `.zshrc-terminal-enhancements`. Pipes your last shell command through `llm`.
 **When**: You ran something complex (regex, pipeline) and want a plain-English breakdown.

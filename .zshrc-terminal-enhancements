@@ -19,7 +19,7 @@
 #  9. Neovim (modal text editor)
 # 10. Helpful Aliases (vif, cdf, lg, lzd, etc.)
 # 11. zsh enhancements (autosuggestions + syntax highlighting)
-# 12. AI/LLM shell tooling (llm, ollama, gh-copilot)
+# 12. AI/LLM shell tooling (llm, ollama)
 # 13. Worktrees, archives, SSH port forwards (gwa, gwr, compress, fip)
 #
 # ============================================
@@ -252,21 +252,6 @@ fi
 #           dotfiles agent model
 #           llm install llm-ollama
 #           cat script.sh | llm -m ollama/qwen3.6-35b-a3b:iq4xs "review this"
-#
-# `gh copilot`: GitHub Copilot CLI (built-in to gh ≥ 2.49; requires Copilot subscription).
-#         Examples:
-#           gh copilot suggest "find files larger than 100MB"
-#           gh copilot explain "git log --since=7.days"
-#         Aliases below shorten the common cases.
-
-# Defined unconditionally: probing with `gh copilot --help` at startup cost
-# ~115ms on every shell (it loads the full gh binary and its extensions).
-# If the extension is absent the alias simply errors when used, which is a
-# far better trade than paying the probe on every single prompt.
-if command -v gh > /dev/null; then
-    alias ghcs='gh copilot suggest'
-    alias ghce='gh copilot explain'
-fi
 
 # Quick "explain the last command" via llm if available
 if command -v llm > /dev/null; then

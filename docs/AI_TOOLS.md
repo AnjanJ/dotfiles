@@ -8,7 +8,6 @@ A modern shell needs AI tooling. This setup wires LLMs into the daily flow witho
 |------|--------------|---------|
 | **Claude Code** | Full coding agent (CLI + IDE) | `claude` or VS Code/Zed extension |
 | **Codex** | OpenAI's terminal coding agent | `codex` |
-| **GitHub Copilot CLI** | Suggests/explains shell commands | `ghcs` / `ghce` |
 | **llm** | Pipe text → LLM, get text back | `\| llm "..."` |
 | **ollama** | Run LLMs locally (offline + private) | `ollama run <model>` or via `llm` |
 | **explain-last** | "What did that command do?" | `explain-last` |
@@ -86,20 +85,6 @@ llm -c "give me a JS example"   # remembers the previous answer
 llm logs                         # see history
 ```
 
-## `gh copilot` — built into `gh`
-
-Already comes with `gh ≥ 2.49`. Two subcommands, two aliases:
-
-```bash
-ghcs "find files larger than 100MB modified in the last week"
-# Suggests: find . -type f -size +100M -mtime -7
-
-ghce "git rebase --interactive HEAD~5"
-# Explains the command in plain English
-```
-
-Requires an active GitHub Copilot subscription. First run prompts for auth.
-
 ## `ollama` — local LLMs (offline + private)
 
 Local models run on your Mac. No data leaves your machine. Great for:
@@ -160,8 +145,7 @@ $ explain-last
 ## Picking the right tool
 
 - **"I need a coding agent that can edit my files."** → Claude Code
-- **"I forgot the syntax for X."** → `ghcs "X"`
-- **"What does this regex/pipe do?"** → `ghce "..."` or `explain-last`
+- **"What does this regex/pipe do?"** → `explain-last`
 - **"Process this stdin and give me text back."** → `llm`
 - **"I'm offline / this is sensitive."** → ollama via `llm` (default), or `ollama run` directly
 - **"I want a chat-style interface."** → Claude Code app, Perplexity, or `llm chat`

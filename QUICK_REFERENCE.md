@@ -380,10 +380,6 @@ llm -m gpt-4o "switch model per call"      # needs OPENAI_API_KEY or `llm keys s
 llm -c "continue last conversation"
 llm logs                                    # browse history
 
-# GitHub Copilot CLI (built into gh ≥ 2.49)
-ghcs "find files larger than 100MB"        # suggest a command
-ghce "git rebase -i HEAD~5"                # explain a command
-
 # Local LLM management
 ollama list                                 # what's downloaded
 dotfiles agent model  # build the single local model (pulls ~18 GB once)
