@@ -15,7 +15,20 @@ URL="git+https://github.com/octo/repo.git"
 OLD_URL="github-auto://github.com/octo/repo.git"
 STUB="$TEST_TMP/stub"
 LOG="$TEST_TMP/log"
-REAL_GIT="$(command -v git)"
+# The git this suite wraps must be the real one. In a Claude Code session the
+# first git on PATH is bin/claude-shims/git, which sends the e2e push below
+# (to a github.com address that a stub ssh serves from disk) to the forward
+# gate, and which the stub git below would call back into. So skip any
+# claude-shims folder, the way the shim itself does.
+REAL_GIT=""
+IFS=: read -r -a path_dirs <<<"$PATH"
+for d in "${path_dirs[@]}"; do
+    if [[ -n "$d" && "${d%/}" != */claude-shims && -x "$d/git" && ! -d "$d/git" ]]; then
+        REAL_GIT="$d/git"
+        break
+    fi
+done
+[[ -n "$REAL_GIT" ]] || fail "a real git is on PATH" "none outside bin/claude-shims"
 mkdir -p "$STUB" "$LOG"
 
 # gh: logged in or out. Logged in, it also swallows any stdin it is given,
