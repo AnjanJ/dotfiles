@@ -81,3 +81,42 @@ bat_cache_stale() {
     bat --plain /dev/null >/dev/null 2>&1 && return 1
     bat --no-custom-assets --plain /dev/null >/dev/null 2>&1
 }
+
+# ── AeroSpace builds ──────────────────────────
+# Upgrading AeroSpace replaces the app and its `aerospace` command on disk,
+# but the app that is running stays the old build until it is quit and
+# opened again: `aerospace reload-config` reloads the config, not the app.
+
+# The version folders Homebrew keeps for the aerospace cask, one per line,
+# none when it isn't installed as a cask. A file read, so taking it before
+# and after `brew upgrade` tells whether the upgrade moved AeroSpace without
+# asking the app anything.
+aerospace_installed_builds() {
+    local caskroom dir
+    caskroom=$(brew --caskroom 2>/dev/null) || return 0
+    for dir in "$caskroom"/aerospace/*/; do
+        [[ -d "$dir" ]] || continue
+        dir=${dir%/}
+        printf '%s\n' "${dir##*/}"
+    done
+}
+
+# True when the AeroSpace app that is running is another build than the
+# installed `aerospace` command. `aerospace --version` prints both on stdout
+# (0.21 and 0.22 alike), the running one as "Unknown. The server is not
+# responding" when the app isn't running, which counts as no mismatch.
+# Prints the running build, then the installed one: the version alone,
+# unless only the build hash after it tells them apart.
+aerospace_stale_app() {
+    command -v aerospace >/dev/null 2>&1 || return 1
+    local out running installed
+    out=$(aerospace --version 2>/dev/null) || return 1
+    installed=$(printf '%s\n' "$out" | sed -n 's/^aerospace CLI client version: //p')
+    running=$(printf '%s\n' "$out" | sed -n 's/^AeroSpace\.app server version: //p')
+    [[ -n "$installed" && -n "$running" && "$running" != Unknown* && "$running" != "$installed" ]] || return 1
+    if [[ "${running%% *}" != "${installed%% *}" ]]; then
+        running=${running%% *}
+        installed=${installed%% *}
+    fi
+    printf '%s\n%s\n' "$running" "$installed"
+}

@@ -178,6 +178,13 @@ check_file ~/.config/aerospace/aerospace.toml "Aerospace config"
 if pgrep -x "AeroSpace" > /dev/null; then
     echo -e "${GREEN}✓${NC} Aerospace: ${GREEN}running${NC}"
     PASSED=$((PASSED + 1))
+    # After an upgrade the app keeps running the old build until it is quit
+    # and opened again (see aerospace_stale_app in _helpers.sh).
+    if aerospace_builds=$(aerospace_stale_app); then
+        { read -r aerospace_running; read -r aerospace_installed; } <<< "$aerospace_builds"
+        echo -e "${YELLOW}⚠${NC} Aerospace: ${YELLOW}$aerospace_running running, $aerospace_installed installed${NC} (quit AeroSpace from its menu-bar icon and open it again)"
+        WARNINGS=$((WARNINGS + 1))
+    fi
 else
     echo -e "${YELLOW}⚠${NC} Aerospace: ${YELLOW}not running${NC}"
     WARNINGS=$((WARNINGS + 1))

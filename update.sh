@@ -302,12 +302,18 @@ if bash "$DOTFILES_DIR/bin/dotfiles-toggle" --enabled tap-auto-update; then
         || print_warning "Could not update your tap's packages; continuing"
 fi
 
-# Upgrade already-installed packages
+# Upgrade already-installed packages. AeroSpace's builds are read on either
+# side: an upgrade leaves the old app running, which step 5 reports.
+_aerospace_builds_before=$(aerospace_installed_builds)
 if brew upgrade; then
     print_success "Homebrew packages upgraded"
 else
     print_warning "brew upgrade failed for at least one package; continuing"
     FAILED_STEPS+=("brew upgrade")
+fi
+_aerospace_upgraded=false
+if [[ "$(aerospace_installed_builds)" != "$_aerospace_builds_before" ]]; then
+    _aerospace_upgraded=true
 fi
 brew cleanup || print_warning "brew cleanup failed; continuing"
 
@@ -613,6 +619,16 @@ print_step "Step 5: Restarting what changed..."
 
 bash "$DOTFILES_DIR/bin/dotfiles-restart" --pending
 
+# A restart above reloads AeroSpace's config, not the app. When brew upgrade
+# replaced AeroSpace, the old build keeps running until it is quit and opened
+# again; quitting it mid-update would reshuffle every window, so say so.
+_aerospace_relaunch=""
+if [[ "$_aerospace_upgraded" == true ]] && _aerospace_builds=$(aerospace_stale_app); then
+    { read -r _aerospace_running; read -r _aerospace_installed; } <<< "$_aerospace_builds"
+    _aerospace_relaunch="Quit AeroSpace from its menu-bar icon and open it again: $_aerospace_installed is installed, $_aerospace_running is still running"
+    print_warning "$_aerospace_relaunch"
+fi
+
 bash "$DOTFILES_DIR/bin/dotfiles-hook" post-update
 
 # ============================================
@@ -709,5 +725,8 @@ echo "  Update Complete!"
 echo "  =========================================="
 echo ""
 echo "   Restart your terminal or run: source ~/.zshrc"
+if [[ -n "$_aerospace_relaunch" ]]; then
+    echo "   $_aerospace_relaunch"
+fi
 echo "   Transcript: $UPDATE_LOG"
 echo ""

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), Brewfile packages the machine lacks installed after the upgrade (only its chosen groups, `--interactive` asks, `--yes` without sudo, the `auto-install` toggle, a failed install reported), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle)
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), Brewfile packages the machine lacks installed after the upgrade (only its chosen groups, `--interactive` asks, `--yes` without sudo, the `auto-install` toggle, a failed install reported), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle), an AeroSpace upgrade that leaves the old build running told to quit and open it again (not when nothing was upgraded or the app isn't running)
 # shellcheck disable=SC2034
 
 # ============================================
@@ -183,6 +183,10 @@ if [[ "\$1 \$2" == "bundle check" ]]; then
     fi
 fi
 [[ "\$1" == "--caskroom" ]] && echo "$TEST_TMP/caskroom"
+# UPGRADE_AEROSPACE_TO: brew upgrade installs this AeroSpace version.
+if [[ "\$1" == "upgrade" && -n "\${UPGRADE_AEROSPACE_TO:-}" ]]; then
+    mkdir -p "$TEST_TMP/caskroom/aerospace/\$UPGRADE_AEROSPACE_TO"
+fi
 if [[ "\$1" == "bundle" && "\$2" == "dump" ]]; then
     for a in "\$@"; do
         [[ "\$a" == --file=* ]] || continue
@@ -793,6 +797,43 @@ test_37p_missing_brewfile_packages_are_installed() {
     assert_file_not_exists "$filtered" "which is removed afterwards"
 }
 
+test_37q_aerospace_upgrade_asks_for_a_relaunch() {
+    echo ""
+    section "Test 37q: An AeroSpace upgrade asks for the app to be quit and opened again"
+    setup_pipeline_sandbox
+    rm -rf "$TEST_TMP/caskroom/aerospace" "$TEST_TMP/aerospace-app"
+    mkdir -p "$TEST_TMP/caskroom/aerospace/0.21.3-Beta"
+    # The installed command is 0.22.0; the app answers with the build in
+    # $TEST_TMP/aerospace-app, 0.21.3 until a case writes another.
+    cat > "$STUB/aerospace" <<EOF
+#!/bin/bash
+echo "aerospace \$*" >> "$CALLS"
+if [[ "\$1" == "--version" ]]; then
+    echo "aerospace CLI client version: 0.22.0-Beta 009d1b8c"
+    echo "AeroSpace.app server version: \$(cat "$TEST_TMP/aerospace-app" 2>/dev/null || echo "0.21.3-Beta d56e1637")"
+fi
+exit 0
+EOF
+    chmod +x "$STUB/aerospace"
+    local out relaunch="Quit AeroSpace from its menu-bar icon and open it again: 0.22.0-Beta is installed, 0.21.3-Beta is still running"
+
+    out=$(UPGRADE_AEROSPACE_TO=0.22.0-Beta run_update)
+    assert_contains "$out" "$relaunch" "an upgrade that leaves the old build running says to quit and open it"
+    assert_eq "$(/usr/bin/grep -cF "$relaunch" <<< "$out")" "2" "in step 5 and again in the closing instructions"
+    assert_contains "$out" "Update Complete" "and the update still completes"
+
+    : > "$CALLS"
+    out=$(run_update)
+    assert_not_contains "$out" "Quit AeroSpace" "a run that upgrades nothing says nothing, though the old build still runs"
+    assert_file_not_contains "$CALLS" "aerospace --version" "and doesn't ask AeroSpace"
+
+    echo "Unknown. The server is not responding" > "$TEST_TMP/aerospace-app"
+    out=$(UPGRADE_AEROSPACE_TO=0.23.0-Beta run_update)
+    assert_file_contains "$CALLS" "^aerospace --version$" "an upgrade asks AeroSpace which build runs"
+    assert_not_contains "$out" "Quit AeroSpace" "and says nothing when the app isn't running"
+    rm -rf "$TEST_TMP/caskroom/aerospace" "$TEST_TMP/aerospace-app"
+}
+
 test_38_transcript() {
     echo ""
     section "Test 38: Transcript"
@@ -842,4 +883,5 @@ test_37m_theme_rendered_after_pull
 test_37n_pulled_lockfile_moves_nvim_plugins
 test_37o_default_app_is_set
 test_37p_missing_brewfile_packages_are_installed
+test_37q_aerospace_upgrade_asks_for_a_relaunch
 test_38_transcript
