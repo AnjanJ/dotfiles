@@ -170,7 +170,7 @@ cask "helium-browser"            # Helium from helium.computer; the "helium" cas
 cask "zen"
 
 # @group utilities — Misc desktop utilities
-cask "balenaetcher"
+cask "etcher"
 cask "calibre"
 cask "libreoffice"
 cask "raspberry-pi-imager"

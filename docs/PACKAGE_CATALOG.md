@@ -16,7 +16,7 @@ Homebrew ships no description for taps or font casks, so those two columns state
 more useful instead: what the tap actually gives you, and whether a font is really in use.
 Taps flagged **REDUNDANT** supply nothing you use — their formulae moved into homebrew/core.
 
-Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py` · last built 2026-12-07
+Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py` · last built 2026-12-11
 
 ## Contents
 
@@ -272,7 +272,7 @@ Regenerate after editing the Brewfile: `python3 scripts/catalog/build-catalog.py
 
 | Package | What it is | Learn more |
 |---|---|---|
-| `balenaetcher` | Tool to flash OS images to SD cards & USB drives | [docs](https://balena.io/etcher) |
+| `etcher` | Tool to flash OS images to SD cards & USB drives | [docs](https://balena.io/etcher) |
 | `calibre` | E-books management software | [docs](https://calibre-ebook.com/) |
 | `libreoffice` | Free cross-platform office suite, fresh version | [docs](https://www.libreoffice.org/) |
 | `raspberry-pi-imager` | Imaging utility to install operating systems to a microSD card | [docs](https://www.raspberrypi.com/software/) |
