@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), Brewfile packages the machine lacks installed after the upgrade (only its chosen groups, `--interactive` asks, `--yes` without sudo, the `auto-install` toggle, a failed install reported), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle), an AeroSpace upgrade that leaves the old build running told to quit and open it again (not when nothing was upgraded or the app isn't running)
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), Brewfile packages the machine lacks installed after the upgrade (only its chosen groups, `--interactive` asks, `--yes` without sudo, the `auto-install` toggle, a failed install reported), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle), an AeroSpace upgrade that leaves the old build running told to quit and open it again (not when nothing was upgraded or the app isn't running), and the `trusted: true` that Homebrew's dump adds not reported as package drift
 # shellcheck disable=SC2034
 
 # ============================================
@@ -187,10 +187,12 @@ fi
 if [[ "\$1" == "upgrade" && -n "\${UPGRADE_AEROSPACE_TO:-}" ]]; then
     mkdir -p "$TEST_TMP/caskroom/aerospace/\$UPGRADE_AEROSPACE_TO"
 fi
+# The dump is the Brewfile, rewritten by DUMP_SED (a sed -E script) the way
+# Homebrew rewrites lines, plus the DUMP_EXTRA lines.
 if [[ "\$1" == "bundle" && "\$2" == "dump" ]]; then
     for a in "\$@"; do
         [[ "\$a" == --file=* ]] || continue
-        cp "$MOCK/Brewfile" "\${a#--file=}"
+        sed -E "\${DUMP_SED:-}" "$MOCK/Brewfile" > "\${a#--file=}"
         [[ -n "\${DUMP_EXTRA:-}" ]] && printf '%s\n' "\$DUMP_EXTRA" >> "\${a#--file=}"
     done
 fi
@@ -834,6 +836,25 @@ EOF
     rm -rf "$TEST_TMP/caskroom/aerospace" "$TEST_TMP/aerospace-app"
 }
 
+test_37r_package_comparison_ignores_dump_noise() {
+    echo ""
+    section "Test 37r: the package comparison ignores what the dump adds that isn't a package"
+
+    setup_pipeline_sandbox
+    local out trusted
+    printf '%s\n' 'tap "me/tap"' 'brew "jq"' 'brew "me/tap/tool"' 'cask "me/tap/app"' > "$MOCK/Brewfile"
+    (cd "$MOCK" && git commit -qam "tap packages" && git push -q origin main)
+    # Homebrew 7 writes `trusted: true` on a trusted tap and on each package from it.
+    trusted='/me\/tap/s/$/, trusted: true/'
+    out=$(DUMP_SED="$trusted" run_update --no-snapshot)
+    assert_contains "$out" "No changes since last snapshot" "a trusted tap and its packages are not drift"
+    assert_not_contains "$out" "trusted" "nor named as drift"
+
+    out=$(DUMP_SED="$trusted" DUMP_EXTRA='brew "other/tap/new", trusted: true' run_update --no-snapshot)
+    assert_contains "$out" "+1 new on system, -0 in Brewfile but not installed" "a package the Brewfile lacks is still drift"
+    assert_contains "$out" '+ brew "new"' "named without the trust note"
+}
+
 test_38_transcript() {
     echo ""
     section "Test 38: Transcript"
@@ -884,4 +905,5 @@ test_37n_pulled_lockfile_moves_nvim_plugins
 test_37o_default_app_is_set
 test_37p_missing_brewfile_packages_are_installed
 test_37q_aerospace_upgrade_asks_for_a_relaunch
+test_37r_package_comparison_ignores_dump_noise
 test_38_transcript

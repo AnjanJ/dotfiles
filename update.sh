@@ -434,6 +434,10 @@ if [[ -f "$DOTFILES_DIR/Brewfile.snapshot" ]]; then
     #   - strip trailing inline comments (`brew "jq"  # …`  →  `brew "jq"`)
     #   - resolve `brew "owner/tap/pkg"` → `brew "pkg"` to match what
     #     `brew bundle dump` writes when the tap is already declared
+    #   - drop `trusted: true`, which Homebrew 7's dump adds to every tap and
+    #     every package from one; it records this machine's tap trust, not a
+    #     different package, and left in it showed each one as both added
+    #     and missing
     # Packages kept in the personal tap count as listed: the tap is their
     # record, and they stay out of the public Brewfile on purpose.
     _normalize_brewfile() {
@@ -441,6 +445,7 @@ if [[ -f "$DOTFILES_DIR/Brewfile.snapshot" ]]; then
             -e 's/[[:space:]]*#.*$//' \
             -e 's/[[:space:]]+$//' \
             -e 's/^(brew |cask )"[^"/]+\/[^"/]+\/([^"]+)"/\1"\2"/' \
+            -e 's/,[[:space:]]*trusted:[[:space:]]*true([[:space:]]*,|$)/\1/' \
             | grep -v '^[[:space:]]*$' | sort -u
     }
     source "$DOTFILES_DIR/scripts/personal-tap.sh"
