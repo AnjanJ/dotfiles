@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), Brewfile packages the machine lacks installed after the upgrade (only its chosen groups, `--interactive` asks, `--yes` without sudo, the `auto-install` toggle, a failed install reported), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle), an AeroSpace upgrade that leaves the old build running told to quit and open it again (not when nothing was upgraded or the app isn't running), and the `trusted: true` that Homebrew's dump adds not reported as package drift
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), Brewfile packages the machine lacks installed after the upgrade (only its chosen groups, `--interactive` asks, `--yes` without sudo, the `auto-install` toggle, a failed install reported), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle), an AeroSpace upgrade that leaves the old build running told to quit and open it again (not when nothing was upgraded or the app isn't running), and neither the `trusted: true` that Homebrew's dump adds nor the Go toolchain's own `go "cmd/…"` lines reported as package drift
 # shellcheck disable=SC2034
 
 # ============================================
@@ -853,6 +853,13 @@ test_37r_package_comparison_ignores_dump_noise() {
     out=$(DUMP_SED="$trusted" DUMP_EXTRA='brew "other/tap/new", trusted: true' run_update --no-snapshot)
     assert_contains "$out" "+1 new on system, -0 in Brewfile but not installed" "a package the Brewfile lacks is still drift"
     assert_contains "$out" '+ brew "new"' "named without the trust note"
+
+    # With mise's GOBIN the dump lists the Go toolchain's own programs.
+    out=$(DUMP_EXTRA=$'go "cmd/go"\ngo "cmd/gofmt"' run_update --no-snapshot)
+    assert_contains "$out" "No changes since last snapshot" "the Go toolchain's own commands are not drift"
+    out=$(DUMP_EXTRA=$'go "cmd/go"\ngo "golang.org/x/tools/cmd/stringer"' run_update --no-snapshot)
+    assert_contains "$out" '+ go "golang.org/x/tools/cmd/stringer"' "a module installed with go install still is"
+    assert_not_contains "$out" 'go "cmd/go"' "and the toolchain is still left out"
 }
 
 test_38_transcript() {

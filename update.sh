@@ -438,6 +438,10 @@ if [[ -f "$DOTFILES_DIR/Brewfile.snapshot" ]]; then
     #     every package from one; it records this machine's tap trust, not a
     #     different package, and left in it showed each one as both added
     #     and missing
+    #   - drop `go "cmd/…"`: the dump lists every program in GOBIN, and mise
+    #     points GOBIN at the toolchain's own bin, so `go` and `gofmt` show
+    #     up as packages. Only Go's own commands have a path under `cmd/`;
+    #     an installed module's path starts with its host.
     # Packages kept in the personal tap count as listed: the tap is their
     # record, and they stay out of the public Brewfile on purpose.
     _normalize_brewfile() {
@@ -446,7 +450,7 @@ if [[ -f "$DOTFILES_DIR/Brewfile.snapshot" ]]; then
             -e 's/[[:space:]]+$//' \
             -e 's/^(brew |cask )"[^"/]+\/[^"/]+\/([^"]+)"/\1"\2"/' \
             -e 's/,[[:space:]]*trusted:[[:space:]]*true([[:space:]]*,|$)/\1/' \
-            | grep -v '^[[:space:]]*$' | sort -u
+            | grep -v -e '^[[:space:]]*$' -e '^go "cmd/' | sort -u
     }
     source "$DOTFILES_DIR/scripts/personal-tap.sh"
     _brewfile_pkgs=$(ptap_with_brewfile "$DOTFILES_DIR/Brewfile" | _normalize_brewfile)
