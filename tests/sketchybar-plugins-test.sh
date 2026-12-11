@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Sketchybar plugins — the memory, battery, updates, front-app and aerospace plugins under `/bin/bash` 3.2 against fake `memory_pressure`, `sysctl`, `pmset`, `osascript`, `lsappinfo`, `aerospace` and `sketchybar`: memory colour from the kernel's pressure level, swap shown only under pressure, an unreadable level counted as normal; battery hidden on AC unless charging and without a battery, and each colour band's edges; updates hidden with nothing waiting, `↑ N` from the saved check, and the click notification; the focused app from the event's name, or from `lsappinfo` on the first paint; the workspace list without a leading space, focused one bracketed and kept when empty
+# doc: Sketchybar plugins — the memory, battery, updates, front-app and aerospace plugins under `/bin/bash` 3.2 against fake `memory_pressure`, `sysctl`, `pmset`, `osascript`, `lsappinfo`, `aerospace` and `sketchybar`: memory colour from the kernel's pressure level, swap shown only under pressure, an unreadable level counted as normal; battery hidden on AC unless charging and without a battery, and each colour band's edges; updates hidden with nothing waiting, `↑ N` from the saved check, and the click notification; the focused app from the event's name, or from `lsappinfo` on the first paint; the workspace list without a leading space, focused one bracketed and kept when empty, and painted again after a screen change or a wake once AeroSpace has re-sorted the screens
 
 # ============================================
 # SKETCHYBAR PLUGINS TEST SUITE
@@ -164,16 +164,44 @@ assert_eq "$line" "--set item drawing=off" "no name at all hides the item"
 echo ""
 
 section "Test 6: Workspace list"
+export FAKE_FOCUS_FILE="$HOME/aerospace-focus" FAKE_SLEEP_LOG="$HOME/sleep.log"
+# The focused workspace is 2 until a test writes another into FAKE_FOCUS_FILE.
 cat > "$FAKEBIN/aerospace" <<'F'
 #!/usr/bin/env bash
 case "$*" in
-    "list-workspaces --focused") echo 2 ;;
+    "list-workspaces --focused") cat "$FAKE_FOCUS_FILE" 2>/dev/null || echo 2 ;;
     "list-workspaces --monitor all --empty no") printf '1\n2\n13\n5\n' ;;
 esac
 F
-chmod +x "$FAKEBIN/aerospace"
+# Records each wait; AeroSpace finishes re-sorting the screens during it, so
+# focus is on FAKE_RESORTED_FOCUS afterwards.
+cat > "$FAKEBIN/sleep" <<'F'
+#!/usr/bin/env bash
+printf '%s\n' "$1" >> "$FAKE_SLEEP_LOG"
+if [[ -n "${FAKE_RESORTED_FOCUS:-}" ]]; then
+    printf '%s\n' "$FAKE_RESORTED_FOCUS" > "$FAKE_FOCUS_FILE"
+fi
+F
+chmod +x "$FAKEBIN/aerospace" "$FAKEBIN/sleep"
 line=$(FOCUSED_WORKSPACE="" paint aerospace.sh)
 assert_eq "$line" "--set item label=1 [2] 5 13" "no leading space, focused bracketed, version-sorted"
-line=$(FOCUSED_WORKSPACE=7 paint aerospace.sh)
+line=$(SENDER=aerospace_workspace_change FOCUSED_WORKSPACE=7 paint aerospace.sh)
 assert_eq "$line" "--set item label=1 2 5 [7] 13" "an empty focused workspace is still listed"
+assert_eq "$(wc -l < "$FAKE_SKETCHYBAR_LOG" | tr -d ' ')" "1" "a workspace change paints once"
+assert_eq "$(cat "$FAKE_SLEEP_LOG" 2>/dev/null)" "" "a workspace change doesn't wait"
+
+for event in display_change system_woke; do
+    rm -f "$FAKE_FOCUS_FILE" "$FAKE_SLEEP_LOG"
+    line=$(SENDER="$event" FOCUSED_WORKSPACE="" FAKE_RESORTED_FOCUS=5 paint aerospace.sh)
+    assert_eq "$(head -1 "$FAKE_SKETCHYBAR_LOG")" "--set item label=1 [2] 5 13" "$event paints at once"
+    assert_eq "$line" "--set item label=1 2 [5] 13" "$event paints again after AeroSpace re-sorts the screens"
+    assert_eq "$(wc -l < "$FAKE_SKETCHYBAR_LOG" | tr -d ' ')" "3" "$event paints three times"
+    assert_eq "$(tr '\n' ' ' < "$FAKE_SLEEP_LOG")" "1 2 " "$event waits 1 s, then 2 s more"
+done
+rm -f "$FAKE_FOCUS_FILE"
+
+# Without these subscriptions the plugin never hears of a screen change.
+subscribe=$(grep -e '--subscribe aerospace.workspaces ' "$ROOT/.config/sketchybar/sketchybarrc")
+assert_contains "$subscribe" " display_change" "the workspace item hears a screen plugged in or unplugged"
+assert_contains "$subscribe" " system_woke" "the workspace item hears a wake"
 echo ""

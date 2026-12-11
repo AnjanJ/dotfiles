@@ -39,6 +39,10 @@ sketchybar --default \
 ##### Adding Left Items #####
 
 # Aerospace Workspaces
+# aerospace_workspace_change comes from exec-on-workspace-change in
+# aerospace.toml. display_change and system_woke repaint the list when a screen
+# is plugged in, unplugged or reconnects after sleep: that moves workspaces
+# without a workspace change, so AeroSpace's trigger alone left the list stale.
 sketchybar --add event aerospace_workspace_change \
            --add item aerospace.workspaces left \
            --set aerospace.workspaces \
@@ -48,7 +52,7 @@ sketchybar --add event aerospace_workspace_change \
                  background.color="$ITEM_BG_COLOR" \
                  background.corner_radius=5 \
                  background.height=24 \
-           --subscribe aerospace.workspaces aerospace_workspace_change
+           --subscribe aerospace.workspaces aerospace_workspace_change display_change system_woke
 
 # Focused app, next to the workspaces. front_app_switched is sketchybar's
 # own event, so it repaints on every focus change without polling; the
