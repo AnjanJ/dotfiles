@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Health check — `scripts/health-check.sh` in a fresh HOME with a stubbed bat: a theme cache built by another bat version fails the run with the command that repairs it, a cache the installed bat reads passes, and a bat that is broken for another reason fails without blaming the cache; with a stubbed AeroSpace, the old build still running after an upgrade is a warning with the fix, while matching builds, a stopped app and one that doesn't answer raise nothing; and the AeroSpace swipe reported as not installed, not running, running, waiting for Accessibility or off, each with its fix
+# doc: Health check — `scripts/health-check.sh` in a fresh HOME with a stubbed bat: a theme cache built by another bat version fails the run with the command that repairs it, a cache the installed bat reads passes, and a bat that is broken for another reason fails without blaming the cache; with a stubbed AeroSpace, the old build still running after an upgrade is a warning with the fix, while matching builds, a stopped app and one that doesn't answer raise nothing
 # ============================================
 # HEALTH CHECK SUITE — scripts/health-check.sh
 # ============================================
@@ -30,10 +30,6 @@ cat > "$STUB/pgrep" <<EOF
 #!/bin/bash
 if [[ "\${*: -1}" == "AeroSpace" ]]; then
     [[ -f "$TEST_TMP/aerospace-running" ]]
-    exit
-fi
-if [[ "\${*: -1}" == */AerospaceSwipe ]]; then
-    [[ -f "$TEST_TMP/aerospace-swipe-running" ]]
     exit
 fi
 exec /usr/bin/pgrep "\$@"
@@ -100,32 +96,3 @@ out=$(health)
 assert_contains "$out" "⚠ Aerospace: 0.22.0-Beta 1111aaaa running, 0.22.0-Beta 009d1b8c installed" \
     "the same version from another build names both builds"
 rm -f "$TEST_TMP/aerospace-running"
-
-section "AeroSpace swipe"
-swipe_home="$HOME/.local/share/dotfiles/aerospace-swipe"
-swipe_pin=$(/usr/bin/sed -n 's/^ASWIPE_COMMIT="\([0-9a-f]*\)"$/\1/p' "$ROOT/scripts/aerospace-swipe.sh")
-out=$(health)
-assert_contains "$out" "⚠ AeroSpace swipe: not installed (dotfiles sync builds it)" "a swipe that was never built is a warning with the fix"
-
-mkdir -p "$swipe_home/AerospaceSwipe.app/Contents/MacOS"
-printf '#!/bin/bash\n' > "$swipe_home/AerospaceSwipe.app/Contents/MacOS/AerospaceSwipe"
-chmod +x "$swipe_home/AerospaceSwipe.app/Contents/MacOS/AerospaceSwipe"
-echo "$swipe_pin" > "$swipe_home/commit"
-out=$(health)
-assert_contains "$out" "⚠ AeroSpace swipe: installed, not running (dotfiles restart aerospace-swipe" "one that isn't running is a warning with the fix"
-
-touch "$TEST_TMP/aerospace-swipe-running"
-out=$(health)
-assert_contains "$out" "✓ AeroSpace swipe: running (${swipe_pin:0:7})" "a running one passes, naming its commit"
-
-mkdir -p "$HOME/.local/state/dotfiles"
-echo "Waiting for accessibility permission..." > "$HOME/.local/state/dotfiles/aerospace-swipe.log"
-out=$(health)
-assert_contains "$out" "⚠ AeroSpace swipe: waiting for Accessibility (System Settings > Privacy & Security > Accessibility" "one still waiting for Accessibility says where to allow it"
-
-mkdir -p "$HOME/.local/state/dotfiles/toggles"
-touch "$HOME/.local/state/dotfiles/toggles/aerospace-swipe.off"
-out=$(health)
-assert_contains "$out" "✓ AeroSpace swipe: off (dotfiles toggle aerospace-swipe on)" "toggled off passes, with how to turn it on"
-rm -rf "$swipe_home" "$HOME/.local/state/dotfiles" "$TEST_TMP/aerospace-swipe-running"
-echo ""

@@ -94,14 +94,6 @@ The tables below are generated from `.config/aerospace/aerospace.toml` by `dotfi
 | `Shift+Down` | Mute | `volume set 0, mode main` |
 <!-- AEROSPACE_KEYS_END -->
 
-### Trackpad
-
-A four-finger swipe left or right moves through the workspaces on the focused screen; the other screens stay as they are. Fingers moving left go to the next workspace and right to the previous one, the way macOS's own swipe moved, empty workspaces are skipped, and the ends wrap around. Three fingers stay for dragging.
-
-The swipe is [aerospace-swipe](https://github.com/acsandmann/aerospace-swipe), built from source at the commit `scripts/aerospace-swipe.sh` pins and run as a LaunchAgent; install, update and sync keep it there. macOS asks for Accessibility for it when it first starts, and again after a new build. Its settings are in `.config/aerospace-swipe/config.json` (run `dotfiles restart aerospace-swipe` after a change), `dotfiles health` reports its state, and `dotfiles toggle aerospace-swipe off` followed by `dotfiles sync` removes it.
-
-macOS's own four-finger swipe between Spaces is turned off (by `install.sh` and a migration). With "Displays have separate Spaces" off, as AeroSpace recommends, a Space covers every screen, so that swipe switched them all at once and left the desktop AeroSpace tiles. To turn it back on, go to System Settings > Trackpad > More Gestures.
-
 ## Ghostty
 
 Hand-written from the `keybind =` lines in `.config/ghostty/config`. Everything else is Ghostty's default.

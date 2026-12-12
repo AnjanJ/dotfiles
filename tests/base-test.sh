@@ -56,10 +56,6 @@ export SUBLIME_APP="$TEST_TMP/not-installed/Sublime Text.app"
 # pulled lockfile) starts Neovim to download some sixty plugins. No suite
 # should, so it is told not to; the suite that tests it stubs nvim.
 export DOTFILES_NO_NVIM_PLUGINS=1
-# scripts/aerospace-swipe.sh (run by install, update and sync) fetches and
-# builds a tool and loads a LaunchAgent. No suite should; the one that
-# tests it stubs git, make and launchctl.
-export DOTFILES_NO_AEROSPACE_SWIPE=1
 mkdir -p "$HOME"
 
 _TEST_PASSED=0

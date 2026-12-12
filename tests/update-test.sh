@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), Brewfile packages the machine lacks installed after the upgrade (only its chosen groups, `--interactive` asks, `--yes` without sudo, the `auto-install` toggle, a failed install reported), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle), an AeroSpace upgrade that leaves the old build running told to quit and open it again (not when nothing was upgraded or the app isn't running), and neither the `trusted: true` that Homebrew's dump adds nor the Go toolchain's own `go "cmd/…"` lines reported as package drift, and the AeroSpace swipe synced once per update after the migrations and restarted for a pulled config
+# doc: Update flow — symlink creation and refresh, plus the whole pipeline against stubs: lock, transcript, snapshot before upgrade, restart markers, `--yes`, Brewfile taps trusted before `brew upgrade`, bat's theme cache rebuilt after an upgrade leaves it stale, the Claude Code settings rendered from a pulled base, the theme rendered again so a pulled Zed setting reaches the editor in the same run, Neovim's plugins moved to a pulled `lazy-lock.json` and left alone otherwise, `.csv` and `.tsv` handed to Sublime Text (reported when nobody answers the dialog, never asked under `--yes`), Brewfile packages the machine lacks installed after the upgrade (only its chosen groups, `--interactive` asks, `--yes` without sudo, the `auto-install` toggle, a failed install reported), a Brewfile change committed with a rebuilt catalog, the personal tap steps between `brew update` and `brew upgrade` (no drift for a kept package, `homebrew-tap/` committed alone, the `tap-auto-update` toggle), an AeroSpace upgrade that leaves the old build running told to quit and open it again (not when nothing was upgraded or the app isn't running), and neither the `trusted: true` that Homebrew's dump adds nor the Go toolchain's own `go "cmd/…"` lines reported as package drift
 # shellcheck disable=SC2034
 
 # ============================================
@@ -862,34 +862,6 @@ test_37r_package_comparison_ignores_dump_noise() {
     assert_not_contains "$out" 'go "cmd/go"' "and the toolchain is still left out"
 }
 
-test_37s_aerospace_swipe() {
-    echo ""
-    section "Test 37s: update keeps the AeroSpace swipe in place and restarts it for a pulled config"
-
-    setup_pipeline_sandbox
-    local out
-    # The real script builds and loads a LaunchAgent; this one logs, and is
-    # committed so the pull and its stash leave it in place.
-    printf '#!/bin/bash\necho "aerospace-swipe.sh $*" >> "%s"\n' "$CALLS" > "$MOCK/scripts/aerospace-swipe.sh"
-    # shellcheck disable=SC2016  # expanded by the stub when it runs
-    printf '#!/bin/bash\necho "dotfiles-migrate${*:+ $*}" >> "%s"\n' "$CALLS" > "$MOCK/bin/dotfiles-migrate"
-    (cd "$MOCK" && git commit -qam "stub swipe and migrations" && git push -q origin main)
-    printf '#!/bin/bash\necho "launchctl $*" >> "%s"\n' "$CALLS" > "$STUB/launchctl"
-    chmod +x "$STUB/launchctl"
-
-    out=$(run_update --no-snapshot)
-    assert_eq "$(/usr/bin/grep -c '^aerospace-swipe.sh sync$' "$CALLS")" 1 "every update runs the swipe's sync once"
-    # The migrations run with no arguments; health's `--pending` only asks.
-    assert_eq "$(/usr/bin/grep -xE 'dotfiles-migrate|aerospace-swipe.sh sync' "$CALLS" | tr '\n' ',')" "dotfiles-migrate,aerospace-swipe.sh sync," "after the migrations, which turn macOS's own swipe off"
-    assert_file_not_contains "$CALLS" "kickstart" "with no config pulled, the agent is not restarted"
-
-    push_to_origin ".config/aerospace-swipe/config.json" '{"fingers": 4}'
-    : > "$CALLS"
-    out=$(run_update --no-snapshot)
-    assert_contains "$out" "aerospace-swipe config changed — will restart in step 5" "a pulled swipe config is noticed"
-    assert_file_contains "$CALLS" "^launchctl kickstart -k gui/$(id -u)/com.dotfiles.aerospace-swipe$" "and the agent restarted, so it reads it"
-}
-
 test_38_transcript() {
     echo ""
     section "Test 38: Transcript"
@@ -941,5 +913,4 @@ test_37o_default_app_is_set
 test_37p_missing_brewfile_packages_are_installed
 test_37q_aerospace_upgrade_asks_for_a_relaunch
 test_37r_package_comparison_ignores_dump_noise
-test_37s_aerospace_swipe
 test_38_transcript

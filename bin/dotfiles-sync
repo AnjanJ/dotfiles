@@ -114,12 +114,6 @@ else
     bash "$DOTFILES_DIR/bin/dotfiles-migrate" || print_warning "Some migrations failed; they will retry next sync"
 fi
 
-# The trackpad swipe for AeroSpace: built when the pinned commit isn't the
-# one installed, removed when toggled off, otherwise silent.
-if [[ "$DRY_RUN" != true ]]; then
-    bash "$DOTFILES_DIR/scripts/aerospace-swipe.sh" sync || true
-fi
-
 # ── 3. Reapply Theme ────────────────────────
 
 echo ""

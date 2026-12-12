@@ -190,30 +190,6 @@ else
     WARNINGS=$((WARNINGS + 1))
 fi
 
-# The four-finger swipe through workspaces (scripts/aerospace-swipe.sh).
-# Nothing to say without AeroSpace: the line above covers that.
-read -r swipe_state swipe_have swipe_pinned <<< "$(bash "$DOTFILES_DIR/scripts/aerospace-swipe.sh" status 2>/dev/null || true)"
-case "$swipe_state" in
-    running)
-        echo -e "${GREEN}✓${NC} AeroSpace swipe: ${GREEN}running${NC} ($swipe_have)"
-        PASSED=$((PASSED + 1)) ;;
-    off)
-        echo -e "${GREEN}✓${NC} AeroSpace swipe: off (dotfiles toggle aerospace-swipe on)"
-        PASSED=$((PASSED + 1)) ;;
-    waiting)
-        echo -e "${YELLOW}⚠${NC} AeroSpace swipe: ${YELLOW}waiting for Accessibility${NC} (System Settings > Privacy & Security > Accessibility: allow AerospaceSwipe)"
-        WARNINGS=$((WARNINGS + 1)) ;;
-    stopped)
-        echo -e "${YELLOW}⚠${NC} AeroSpace swipe: ${YELLOW}installed, not running${NC} (dotfiles restart aerospace-swipe; log: ~/.local/state/dotfiles/aerospace-swipe.log)"
-        WARNINGS=$((WARNINGS + 1)) ;;
-    stale)
-        echo -e "${YELLOW}⚠${NC} AeroSpace swipe: ${YELLOW}build $swipe_have, pinned $swipe_pinned${NC} (dotfiles sync rebuilds it)"
-        WARNINGS=$((WARNINGS + 1)) ;;
-    missing)
-        echo -e "${YELLOW}⚠${NC} AeroSpace swipe: ${YELLOW}not installed${NC} (dotfiles sync builds it)"
-        WARNINGS=$((WARNINGS + 1)) ;;
-esac
-
 # ============================================
 # 4. EDITORS
 # ============================================

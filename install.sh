@@ -977,19 +977,6 @@ else
 fi
 
 # ============================================
-# 9b. TRACKPAD SWIPE FOR AEROSPACE
-# ============================================
-# A four-finger swipe through the focused screen's workspaces, built from
-# source at the commit scripts/aerospace-swipe.sh pins. Only with AeroSpace;
-# never fails the install.
-_CURRENT_STEP="Step 9b: AeroSpace swipe"
-if command -v aerospace &>/dev/null; then
-    echo ""
-    print_step "Step 9b: Setting up the trackpad swipe for AeroSpace..."
-    bash "$DOTFILES_DIR/scripts/aerospace-swipe.sh" sync || true
-fi
-
-# ============================================
 # 10. RUN HEALTH CHECK
 # ============================================
 # NON-FATAL by design. health-check.sh exits non-zero whenever anything is
