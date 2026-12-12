@@ -43,7 +43,7 @@ DOCS_SYNC_ROOT="$copy" python3 scripts/docs-sync.py >/dev/null
 assert_succeeds "a sync brings the copy back in line" env DOCS_SYNC_ROOT="$copy" python3 scripts/docs-sync.py --check
 # shellcheck disable=SC2016  # backticks are literal markdown
 assert_file_contains "$copy/docs/MAINTENANCE.md" '^- \*\*Example\*\* (`zz-example`) — a suite added for this test$' "the new suite gets its bullet"
-assert_file_contains "$copy/bin/dotfiles-toggle" "^KNOWN_FLAGS=(.* zz-flag tap-auto-update)$" "and KNOWN_FLAGS gains the flag"
+assert_file_contains "$copy/bin/dotfiles-toggle" "^KNOWN_FLAGS=(.* zz-flag tap-auto-update[ )]" "and KNOWN_FLAGS gains the flag, in the table's order"
 
 section "THEMES.md app list"
 

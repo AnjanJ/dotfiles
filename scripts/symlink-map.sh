@@ -37,6 +37,7 @@ DOTFILES_LINKS=(
 
     # Whole config directories
     ".config/aerospace:$HOME/.config/aerospace"
+    ".config/aerospace-swipe:$HOME/.config/aerospace-swipe"
     ".config/ghostty:$HOME/.config/ghostty"
     ".config/nvim:$HOME/.config/nvim"
     ".config/zellij:$HOME/.config/zellij"

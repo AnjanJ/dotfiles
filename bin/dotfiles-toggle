@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dotfiles:summary=Turn a feature on or off with a flag file (startup-apps, borders, auto-commit, appearance, background, daily-space, update-notice, agent-usage, update-item, auto-install, tap-auto-update)
+# dotfiles:summary=Turn a feature on or off with a flag file (startup-apps, borders, auto-commit, appearance, background, daily-space, update-notice, agent-usage, update-item, auto-install, tap-auto-update, aerospace-swipe)
 # dotfiles:args=<flag> [on|off|toggle|status] [--custom] | --list | --enabled <flag>
 #
 # Toggle features without editing a config file — can be run from anywhere
@@ -22,6 +22,7 @@
 #   update-item    the "updates waiting" item in sketchybarrc (restart sketchybar to apply)
 #   auto-install   `dotfiles update` installing the Brewfile packages this machine lacks (off: it lists them)
 #   tap-auto-update  `dotfiles update` moving your personal tap's packages to new upstream versions
+#   aerospace-swipe  four-finger swipe through the focused screen's AeroSpace workspaces (scripts/aerospace-swipe.sh; applies at the next sync or update)
 #
 # A flag of your own works too (consumers just have to ask), but switching
 # one off takes --custom: without it, a name that is not in the table is
@@ -32,7 +33,7 @@
 set -euo pipefail
 
 TOGGLES_DIR="${DOTFILES_STATE_DIR:-$HOME/.local/state/dotfiles}/toggles"
-KNOWN_FLAGS=(startup-apps borders auto-commit appearance background daily-space update-notice agent-usage update-item auto-install tap-auto-update)
+KNOWN_FLAGS=(startup-apps borders auto-commit appearance background daily-space update-notice agent-usage update-item auto-install tap-auto-update aerospace-swipe)
 
 usage() {
     echo "Usage: dotfiles toggle <flag> [on|off|toggle|status] [--custom]"
