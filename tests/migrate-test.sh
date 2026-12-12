@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Migrate — `dotfiles migrate` against a fake repo: pending list and exit codes, filename order, each migration once with DOTFILES_DIR exported, a failing one kept pending while the rest run, `--dry-run` running and marking nothing, `--new` and its slug check, bash 3.2; and the repo's own migrations: every one parses, and the private-state-dir, drop-lsd-colors and drop-daily-space-toggle repairs do what they say and are idempotent
+# doc: Migrate — `dotfiles migrate` against a fake repo: pending list and exit codes, filename order, each migration once with DOTFILES_DIR exported, a failing one kept pending while the rest run, `--dry-run` running and marking nothing, `--new` and its slug check, bash 3.2; and the repo's own migrations: every one parses, and the private-state-dir, drop-lsd-colors, drop-daily-space-toggle and four-finger-swipe-off repairs do what they say and are idempotent
 # ============================================
 # MIGRATE TEST SUITE
 # ============================================
@@ -101,4 +101,35 @@ assert_file_not_exists "$toggles/daily-space.off" "drop-daily-space-toggle clear
 assert_file_exists "$toggles/borders.off" "and leaves every other flag alone"
 out=$(DOTFILES_STATE_DIR="$state" bash "$ROOT"/migrations/*-drop-daily-space-toggle.sh)
 assert_eq "$out" "" "a second run finds nothing to do and says nothing"
+
+# four-finger-swipe-off against a stand-in for defaults(1) that keeps one
+# file per setting, so the real preferences are never read or written.
+prefs="$TEST_TMP/prefs" stub="$TEST_TMP/defaults-stub" activated="$TEST_TMP/activated"
+mkdir -p "$prefs" "$stub"
+cat > "$stub/defaults" <<EOF
+#!/bin/bash
+host=""
+[[ "\$1" == -currentHost ]] && { host="host."; shift; }
+f="$prefs/\$host\$2.\$3"
+case "\$1" in
+    read) [[ -f "\$f" ]] || { echo "does not exist" >&2; exit 1; }; cat "\$f" ;;
+    write) echo "\$5" > "\$f" ;;
+esac
+EOF
+printf '#!/bin/bash\necho "$*" >> "%s"\n' "$activated" > "$stub/activateSettings"
+chmod +x "$stub/defaults" "$stub/activateSettings"
+swipe_off() {
+    PATH="$stub:$PATH" ACTIVATE_SETTINGS="$stub/activateSettings" bash "$ROOT"/migrations/*-four-finger-swipe-off.sh
+}
+echo 2 > "$prefs/com.apple.AppleMultitouchTrackpad.TrackpadFourFingerHorizSwipeGesture"
+echo 2 > "$prefs/host.NSGlobalDomain.com.apple.trackpad.fourFingerHorizSwipeGesture"
+out=$(swipe_off)
+assert_eq "$(cat "$prefs/com.apple.AppleMultitouchTrackpad.TrackpadFourFingerHorizSwipeGesture")" 0 "four-finger-swipe-off turns the swipe off for the built-in trackpad"
+assert_eq "$(cat "$prefs/com.apple.driver.AppleBluetoothMultitouch.trackpad.TrackpadFourFingerHorizSwipeGesture")" 0 "and for a Magic Trackpad, where the key was never written"
+assert_eq "$(cat "$prefs/host.NSGlobalDomain.com.apple.trackpad.fourFingerHorizSwipeGesture")" 0 "and in the current host's global domain"
+assert_eq "$(cat "$activated")" "-u" "it reloads the settings once so they apply without a log out"
+assert_contains "$out" "four-finger swipe between Spaces off" "and says what it changed"
+out=$(swipe_off)
+assert_eq "$out" "" "a second run finds nothing to do and says nothing"
+assert_eq "$(wc -l < "$activated" | tr -d ' ')" 1 "nor reloads the settings again"
 echo ""
