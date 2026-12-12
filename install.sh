@@ -942,13 +942,6 @@ if [[ "$APPLY_MACOS_DEFAULTS" == true ]]; then
     defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerDrag -bool true
     defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
     defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerDrag -bool true
-    # Four-finger left/right swipe off: it switches macOS Spaces, which with
-    # "Displays have separate Spaces" off (as AeroSpace recommends) cover
-    # every display, so every screen moved at once. AeroSpace's workspaces
-    # live inside one Space.
-    defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0
-    defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadFourFingerHorizSwipeGesture -int 0
-    defaults -currentHost write NSGlobalDomain com.apple.trackpad.fourFingerHorizSwipeGesture -int 0
 
     # Menu bar clock
     defaults write com.apple.menuextra.clock ShowDate -int 0
@@ -962,7 +955,7 @@ if [[ "$APPLY_MACOS_DEFAULTS" == true ]]; then
     killall Finder 2>/dev/null || true
     killall Dock 2>/dev/null || true
 
-    print_success "macOS defaults applied (32 settings)"
+    print_success "macOS defaults applied (29 settings)"
 
     # .csv and .tsv open with Sublime Text, where it is installed. Unlike
     # the settings above, macOS (26.4 and later) asks the person at the
