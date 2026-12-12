@@ -684,6 +684,7 @@ Ctrl+Shift+; → R → Esc
 **Rules** (set in `[workspace-to-monitor-force-assignment]` in `aerospace.toml`):
 - Each screen shows one workspace at a time, and every workspace belongs to one screen.
 - `Ctrl+Shift+1-9` shows that workspace **on its own screen** and focuses it there. It never pulls the workspace onto the screen you are looking at; that is where AeroSpace differs from i3.
+- A four-finger swipe left or right moves through the workspaces of the **focused screen only** (see [Trackpad](KEYBINDINGS.md#trackpad)).
 - Workspaces **1-4** (Warp, Firefox, the free workspace 3, Zed / VS Code) belong to the **BenQ** while it is connected.
 - Workspaces **5-12** (Chrome's 8 among them) belong to the **main display**, the laptop screen.
 - Any other screen (the TV, a different monitor) has no workspace of its own and shows an empty one until you send something there.
