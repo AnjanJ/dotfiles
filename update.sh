@@ -217,8 +217,8 @@ fi
 
 # A pulled change to a live config needs its app restarted, but not now:
 # step 5 restarts everything marked, once, after symlinks and migrations.
-_pulled=$(git diff --name-only "$_before_pull" HEAD -- .config/aerospace .config/sketchybar .config/borders 2>/dev/null || true)
-for _component in aerospace sketchybar borders; do
+_pulled=$(git diff --name-only "$_before_pull" HEAD -- .config/aerospace .config/sketchybar .config/borders .config/aerospace-swipe 2>/dev/null || true)
+for _component in aerospace sketchybar borders aerospace-swipe; do
     if grep -q "^\.config/$_component/" <<< "$_pulled"; then
         bash "$DOTFILES_DIR/bin/dotfiles-restart" --later "$_component"
         print_success "$_component config changed — will restart in step 5"
@@ -571,6 +571,11 @@ if [[ "$_nvim_lock_pulled" == true ]]; then
     print_step "Neovim plugins: moving to the pulled lazy-lock.json..."
     bash "$DOTFILES_DIR/scripts/nvim-plugins.sh" restore || true
 fi
+
+# The trackpad swipe for AeroSpace: built when the pinned commit isn't the
+# one installed, removed when toggled off, otherwise silent. After the
+# migrations, which turn macOS's own four-finger swipe off.
+bash "$DOTFILES_DIR/scripts/aerospace-swipe.sh" sync || true
 
 # ============================================
 # 4. UPDATE MISE TOOLS

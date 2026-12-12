@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Restart — `dotfiles restart` now/later/pending/list, the AeroSpace process-name case, borders relaunch honouring its toggle
+# doc: Restart — `dotfiles restart` now/later/pending/list, the AeroSpace process-name case, borders relaunch honouring its toggle, the aerospace-swipe LaunchAgent restarted by launchd only when it is loaded
 
 # ============================================
 # RESTART MARKER TEST SUITE
@@ -48,6 +48,13 @@ done
 exit 1
 EOF
 chmod +x "$STUB/pgrep"
+# launchctl: an agent counts as loaded while LOADED is set.
+cat > "$STUB/launchctl" <<EOF
+#!/bin/bash
+echo "launchctl \$*" >> "$LOG"
+[[ "\$1" != print || -n "\${LOADED:-}" ]]
+EOF
+chmod +x "$STUB/launchctl"
 export PATH="$STUB:$PATH"
 
 marker() { echo "$STATE/restart-$1-required"; }
@@ -121,6 +128,17 @@ reset
 RUNNING="sketchybar" "$R" sketchybar >/dev/null
 assert_file_contains "$LOG" "^sketchybar --reload$" "direct restart reloads"
 assert_file_not_exists "$(marker sketchybar)" "direct restart clears a pending marker too"
+echo ""
+
+section "Test 5b: aerospace-swipe restarts its LaunchAgent"
+reset
+out=$(LOADED=1 "$R" aerospace-swipe)
+assert_file_contains "$LOG" "^launchctl kickstart -k gui/$(id -u)/com.dotfiles.aerospace-swipe$" "a loaded agent is restarted by launchd, so it reads its config again"
+assert_contains "$out" "aerospace-swipe: restarted" "and says so"
+reset
+out=$("$R" aerospace-swipe)
+assert_file_not_contains "$LOG" "kickstart" "an agent that isn't loaded is left alone"
+assert_contains "$out" "not installed (dotfiles sync installs it)" "with a pointer to what installs it"
 echo ""
 
 section "Test 6: Argument handling"

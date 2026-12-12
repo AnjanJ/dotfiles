@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: AeroSpace swipe — `scripts/aerospace-swipe.sh` under /bin/bash 3.2 with git, make, launchctl and pgrep stubbed: the pinned commit fetched and checked before it is built, the app and its LaunchAgent installed once and left alone after, a stopped agent or an edited plist put back, a new pin rebuilt, a failed fetch, wrong commit, failed build or refused load reported without failing the caller, nothing done without AeroSpace or with DOTFILES_NO_AEROSPACE_SWIPE, the toggle off removing it all, every `status` answer, and the tracked config (four fingers, only keys the tool reads) linked into place
+# doc: AeroSpace swipe — `scripts/aerospace-swipe.sh` under /bin/bash 3.2 with git, make, launchctl and pgrep stubbed: the pinned commit fetched and checked before it is built, the app and its LaunchAgent installed once and left alone after, a stopped agent or an edited plist put back, a new pin rebuilt, a failed fetch, wrong commit, failed build or refused load reported without failing the caller, nothing done without AeroSpace or with DOTFILES_NO_AEROSPACE_SWIPE, the toggle off removing it all, every `status` answer, the tracked config (four fingers, only keys the tool reads) linked into place, and install, update and sync running it without failing on it
 # ============================================
 # AEROSPACE SWIPE TEST SUITE
 # ============================================
@@ -207,4 +207,11 @@ print(" ".join(sorted(set(json.load(open(sys.argv[1]))) - known)))' "$CONFIG")
 assert_eq "$unknown" "" "every key in it is one the tool reads"
 # shellcheck disable=SC2016  # $HOME is literal text in the map
 assert_file_contains "$ROOT/scripts/symlink-map.sh" '^    ".config/aerospace-swipe:\$HOME/.config/aerospace-swipe"$' "it is linked to ~/.config/aerospace-swipe, where the tool looks"
+echo ""
+
+section "Test 9: Install, update and sync run it"
+for f in install.sh update.sh bin/dotfiles-sync; do
+    # shellcheck disable=SC2016  # the call is literal text in each file
+    assert_file_contains "$ROOT/$f" 'bash "$DOTFILES_DIR/scripts/aerospace-swipe.sh" sync || true' "$f runs it and never fails on it"
+done
 echo ""
