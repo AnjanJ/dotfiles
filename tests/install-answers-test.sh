@@ -24,7 +24,7 @@ source "$LIB"
 
 reset_vars() {
     GIT_NAME="" GIT_EMAIL="" GIT_WORK_EMAIL="" WORK_DIR="" SELECTED_THEME="" SSH_MODE="" SIGNING_KEY="" SELECTED_GROUPS=""
-    APPLY_MACOS_DEFAULTS=true INSTALL_RUNTIMES=true INSTALL_MEMPALACE=false INSTALL_AGENT_BROWSER=false PERSONAL_TAP_INSTALL=""
+    APPLY_MACOS_DEFAULTS=true INSTALL_RUNTIMES=true INSTALL_MEMPALACE=false INSTALL_AGENT_BROWSER=false USE_AEROSPACE="" PERSONAL_TAP_INSTALL=""
 }
 
 FULL="$TEST_TMP/full.json"
@@ -42,6 +42,7 @@ cat > "$FULL" <<'EOF'
   "runtimes": false,
   "mempalace": true,
   "agent_browser": true,
+  "aerospace": false,
   "personal_tap_install": true
 }
 EOF
@@ -80,7 +81,17 @@ install_answers_load "$TEST_TMP/ab-no.json" >/dev/null 2>&1
 assert_eq "$INSTALL_AGENT_BROWSER" "false" "agent_browser false leaves it off"
 reset_vars; install_answers_load "$FULL" >/dev/null 2>&1
 assert_eq "$PERSONAL_TAP_INSTALL" "yes" "personal_tap_install true"
-assert_contains "$out" "Answers from $FULL: name, email, work_email, work_dir, theme, ssh, signing_key, groups, macos_defaults=false, runtimes=false, mempalace=true, agent_browser=true, personal_tap_install=yes" "reports what it applied"
+assert_contains "$out" "Answers from $FULL: name, email, work_email, work_dir, theme, ssh, signing_key, groups, macos_defaults=false, runtimes=false, mempalace=true, agent_browser=true, aerospace=false, personal_tap_install=yes" "reports what it applied"
+reset_vars; install_answers_load "$FULL" >/dev/null 2>&1
+assert_eq "$USE_AEROSPACE" "false" "aerospace false leaves it out"
+reset_vars
+printf '{"aerospace": true}\n' > "$TEST_TMP/aero-yes.json"
+install_answers_load "$TEST_TMP/aero-yes.json" >/dev/null 2>&1
+assert_eq "$USE_AEROSPACE" "true" "aerospace true"
+reset_vars
+USE_AEROSPACE=true
+install_answers_load "$FULL" >/dev/null 2>&1
+assert_eq "$USE_AEROSPACE" "true" "a flag or the environment wins over aerospace"
 reset_vars
 printf '{"personal_tap_install": false}\n' > "$TEST_TMP/tap-no.json"
 install_answers_load "$TEST_TMP/tap-no.json" >/dev/null 2>&1

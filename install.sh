@@ -26,6 +26,10 @@
 #                       under that item name ("none": never ask). Unset,
 #                       --interactive asks and a plain run leaves it off.
 #   --groups "a,b,c"    Package groups to install (comma-separated)
+#   --no-aerospace      Leave out AeroSpace, the tiling window manager:
+#                       not installed, not opened at login. Every
+#                       Ctrl+Shift shortcut here is one of its bindings.
+#                       Later: dotfiles aerospace install | on | off
 #   --mempalace         Install MemPalace, register it with Claude Code and
 #                       run its shared hub (personal; off unless asked)
 #   --agent-browser     Create the Chrome profile named Claude that agents
@@ -45,6 +49,7 @@
 #   DOTFILES_SIGNING_KEY, DOTFILES_MEMPALACE=yes, DOTFILES_AGENT_BROWSER=yes
 #   DOTFILES_NO_SUDO=1 (never ask for a password), DOTFILES_NO_RUNTIMES=1
 #   DOTFILES_ANSWERS=<file>
+#   DOTFILES_AEROSPACE=on|off (off is --no-aerospace)
 #   DOTFILES_TAP_INSTALL=yes|no (install the apps kept in homebrew-tap/;
 #                       unset, the first `dotfiles update` asks once)
 #
@@ -156,6 +161,13 @@ INSTALL_MEMPALACE=false
 [[ "${DOTFILES_MEMPALACE:-}" == "yes" ]] && INSTALL_MEMPALACE=true
 INSTALL_AGENT_BROWSER=false
 [[ "${DOTFILES_AGENT_BROWSER:-}" == "yes" ]] && INSTALL_AGENT_BROWSER=true
+# Empty until a flag, the environment, the answers file or --interactive
+# decides; then a re-run keeps whatever this machine chose before.
+USE_AEROSPACE=""
+case "${DOTFILES_AEROSPACE:-}" in
+    on|yes|true|1) USE_AEROSPACE=true ;;
+    off|no|false|0) USE_AEROSPACE=false ;;
+esac
 
 # Env var defaults (flags override these)
 GIT_NAME="${DOTFILES_GIT_NAME:-}"
@@ -186,6 +198,7 @@ while [[ $# -gt 0 ]]; do
         --no-runtimes) INSTALL_RUNTIMES=false; shift ;;
         --mempalace) INSTALL_MEMPALACE=true; shift ;;
         --agent-browser) INSTALL_AGENT_BROWSER=true; shift ;;
+        --no-aerospace) USE_AEROSPACE=false; shift ;;
         --answers) ANSWERS_FILE="$2"; shift 2 ;;
         --help)
             # Print the usage block from the header
@@ -290,7 +303,7 @@ echo "  =========================================="
 echo ""
 echo "  This will install:"
 echo "    - Homebrew packages"
-echo "    - Aerospace (window manager) + sketchybar + borders"
+echo "    - AeroSpace (tiling window manager; --no-aerospace leaves it out) + sketchybar + borders"
 echo "    - Ghostty terminal"
 echo "    - Neovim + AstroNvim"
 echo "    - Zellij (terminal multiplexer)"
@@ -355,6 +368,26 @@ fi
 
 echo ""
 print_success "Theme: $SELECTED_THEME"
+
+# ============================================
+# AEROSPACE: USE IT OR NOT
+# ============================================
+# Optional per machine (scripts/aerospace.sh). Step 2 leaves it out of the
+# packages when the answer is no.
+_CURRENT_STEP="AeroSpace choice"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
+if [[ -z "$USE_AEROSPACE" && "$INTERACTIVE" == true ]]; then
+    _aerospace_default=y
+    aerospace_wanted || _aerospace_default=n
+    echo ""
+    echo "AeroSpace tiles windows into numbered workspaces, and every Ctrl+Shift"
+    echo "shortcut in this setup (app launchers, the dotfiles menu) is one of its bindings."
+    REPLY=""
+    read -r -p "Use AeroSpace? (y/n, Enter for $_aerospace_default) " -n 1 || true
+    echo
+    [[ -z "$REPLY" ]] && REPLY="$_aerospace_default"
+    if [[ $REPLY =~ ^[Yy]$ ]]; then USE_AEROSPACE=true; else USE_AEROSPACE=false; fi
+fi
 
 # ============================================
 # 1. INSTALL HOMEBREW
@@ -431,6 +464,24 @@ elif [[ "$INTERACTIVE" == true ]]; then
 elif [[ -f "$PACKAGES_STATE_FILE" ]]; then
     _PACKAGE_SELECTIONS=$(get_saved_groups)
 fi
+
+# AeroSpace left out is excluded from the selection (which keeps every
+# chosen group), and a selection without its group leaves it out too;
+# either way its flag goes off (aerospace_apply_choice says how). Read
+# the selection back, since the exclusion may have just been written.
+if ! _aerospace_choice=$(aerospace_apply_choice "$DOTFILES_DIR/Brewfile" "$USE_AEROSPACE"); then
+    print_warning "Could not record the AeroSpace choice in $PACKAGES_STATE_FILE"
+fi
+_PACKAGE_SELECTIONS=$(get_saved_groups || true)
+case "$_aerospace_choice" in
+    "group not chosen")
+        print_warning "AeroSpace was asked for, but its group is not among the groups chosen, so it is not installed"
+        print_success "AeroSpace: left out of this machine (dotfiles aerospace install brings it in)"
+        ;;
+    "left out")
+        print_success "AeroSpace: left out of this machine (dotfiles aerospace install brings it in)"
+        ;;
+esac
 
 cd "$DOTFILES_DIR"
 
@@ -716,8 +767,7 @@ bash "$DOTFILES_DIR/bin/dotfiles-hook" --seed
 
 # AeroSpace opens at login from a dotfiles agent, which every machine
 # gets whether it uses AeroSpace or not: the agent reads the `aerospace`
-# flag each time (scripts/aerospace.sh says why).
-source "$DOTFILES_DIR/scripts/aerospace.sh"
+# flag each time (scripts/aerospace.sh, sourced above, says why).
 if aerospace_agent_write >/dev/null; then
     print_success "AeroSpace login agent in place"
 else
@@ -1018,8 +1068,12 @@ echo "   nvim"
 echo "   (plugins are already installed at the commits in lazy-lock.json;"
 echo "    language servers and syntax parsers install on this first launch)"
 echo ""
-echo "3. Start Aerospace (will start on next login):"
-echo "   aerospace reload"
+if aerospace_wanted && aerospace_installed; then
+    echo "3. AeroSpace opens at your next login, or now with: dotfiles aerospace on"
+    echo "   (macOS asks once to let it control the computer: Privacy & Security → Accessibility)"
+else
+    echo "3. AeroSpace is not in use on this machine (dotfiles aerospace install brings it in)"
+fi
 echo ""
 echo "4. Verify language runtimes:"
 echo "   mise list"

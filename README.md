@@ -62,6 +62,7 @@ bash install.sh --name "AJ" --email "aj@example.com" --theme aura
 bash install.sh --answers ~/.dotfiles-answers.json   # or just create that file: docs/dotfiles-answers.example.json
 bash install.sh --interactive            # Prompt for every choice
 bash install.sh --groups "core,editors"  # Install only specific Brewfile groups
+bash install.sh --no-aerospace           # Leave out the AeroSpace window manager (later: dotfiles aerospace install)
 bash install.sh --help                   # All options
 ```
 

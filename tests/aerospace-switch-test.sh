@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: AeroSpace switch — the com.dotfiles.aerospace login agent (written by the library with its label, this checkout's `dotfiles-aerospace-login` and a run at login in the GUI session only, left alone when current, rewritten for a moved checkout, written by the migration, which marks a running AeroSpace for a config reload and an idle one for nothing) and `dotfiles-aerospace-login` under `/bin/bash` 3.2 against a fake `open` and `pgrep`: AeroSpace is opened at login only while the `aerospace` flag is on, the app is installed and it is not running yet, and the log says why when it is not; `dotfiles aerospace off` turns the flag off, asks AeroSpace to `enable off` (its windows back on screen) before quitting it, then quits JankyBorders and reloads a running sketchybar, leaves an AeroSpace that does not answer running and one that does not quit named, and says so for one not installed; `dotfiles aerospace on` refuses without the app, turns the flag on, opens AeroSpace with a timed marker that skips the boot session once (taken back when the open fails), resumes one already running and reloads sketchybar; `dotfiles aerospace status` reads on, off or not installed and names the command for running, login, a missing agent and a package left out; `dotfiles aerospace uninstall` changes nothing without `--yes` or a yes, switches AeroSpace off (windows first) before `brew uninstall --cask aerospace`, leaves it out of `~/.dotfiles-packages` with every group still chosen, records that once, and uninstalls nothing while AeroSpace will not quit; `dotfiles aerospace install` takes the exclusion back, installs the Brewfile's cask with its taps trusted, switches it on, installs nothing when it is in place, names a window-mgmt group this machine does not install and opens nothing after a failed install; aerospace.toml leaves start-at-login off
+# doc: AeroSpace switch — the com.dotfiles.aerospace login agent (written by the library with its label, this checkout's `dotfiles-aerospace-login` and a run at login in the GUI session only, left alone when current, rewritten for a moved checkout, written by the migration, which marks a running AeroSpace for a config reload and an idle one for nothing) and `dotfiles-aerospace-login` under `/bin/bash` 3.2 against a fake `open` and `pgrep`: AeroSpace is opened at login only while the `aerospace` flag is on, the app is installed and it is not running yet, and the log says why when it is not; `dotfiles aerospace off` turns the flag off, asks AeroSpace to `enable off` (its windows back on screen) before quitting it, then quits JankyBorders and reloads a running sketchybar, leaves an AeroSpace that does not answer running and one that does not quit named, and says so for one not installed; `dotfiles aerospace on` refuses without the app, turns the flag on, opens AeroSpace with a timed marker that skips the boot session once (taken back when the open fails), resumes one already running and reloads sketchybar; `dotfiles aerospace status` reads on, off or not installed and names the command for running, login, a missing agent and a package left out; `dotfiles aerospace uninstall` changes nothing without `--yes` or a yes, switches AeroSpace off (windows first) before `brew uninstall --cask aerospace`, leaves it out of `~/.dotfiles-packages` with every group still chosen, records that once, and uninstalls nothing while AeroSpace will not quit; `dotfiles aerospace install` takes the exclusion back, installs the Brewfile's cask with its taps trusted, switches it on, installs nothing when it is in place, names a window-mgmt group this machine does not install and opens nothing after a failed install; install.sh's choice (aerospace_apply_choice against the real Brewfile): no choice and no selection keeps it in and writes nothing, `--no-aerospace` leaves it out of the selection with window-mgmt still chosen and the flag off, a re-run keeps that, a yes takes it back, a selection without window-mgmt leaves it out and names a yes it cannot honour; install.sh wires `--no-aerospace`, `DOTFILES_AEROSPACE` and `--help` to it; aerospace.toml leaves start-at-login off
 
 # ============================================
 # AEROSPACE SWITCH TEST SUITE
@@ -368,3 +368,54 @@ not_installed
 FAKE_BREW_FAIL=1 run_verb install
 assert_eq "$rc" "1" "a failed brew install fails install"
 assert_file_not_contains "$CALLS" "^open" "and nothing is opened"
+
+section "install.sh's choice"
+# choose <true|false|""> — aerospace_apply_choice against the real
+# Brewfile under the macOS bash, as install.sh runs it; sets out.
+choose() {
+    out=$(DOTFILES_DIR="$ROOT" PATH="$SANDBOX_PATH" /bin/bash -c '
+        source "$DOTFILES_DIR/scripts/_helpers.sh"
+        source "$DOTFILES_DIR/scripts/package-utils.sh"
+        source "$DOTFILES_DIR/scripts/aerospace.sh"
+        aerospace_apply_choice "$DOTFILES_DIR/Brewfile" "$1"' _ "$1")
+}
+rm -f "$PACKAGES" "$STATE/toggles/aerospace.off"
+choose ""
+assert_eq "$out" "in" "no choice on a machine with no selection: AeroSpace is in"
+assert_file_not_exists "$PACKAGES" "and no selection is written"
+assert_file_not_exists "$STATE/toggles/aerospace.off" "and the flag stays on"
+
+choose false
+assert_eq "$out" "left out" "--no-aerospace leaves it out"
+assert_file_contains "$PACKAGES" "^-window-mgmt:aerospace$" "of this machine's packages"
+assert_file_contains "$PACKAGES" "^+window-mgmt$" "keeping its group for sketchybar and the rest"
+assert_file_exists "$STATE/toggles/aerospace.off" "and turns the flag off"
+
+choose ""
+assert_eq "$out" "left out" "a re-run with no choice keeps it out"
+
+choose true
+assert_eq "$out" "in" "a yes brings it back"
+assert_file_not_contains "$PACKAGES" "aerospace" "the exclusion is gone"
+assert_file_not_exists "$STATE/toggles/aerospace.off" "and the flag is on"
+
+printf '+core\n' > "$PACKAGES"
+choose ""
+assert_eq "$out" "left out" "--groups without window-mgmt leaves it out"
+assert_file_exists "$STATE/toggles/aerospace.off" "and turns the flag off"
+choose true
+assert_eq "$out" "group not chosen" "a yes with such groups is named, not installed"
+assert_file_exists "$STATE/toggles/aerospace.off" "and the flag stays off"
+
+INSTALL="$ROOT/install.sh"
+# The patterns below are install.sh's own text, variables and all.
+# shellcheck disable=SC2016
+{
+    assert_file_contains "$INSTALL" '--no-aerospace) USE_AEROSPACE=false' "install.sh: --no-aerospace says no"
+    assert_file_contains "$INSTALL" 'off|no|false|0) USE_AEROSPACE=false' "install.sh: DOTFILES_AEROSPACE=off says no"
+    assert_file_contains "$INSTALL" 'aerospace_apply_choice "$DOTFILES_DIR/Brewfile" "$USE_AEROSPACE"' "install.sh: the choice goes through aerospace_apply_choice"
+    assert_file_contains "$INSTALL" '_PACKAGE_SELECTIONS=$(get_saved_groups || true)' "install.sh: and the selection is read back before the bundle"
+}
+help=$(/bin/bash "$INSTALL" --help 2>&1 || true)
+assert_contains "$help" "--no-aerospace" "install.sh --help lists --no-aerospace"
+assert_contains "$help" "DOTFILES_AEROSPACE=on|off" "and DOTFILES_AEROSPACE"

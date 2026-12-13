@@ -25,6 +25,8 @@
 #     "runtimes": false,            -> --no-runtimes
 #     "mempalace": true,            -> --mempalace (personal; default off)
 #     "agent_browser": true,        -> --agent-browser (personal; default off)
+#     "aerospace": false,           -> --no-aerospace (true: use it, the
+#                                      default; false: leave it out)
 #     "personal_tap_install": true  -> install the packages kept in
 #                                      homebrew-tap/ (false: never); unset,
 #                                      the first `dotfiles update` asks
@@ -34,7 +36,7 @@
 # under /bin/bash 3.2 because install.sh does.
 # ============================================
 
-INSTALL_ANSWERS_KEYS="name email work_email work_dir theme ssh signing_key groups macos_defaults runtimes mempalace agent_browser personal_tap_install"
+INSTALL_ANSWERS_KEYS="name email work_email work_dir theme ssh signing_key groups macos_defaults runtimes mempalace agent_browser aerospace personal_tap_install"
 
 # _answers_get <file> <key> — prints a scalar value (booleans as
 # true/false); nothing and exit 1 when the key is absent. Arrays go
@@ -105,7 +107,8 @@ _answers_valid() {
 # Fills GIT_NAME, GIT_EMAIL, GIT_WORK_EMAIL, WORK_DIR, SELECTED_THEME,
 # SSH_MODE, SIGNING_KEY, SELECTED_GROUPS when they are still empty, and turns
 # APPLY_MACOS_DEFAULTS / INSTALL_RUNTIMES off when the file says false, and
-# sets PERSONAL_TAP_INSTALL to yes or no when the file says true or false.
+# sets USE_AEROSPACE and PERSONAL_TAP_INSTALL from true or false when a
+# flag or the environment has not set them already.
 # Prints what it applied; returns 1 on a missing or invalid file.
 install_answers_load() {
     local file="$1" v applied="" k known
@@ -159,6 +162,14 @@ install_answers_load() {
     if v=$(_answers_get "$file" agent_browser) && [[ "$v" == "true" || "$v" == "1" ]]; then
         INSTALL_AGENT_BROWSER=true
         applied="${applied:+$applied, }agent_browser=true"
+    fi
+    # shellcheck disable=SC2034  # install.sh's own switch
+    if [[ -z "${USE_AEROSPACE:-}" ]] && v=$(_answers_get "$file" aerospace); then
+        case "$v" in
+            true|1) USE_AEROSPACE=true ;;
+            false|0) USE_AEROSPACE=false ;;
+        esac
+        [[ -n "${USE_AEROSPACE:-}" ]] && applied="${applied:+$applied, }aerospace=$USE_AEROSPACE"
     fi
     # shellcheck disable=SC2034  # read by install.sh's homebrew-tap step
     if [[ -z "${PERSONAL_TAP_INSTALL:-}" ]] && v=$(_answers_get "$file" personal_tap_install); then

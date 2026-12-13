@@ -11,5 +11,6 @@
   "runtimes": true,
   "mempalace": false,
   "agent_browser": false,
+  "aerospace": true,
   "personal_tap_install": false
 }

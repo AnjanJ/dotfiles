@@ -168,3 +168,30 @@ aerospace_bar_reload() {
     pgrep -x sketchybar >/dev/null 2>&1 || return 0
     sketchybar --reload >/dev/null 2>&1 || true
 }
+
+# ── The install's choice ──────────────────────
+
+# aerospace_apply_choice <brewfile> <true|false|""> — install.sh's step 2,
+# with package-utils.sh sourced. A no (--no-aerospace, the environment,
+# the answers file or the question) leaves AeroSpace out of this
+# machine's packages, which keeps every chosen group, so neither the
+# install nor a later `dotfiles update` installs it; a yes takes an
+# earlier exclusion back; nothing keeps what the machine chose before. A
+# selection that leaves it out, by choice or because its group is not
+# chosen, turns the flag off. Prints what holds: "in", "left out", or
+# "group not chosen" when a yes meets a selection without its group.
+aerospace_apply_choice() {
+    local brewfile="$1" choice="$2"
+    if [[ "$choice" == false ]]; then
+        package_leave_out "$brewfile" aerospace || return 1
+    elif [[ "$choice" == true ]]; then
+        package_bring_back "$brewfile" aerospace || true
+    fi
+    if package_left_out "$brewfile" aerospace; then
+        aerospace_set_flag off
+        if [[ "$choice" == true ]]; then echo "group not chosen"; else echo "left out"; fi
+        return 0
+    fi
+    [[ "$choice" == true ]] && aerospace_set_flag on
+    echo "in"
+}

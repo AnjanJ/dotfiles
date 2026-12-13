@@ -112,6 +112,10 @@ section "State written by the install"
 
 assert_eq "$(cat "$HOME/.dotfiles-theme")" "$THEME" "~/.dotfiles-theme records the theme"
 assert_file_contains "$HOME/.dotfiles-packages" "^+core$" "~/.dotfiles-packages records the core group"
+assert_file_exists "$HOME/.local/state/dotfiles/toggles/aerospace.off" "--groups core leaves AeroSpace out, so its flag is off"
+assert_file_contains "$LOG" "AeroSpace: left out of this machine" "and the install says so"
+assert_file_contains "$LOG" "AeroSpace is not in use on this machine" "the closing notes do not send you to start it"
+assert_file_contains "$HOME/Library/LaunchAgents/com.dotfiles.aerospace.plist" "$E2E_ROOT/bin/dotfiles-aerospace-login" "the AeroSpace login agent is written all the same"
 
 THEME_STATE="$HOME/.local/state/dotfiles/current/theme"
 assert_dir_exists "$THEME_STATE" "theme rendered into ~/.local/state"
