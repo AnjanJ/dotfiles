@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# dotfiles:summary=Switch AeroSpace off: quit it with every window back on screen, and keep it from opening at login
+#
+# Turns the `aerospace` flag off, so the login agent leaves AeroSpace
+# closed, and quits it now: first `aerospace enable off`, which brings
+# the windows parked on workspaces out of view back on screen (a plain
+# quit would leave them in a corner), then the app and JankyBorders.
+# AeroSpace stays installed and its config linked; `dotfiles aerospace
+# on` switches it back on. While it is off, the keybindings in
+# aerospace.toml (the app launchers, ctrl-shift-space for the menu) do
+# nothing. See scripts/aerospace.sh.
+
+set -euo pipefail
+
+DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$DOTFILES_DIR/scripts/_helpers.sh"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
+
+aerospace_set_flag off
+aerospace_agent_write >/dev/null || true
+
+rc=0
+aerospace_stop || rc=$?
+aerospace_bar_reload
+
+case $rc in
+    0)
+        if aerospace_installed; then
+            print_success "AeroSpace is off: not running, and it will not open at login (dotfiles aerospace on switches it back)"
+        else
+            print_success "AeroSpace is off (it is not installed)"
+        fi
+        ;;
+    1)
+        print_warning "AeroSpace did not answer, so it is still running. Quit it from its menu-bar icon (Quit AeroSpace), which brings every window back; it will not open at login."
+        exit 1
+        ;;
+    *)
+        print_warning "AeroSpace did not quit. Its windows are all on screen; quit it from its menu-bar icon. It will not open at login."
+        exit 1
+        ;;
+esac

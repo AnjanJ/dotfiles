@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# dotfiles:summary=Switch AeroSpace on: open it now and at every login
+#
+# Turns the `aerospace` flag on and opens AeroSpace, which starts
+# JankyBorders from its after-startup-command. The boot session
+# (startup-apps.sh) is skipped this once: switching on by hand tiles the
+# windows already open (restore-session opens the session's apps). The
+# keybindings in aerospace.toml work again as soon as it is running.
+# `dotfiles aerospace off` switches it back off; see scripts/aerospace.sh.
+
+set -euo pipefail
+
+DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$DOTFILES_DIR/scripts/_helpers.sh"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
+
+if ! aerospace_installed; then
+    print_error "AeroSpace is not installed (dotfiles aerospace install installs it and switches it on)"
+    exit 1
+fi
+
+aerospace_set_flag on
+aerospace_agent_write >/dev/null \
+    || print_warning "Could not write $AEROSPACE_AGENT_PLIST, so AeroSpace will not open at login"
+
+if aerospace_running; then
+    # Running but paused with `aerospace enable off` counts as off too
+    aerospace enable on >/dev/null 2>&1 || true
+    print_success "AeroSpace is on (it was already running) and opens at every login"
+elif aerospace_start; then
+    print_success "AeroSpace is on: opened now, and at every login"
+else
+    print_error "Could not open $AEROSPACE_APP; it will open at the next login"
+    exit 1
+fi
+aerospace_bar_reload

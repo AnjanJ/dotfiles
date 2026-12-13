@@ -25,6 +25,22 @@
 
 set -uo pipefail
 
+# `dotfiles aerospace on` opens AeroSpace in the middle of a day, and its
+# after-startup-command lands here as at login. Switching on by hand is
+# for tiling the windows already open, so the marker it writes skips the
+# session this once. It is read before anything else so that it is
+# always used up, and only a fresh one counts: a marker left by an open
+# that failed must not cost the next login its session.
+SKIP_SESSION="${DOTFILES_STATE_DIR:-$HOME/.local/state/dotfiles}/aerospace-skip-session"
+if [[ -f "$SKIP_SESSION" ]]; then
+  written=$(cat "$SKIP_SESSION" 2>/dev/null)
+  rm -f "$SKIP_SESSION"
+  if [[ "$written" =~ ^[0-9]+$ ]] && [[ $(($(date +%s) - written)) -lt 120 ]]; then
+    echo "startup-apps: AeroSpace was switched on by hand, so the session was not opened (restore-session opens it)"
+    exit 0
+  fi
+fi
+
 # `dotfiles toggle startup-apps` turns the session restore off without
 # editing this file or aerospace.toml. Without the toggle command there is
 # no telling which way the flag is set, so nothing is launched either, but

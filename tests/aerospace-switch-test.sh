@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: AeroSpace switch — the com.dotfiles.aerospace login agent (written by the library with its label, this checkout's `dotfiles-aerospace-login` and a run at login in the GUI session only, left alone when current, rewritten for a moved checkout, written by the migration, which marks a running AeroSpace for a config reload and an idle one for nothing) and `dotfiles-aerospace-login` under `/bin/bash` 3.2 against a fake `open` and `pgrep`: AeroSpace is opened at login only while the `aerospace` flag is on, the app is installed and it is not running yet, and the log says why when it is not; aerospace.toml leaves start-at-login off
+# doc: AeroSpace switch — the com.dotfiles.aerospace login agent (written by the library with its label, this checkout's `dotfiles-aerospace-login` and a run at login in the GUI session only, left alone when current, rewritten for a moved checkout, written by the migration, which marks a running AeroSpace for a config reload and an idle one for nothing) and `dotfiles-aerospace-login` under `/bin/bash` 3.2 against a fake `open` and `pgrep`: AeroSpace is opened at login only while the `aerospace` flag is on, the app is installed and it is not running yet, and the log says why when it is not; `dotfiles aerospace off` turns the flag off, asks AeroSpace to `enable off` (its windows back on screen) before quitting it, then quits JankyBorders and reloads a running sketchybar, leaves an AeroSpace that does not answer running and one that does not quit named, and says so for one not installed; `dotfiles aerospace on` refuses without the app, turns the flag on, opens AeroSpace with a timed marker that skips the boot session once (taken back when the open fails), resumes one already running and reloads sketchybar; `dotfiles aerospace status` reads on, off or not installed and names the command for running, login and a missing agent; aerospace.toml leaves start-at-login off
 
 # ============================================
 # AEROSPACE SWITCH TEST SUITE
@@ -27,13 +27,21 @@ export CALLS RUNNING
 
 # ── Fakes ─────────────────────────────────────
 # Each logs "<name> <args>" to $CALLS. pgrep finds AeroSpace only while
-# $RUNNING exists; `open` of the app creates it, as a launch would.
+# $RUNNING exists and sketchybar while $BAR_RUNNING does; `open` of the
+# app creates $RUNNING, as a launch would, and `pkill -x AeroSpace`
+# removes it unless FAKE_NO_QUIT is set. `aerospace enable` fails with
+# FAKE_NO_ANSWER set, as it does when the app does not answer.
+BAR_RUNNING="$TEST_TMP/sketchybar-running"
+export BAR_RUNNING
 STUB="$TEST_TMP/stub"
 mkdir -p "$STUB"
 cat > "$STUB/pgrep" <<'F'
 #!/bin/bash
-echo "pgrep $*" >> "$CALLS"
-[[ "${*: -1}" == "AeroSpace" && -e "$RUNNING" ]]
+case "${*: -1}" in
+    AeroSpace) [[ -e "$RUNNING" ]] ;;
+    sketchybar) [[ -e "$BAR_RUNNING" ]] ;;
+    *) exit 1 ;;
+esac
 F
 cat > "$STUB/open" <<'F'
 #!/bin/bash
@@ -41,8 +49,41 @@ echo "open $*" >> "$CALLS"
 [[ -n "${FAKE_OPEN_FAIL:-}" ]] && exit 1
 touch "$RUNNING"
 F
-chmod +x "$STUB/pgrep" "$STUB/open"
+cat > "$STUB/pkill" <<'F'
+#!/bin/bash
+echo "pkill $*" >> "$CALLS"
+[[ "${*: -1}" == "AeroSpace" && -z "${FAKE_NO_QUIT:-}" ]] && rm -f "$RUNNING"
+exit 0
+F
+cat > "$STUB/aerospace" <<'F'
+#!/bin/bash
+echo "aerospace $*" >> "$CALLS"
+[[ "$1" == "enable" && -n "${FAKE_NO_ANSWER:-}" ]] && exit 1
+exit 0
+F
+cat > "$STUB/sketchybar" <<'F'
+#!/bin/bash
+echo "sketchybar $*" >> "$CALLS"
+F
+chmod +x "$STUB"/*
 SANDBOX_PATH="$STUB:/usr/bin:/bin:/usr/sbin:/sbin"
+export DOTFILES_AEROSPACE_SETTLE=0 DOTFILES_AEROSPACE_QUIT_TRIES=2
+SKIP_SESSION="$STATE/aerospace-skip-session"
+
+# run_cmd <verb> — bin/dotfiles-aerospace-<verb> under the macOS bash
+# with the fakes first on PATH; sets rc and out.
+run_cmd() {
+    reset_calls
+    set +e
+    out=$(PATH="$SANDBOX_PATH" /bin/bash "$ROOT/bin/dotfiles-aerospace-$1" 2>&1)
+    rc=$?
+    set -e
+}
+
+# calls_matching <regex> — the logged calls that match, in order, on one line
+calls_matching() {
+    /usr/bin/grep -E "$1" "$CALLS" | paste -sd'|' - || true
+}
 
 reset_calls() { : > "$CALLS"; }
 installed() { mkdir -p "$DOTFILES_AEROSPACE_APP"; }
@@ -133,3 +174,99 @@ rc=$?
 set -e
 assert_eq "$rc" "1" "an app that does not open fails the login command"
 assert_contains "$out" "could not open" "and says so"
+rm -f "$RUNNING"
+
+section "dotfiles aerospace off"
+installed
+flag on
+touch "$RUNNING" "$BAR_RUNNING"
+rm -f "$PLIST"
+run_cmd off
+assert_eq "$rc" "0" "off exits 0"
+assert_eq "$(calls_matching '^(aerospace|pkill)')" "aerospace enable off|pkill -x AeroSpace|pkill -x borders" \
+    "AeroSpace brings its windows back before it is quit, then JankyBorders goes"
+assert_file_not_exists "$RUNNING" "AeroSpace is no longer running"
+assert_file_contains "$CALLS" "^sketchybar --reload$" "sketchybar reloads, to drop the workspace list"
+assert_file_exists "$STATE/toggles/aerospace.off" "the flag is off, so the login agent leaves it closed"
+assert_file_exists "$PLIST" "the login agent is in place all the same"
+assert_contains "$out" "it will not open at login (dotfiles aerospace on switches it back)" "and it says how to switch back"
+
+run_cmd off
+assert_eq "$rc" "0" "off again exits 0"
+assert_eq "$(calls_matching '^(aerospace|pkill)')" "pkill -x borders" "an AeroSpace that is not running is not asked anything"
+
+flag on
+rm -f "$BAR_RUNNING"
+touch "$RUNNING"
+FAKE_NO_ANSWER=1 run_cmd off
+assert_eq "$rc" "1" "an AeroSpace that does not answer fails off"
+assert_eq "$(calls_matching '^pkill')" "" "and it is not quit, which would leave windows out of sight"
+assert_file_exists "$RUNNING" "it is still running"
+assert_contains "$out" "Quit AeroSpace" "the message says to quit it from its menu-bar icon"
+assert_file_exists "$STATE/toggles/aerospace.off" "the flag is off even so"
+assert_file_not_contains "$CALLS" "^sketchybar" "sketchybar is left alone when it is not running"
+
+FAKE_NO_QUIT=1 run_cmd off
+assert_eq "$rc" "1" "an AeroSpace that does not quit fails off"
+assert_contains "$out" "did not quit" "and says so"
+rm -f "$RUNNING"
+
+not_installed
+run_cmd off
+assert_eq "$rc" "0" "off without AeroSpace installed exits 0"
+assert_contains "$out" "it is not installed" "and says it is not installed"
+
+section "dotfiles aerospace on"
+run_cmd on
+assert_eq "$rc" "1" "on without AeroSpace installed fails"
+assert_contains "$out" "dotfiles aerospace install" "and names the install command"
+assert_file_exists "$STATE/toggles/aerospace.off" "and leaves the flag off"
+
+installed
+touch "$BAR_RUNNING"
+run_cmd on
+assert_eq "$rc" "0" "on exits 0"
+assert_file_contains "$CALLS" "^open -a $DOTFILES_AEROSPACE_APP$" "AeroSpace is opened"
+assert_file_not_exists "$STATE/toggles/aerospace.off" "the flag is on"
+assert_file_exists "$SKIP_SESSION" "the boot session is marked to be skipped this once"
+assert_matches "$(cat "$SKIP_SESSION")" '^[0-9][0-9]*$' "the marker holds the time it was written"
+assert_file_contains "$CALLS" "^sketchybar --reload$" "sketchybar reloads, to draw the workspace list"
+assert_contains "$out" "opened now, and at every login" "and it says so"
+
+rm -f "$SKIP_SESSION"
+run_cmd on
+assert_eq "$rc" "0" "on while running exits 0"
+assert_file_not_contains "$CALLS" "^open" "a running AeroSpace is not opened again"
+assert_file_contains "$CALLS" "^aerospace enable on$" "one paused with enable off is resumed"
+assert_file_not_exists "$SKIP_SESSION" "and no session marker is left behind"
+rm -f "$RUNNING"
+
+FAKE_OPEN_FAIL=1 run_cmd on
+assert_eq "$rc" "1" "an AeroSpace that does not open fails on"
+assert_file_not_exists "$SKIP_SESSION" "and takes its marker back, so the next login gets its session"
+
+section "dotfiles aerospace status"
+rm -f "$RUNNING"
+installed
+flag on
+run_cmd status
+assert_eq "$rc" "0" "status exits 0"
+assert_contains "$out" "AeroSpace: on" "installed and switched on reads on"
+assert_contains "$out" "no (dotfiles aerospace on opens it)" "a stopped AeroSpace that should run says how to open it"
+assert_contains "$out" "opens ($PLIST)" "and that it opens at login"
+touch "$RUNNING"
+flag off
+run_cmd status
+assert_contains "$out" "AeroSpace: off" "installed and switched off reads off"
+assert_contains "$out" "yes, though switched off (dotfiles aerospace off quits it)" "a running AeroSpace that is switched off says how to quit it"
+assert_contains "$out" "does not open" "and that it does not open at login"
+rm -f "$RUNNING"
+not_installed
+run_cmd status
+assert_contains "$out" "AeroSpace: not installed" "a missing app reads not installed"
+flag on
+run_cmd status
+assert_contains "$out" "no, though switched on" "switched on without the app says so"
+rm -f "$PLIST"
+run_cmd status
+assert_contains "$out" "the login agent is missing or out of date" "a missing login agent is named"

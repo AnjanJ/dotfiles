@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# dotfiles:summary=Say whether AeroSpace is on, off or not installed, and whether it runs and opens at login
+#
+# The first line is the state (on, off or not installed); the rest say
+# what is true on this machine now, with the command that changes it
+# wherever the two disagree. See scripts/aerospace.sh.
+
+set -euo pipefail
+
+DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
+
+wanted=false installed=false running=false
+aerospace_wanted && wanted=true
+aerospace_installed && installed=true
+aerospace_running && running=true
+
+if [[ "$installed" == false ]]; then
+    state="not installed"
+elif [[ "$wanted" == true ]]; then
+    state="on"
+else
+    state="off"
+fi
+echo "AeroSpace: $state"
+
+if [[ "$installed" == true ]]; then
+    printf '  %-10s %s\n' installed "yes ($AEROSPACE_APP)"
+elif [[ "$wanted" == true ]]; then
+    printf '  %-10s %s\n' installed "no, though switched on (dotfiles aerospace install, or dotfiles aerospace off to do without it)"
+else
+    printf '  %-10s %s\n' installed "no (dotfiles aerospace install)"
+fi
+
+if [[ "$running" == true && "$wanted" == false ]]; then
+    printf '  %-10s %s\n' running "yes, though switched off (dotfiles aerospace off quits it)"
+elif [[ "$running" == true ]]; then
+    printf '  %-10s %s\n' running "yes"
+elif [[ "$wanted" == true && "$installed" == true ]]; then
+    printf '  %-10s %s\n' running "no (dotfiles aerospace on opens it)"
+else
+    printf '  %-10s %s\n' running "no"
+fi
+
+if ! aerospace_agent_current; then
+    printf '  %-10s %s\n' "at login" "the login agent is missing or out of date (dotfiles aerospace on or off writes it)"
+elif [[ "$wanted" == true && "$installed" == true ]]; then
+    printf '  %-10s %s\n' "at login" "opens ($AEROSPACE_AGENT_PLIST)"
+else
+    printf '  %-10s %s\n' "at login" "does not open"
+fi

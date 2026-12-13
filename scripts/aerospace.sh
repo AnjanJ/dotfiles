@@ -29,6 +29,9 @@ AEROSPACE_AGENT_PLIST="${DOTFILES_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}
 AEROSPACE_APP="${DOTFILES_AEROSPACE_APP:-/Applications/AeroSpace.app}"
 AEROSPACE_STATE_DIR="${DOTFILES_STATE_DIR:-$HOME/.local/state/dotfiles}"
 AEROSPACE_LOGIN_LOG="$AEROSPACE_STATE_DIR/aerospace-login.log"
+# Read by .config/aerospace/scripts/startup-apps.sh, which has its own
+# copy of the path because it runs without this library.
+AEROSPACE_SKIP_SESSION="$AEROSPACE_STATE_DIR/aerospace-skip-session"
 
 # ── State ─────────────────────────────────────
 
@@ -113,4 +116,55 @@ aerospace_agent_write() {
     mkdir -p "$(dirname "$AEROSPACE_AGENT_PLIST")" "$AEROSPACE_STATE_DIR" || return 1
     aerospace_agent_plist > "$AEROSPACE_AGENT_PLIST" || return 1
     echo "written"
+}
+
+# ── Opening and quitting ──────────────────────
+
+# aerospace_start — open AeroSpace now. Its after-startup-command runs
+# the boot session (startup-apps.sh) as it does at login, but switching
+# on by hand means tiling the windows already open, not opening the
+# session's apps, so a marker written first skips the session this once.
+aerospace_start() {
+    aerospace_running && return 0
+    mkdir -p "$AEROSPACE_STATE_DIR" || return 1
+    date +%s > "$AEROSPACE_SKIP_SESSION"
+    if ! open -a "$AEROSPACE_APP"; then
+        rm -f "$AEROSPACE_SKIP_SESSION"
+        return 1
+    fi
+}
+
+# aerospace_stop — quit AeroSpace with every window back on screen, and
+# JankyBorders, which AeroSpace starts and nothing else would stop.
+# Windows on the workspaces out of view are parked in a screen corner,
+# and a release build of AeroSpace brings them back only when it is quit
+# from its menu-bar icon: it catches no signal, so a plain kill strands
+# them there. `aerospace enable off` brings them back first, and the
+# quit that follows leaves them where they are.
+# Returns 1 when AeroSpace does not answer `enable off` (it is left
+# running rather than quit with windows out of sight), 2 when it did not
+# quit. DOTFILES_AEROSPACE_SETTLE and DOTFILES_AEROSPACE_QUIT_TRIES
+# shorten the waits in tests.
+aerospace_stop() {
+    local tries=0
+    if aerospace_running; then
+        # Already disabled answers 0 too, so a failure means no answer
+        aerospace enable off >/dev/null 2>&1 || return 1
+        sleep "${DOTFILES_AEROSPACE_SETTLE:-1}"
+        pkill -x AeroSpace >/dev/null 2>&1 || true
+        while aerospace_running; do
+            [[ $tries -lt "${DOTFILES_AEROSPACE_QUIT_TRIES:-20}" ]] || return 2
+            sleep 0.25
+            tries=$((tries + 1))
+        done
+    fi
+    pkill -x borders >/dev/null 2>&1 || true
+    return 0
+}
+
+# aerospace_bar_reload — sketchybar draws the workspace list only while
+# AeroSpace is on, and reads that when it loads its config
+aerospace_bar_reload() {
+    pgrep -x sketchybar >/dev/null 2>&1 || return 0
+    sketchybar --reload >/dev/null 2>&1 || true
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: AeroSpace — startup-apps.sh and follow-auth-prompts.sh under `/bin/bash` 3.2 against a fake `open` and `aerospace`: the session's apps are opened with `open -a`, Chrome in the profile named Claude with its directory looked up by name in Chrome's Local State (and without a profile when the name, the file or its JSON is missing), a Mac without Chrome, without jq or with the profile's directory gone still finishes the session and exits 0, an app that is not installed does not stop the rest, `dotfiles toggle startup-apps off` opens nothing, and a missing toggle command opens nothing and is named as the reason; cycle-app-windows.sh does nothing and exits 0 when the browser has no window; an open Touch ID / password prompt moves to the workspace switched to and is floated, other windows and a prompt already there are left alone, the workspace comes from the argument or `$AEROSPACE_FOCUSED_WORKSPACE`, and a missing workspace, a stopped AeroSpace or a failed move never errors; aerospace.toml runs it on every workspace change, puts workspaces 1-4 on the BenQ, gives every assigned workspace a 'main' fallback for when the BenQ is unplugged and keeps Chrome's app-wide rule below the launcher block
+# doc: AeroSpace — startup-apps.sh and follow-auth-prompts.sh under `/bin/bash` 3.2 against a fake `open` and `aerospace`: the session's apps are opened with `open -a`, Chrome in the profile named Claude with its directory looked up by name in Chrome's Local State (and without a profile when the name, the file or its JSON is missing), a Mac without Chrome, without jq or with the profile's directory gone still finishes the session and exits 0, an app that is not installed does not stop the rest, `dotfiles toggle startup-apps off` opens nothing, a missing toggle command opens nothing and is named as the reason, and AeroSpace switched on by hand (`dotfiles aerospace on`'s marker, used up whatever the toggle says) opens no session that once, while a marker older than two minutes is cleared and ignored; cycle-app-windows.sh does nothing and exits 0 when the browser has no window; an open Touch ID / password prompt moves to the workspace switched to and is floated, other windows and a prompt already there are left alone, the workspace comes from the argument or `$AEROSPACE_FOCUSED_WORKSPACE`, and a missing workspace, a stopped AeroSpace or a failed move never errors; aerospace.toml runs it on every workspace change, puts workspaces 1-4 on the BenQ, gives every assigned workspace a 'main' fallback for when the BenQ is unplugged and keeps Chrome's app-wide rule below the launcher block
 
 # ============================================
 # AEROSPACE TEST SUITE
@@ -228,6 +228,31 @@ assert_count "$FAKE_OPEN_LOG" "." "0" "a missing toggle command opens nothing"
 assert_contains "$out" "bin/dotfiles-toggle is missing" "a missing toggle command is named as the reason"
 assert_not_contains "$out" "toggled off" "a missing toggle command is not reported as the flag being off"
 ln -s "$ROOT/bin/dotfiles-toggle" "$HOME/bin/dotfiles-toggle"
+
+# `dotfiles aerospace on` leaves this marker before opening AeroSpace by
+# hand; its after-startup-command must not open the session then.
+SKIP_SESSION="$HOME/.local/state/dotfiles/aerospace-skip-session"
+mkdir -p "$(dirname "$SKIP_SESSION")"
+date +%s > "$SKIP_SESSION"
+run_startup
+assert_eq "$rc" "0" "AeroSpace switched on by hand: exits 0"
+assert_count "$FAKE_OPEN_LOG" "." "0" "AeroSpace switched on by hand: the session is not opened"
+assert_count "$FAKE_AEROSPACE_LOG" "." "0" "and the workspace is not switched"
+assert_contains "$out" "switched on by hand" "and says why"
+assert_file_not_exists "$SKIP_SESSION" "the marker is used up"
+run_startup
+assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "so the next start opens the session"
+
+echo $(($(date +%s) - 600)) > "$SKIP_SESSION"
+run_startup
+assert_file_contains "$FAKE_OPEN_LOG" "$PLAIN_CHROME" "a marker left by an open that failed does not cost a later start its session"
+assert_file_not_exists "$SKIP_SESSION" "and it is cleared"
+
+"$HOME/bin/dotfiles-toggle" startup-apps off >/dev/null
+date +%s > "$SKIP_SESSION"
+run_startup
+assert_file_not_exists "$SKIP_SESSION" "the marker is used up with startup-apps toggled off as well"
+"$HOME/bin/dotfiles-toggle" startup-apps on >/dev/null
 
 section "cycle-app-windows.sh"
 
