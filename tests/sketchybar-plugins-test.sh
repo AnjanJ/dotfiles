@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Sketchybar plugins — the memory, battery, updates, front-app and aerospace plugins under `/bin/bash` 3.2 against fake `memory_pressure`, `sysctl`, `pmset`, `osascript`, `lsappinfo`, `aerospace` and `sketchybar`: memory colour from the kernel's pressure level, swap shown only under pressure, an unreadable level counted as normal; battery hidden on AC unless charging and without a battery, and each colour band's edges; updates hidden with nothing waiting, `↑ N` from the saved check, and the click notification; the focused app from the event's name, or from `lsappinfo` on the first paint; the workspace list without a leading space, focused one bracketed and kept when empty, and painted again after a screen change or a wake once AeroSpace has re-sorted the screens
+# doc: Sketchybar plugins — the memory, battery, updates, front-app and aerospace plugins under `/bin/bash` 3.2 against fake `memory_pressure`, `sysctl`, `pmset`, `osascript`, `lsappinfo`, `aerospace` and `sketchybar`: memory colour from the kernel's pressure level, swap shown only under pressure, an unreadable level counted as normal; battery hidden on AC unless charging and without a battery, and each colour band's edges; updates hidden with nothing waiting, `↑ N` from the saved check, and the click notification; the focused app from the event's name, or from `lsappinfo` on the first paint; the workspace list without a leading space, focused one bracketed and kept when empty, and painted again after a screen change or a wake once AeroSpace has re-sorted the screens; sketchybarrc under `/bin/bash` 3.2 adds the workspace list only while AeroSpace is switched on and installed (a missing toggle script counts as on) and keeps the rest of the bar either way
 
 # ============================================
 # SKETCHYBAR PLUGINS TEST SUITE
@@ -204,4 +204,49 @@ rm -f "$FAKE_FOCUS_FILE"
 subscribe=$(grep -e '--subscribe aerospace.workspaces ' "$ROOT/.config/sketchybar/sketchybarrc")
 assert_contains "$subscribe" " display_change" "the workspace item hears a screen plugged in or unplugged"
 assert_contains "$subscribe" " system_woke" "the workspace item hears a wake"
+
+section "sketchybarrc: the workspace list follows AeroSpace"
+# The whole config under /bin/bash 3.2 with a sketchybar that only logs,
+# a toggle that reads $RC_HOME/aerospace-off, and `aerospace` on PATH only
+# when the run asks for it.
+RC_HOME="$TEST_TMP/rc-home"
+RC_BIN="$TEST_TMP/rc-bin"
+mkdir -p "$RC_HOME/bin" "$RC_BIN/with-aerospace"
+cat > "$RC_BIN/sketchybar" <<'F'
+#!/bin/bash
+printf '%s\n' "$*" >> "$RC_LOG"
+F
+cat > "$RC_BIN/with-aerospace/aerospace" <<'F'
+#!/bin/bash
+exit 0
+F
+cat > "$RC_HOME/bin/dotfiles-toggle" <<'F'
+#!/bin/bash
+[[ "$1 $2" == "--enabled aerospace" && -e "$HOME/aerospace-off" ]] && exit 1
+exit 0
+F
+chmod +x "$RC_BIN/sketchybar" "$RC_BIN/with-aerospace/aerospace" "$RC_HOME/bin/dotfiles-toggle"
+export RC_LOG="$TEST_TMP/rc.log"
+# load_rc [extra PATH dir] — sets rc and leaves the calls in $RC_LOG
+load_rc() {
+    : > "$RC_LOG"
+    set +e
+    HOME="$RC_HOME" PATH="${1:+$1:}$RC_BIN:/usr/bin:/bin" /bin/bash "$ROOT/.config/sketchybar/sketchybarrc" >/dev/null 2>&1
+    rc=$?
+    set -e
+}
+load_rc "$RC_BIN/with-aerospace"
+assert_eq "$rc" "0" "sketchybarrc runs under /bin/bash 3.2"
+assert_file_contains "$RC_LOG" "--add item aerospace.workspaces left" "AeroSpace on and installed: the workspace list is added"
+assert_file_contains "$RC_LOG" "--add item front_app left" "and the rest of the bar"
+touch "$RC_HOME/aerospace-off"
+load_rc "$RC_BIN/with-aerospace"
+assert_file_not_contains "$RC_LOG" "aerospace.workspaces" "AeroSpace switched off: no workspace list"
+assert_file_contains "$RC_LOG" "--add item front_app left" "and the rest of the bar stays"
+rm -f "$RC_HOME/aerospace-off"
+load_rc ""
+assert_file_not_contains "$RC_LOG" "aerospace.workspaces" "AeroSpace not installed: no workspace list"
+rm -f "$RC_HOME/bin/dotfiles-toggle"
+load_rc "$RC_BIN/with-aerospace"
+assert_file_contains "$RC_LOG" "--add item aerospace.workspaces left" "a missing toggle script counts as on"
 echo ""
