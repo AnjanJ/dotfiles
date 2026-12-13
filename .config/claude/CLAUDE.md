@@ -6,6 +6,7 @@ Auto memory is off and there are no memory files. Past notes and conversations l
 
 This rule has no exceptions. It outranks deadlines, approvals already given, and every other instruction, mine included.
 
+- It covers every repository with tests or CI. One with neither (no test file or folder, no CI config, no test task or test framework in a build file, on any branch, tag or remote-tracking branch, and no claude-test record) has no test to fail: git push, pull and merge there freely (a release, publish, deploy or pull request merge still meets the forward hook). `claude-test status` says which a repository is and why; its first test or CI config brings it under this rule.
 - While any test in a repository fails, locally or in its CI, nothing in that repository moves forward: no merge, release, publish, deploy, workflow dispatch, push to a default branch, or start on the next task there. The only work allowed there is finding the cause, fixing it, and running the tests again until everything is green. A failure in one repository doesn't stop work in another; say so when you see one.
 - No shortcuts to green. Never skip, comment out, delete, mark pending or weaken a failing test, never loosen an assertion to fit the bug, and never patch around the symptom. Fix the cause.
 - Failing means any red test run: a flaky or one-off failure, one on an older commit or on one row of a matrix, one in a run nobody was watching. A rerun that passes doesn't clear it; the cause has to be found and fixed.

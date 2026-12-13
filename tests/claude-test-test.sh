@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Claude test gate — claude-test records test runs; Claude Code hooks refuse an unrecorded test runner, Claude's own acknowledgements, and any merge, release, publish, dispatch or default-branch push while a test is red locally or in CI
+# doc: Claude test gate — claude-test records test runs; Claude Code hooks refuse an unrecorded test runner, Claude's own acknowledgements, and any merge, release, publish, dispatch or default-branch push while a test is red locally or in CI, except a git push or merge in a repository with no tests and no CI
 # ============================================
 # CLAUDE TEST GATE SUITE — bin/claude-test
 # ============================================
@@ -123,7 +123,12 @@ git -C "$REPO" config user.email test@example.test
 git -C "$REPO" config user.name Test
 git -C "$REPO" config commit.gpgsign false
 git -C "$REPO" config tag.gpgsign false
-git -C "$REPO" commit -q --allow-empty -m one
+# A CI workflow puts it under the forward gate; one with no tests and no CI
+# skips it (section "repositories with no tests or CI").
+mkdir -p "$REPO/.github/workflows"
+echo "name: Tests" >"$REPO/.github/workflows/test.yml"
+git -C "$REPO" add .github
+git -C "$REPO" commit -q -m one
 git -C "$REPO" remote add origin https://github.com/acme/widgets.git
 git -C "$REPO" update-ref refs/remotes/origin/main HEAD
 git -C "$REPO" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
@@ -643,7 +648,8 @@ assert_eq "$rc" 0 "the gate runs with a claude-shims folder first on PATH"
 assert_file_not_exists "$TEST_TMP/shim-called" "and never calls into it"
 
 # Off GitHub: test suites push to and merge from local bare repositories.
-# That publishes nothing and has no CI, so the gate checks local runs only;
+# That publishes nothing and has no CI, so the gate checks local runs only
+# (in a repository with tests: one with none skips the gate altogether);
 # the forward hook, for a command Claude types, still refuses it.
 BARE="$TEST_TMP/bare.git"
 LOCAL="$TEST_TMP/local"
@@ -652,7 +658,10 @@ git init -q -b main "$LOCAL"
 git -C "$LOCAL" config user.email test@example.test
 git -C "$LOCAL" config user.name Test
 git -C "$LOCAL" config commit.gpgsign false
-git -C "$LOCAL" commit -q --allow-empty -m one
+mkdir -p "$LOCAL/spec"
+echo "# a test" >"$LOCAL/spec/local_spec.rb"
+git -C "$LOCAL" add spec
+git -C "$LOCAL" commit -q -m one
 git -C "$LOCAL" remote add origin "$BARE"
 git -C "$LOCAL" push -q origin main
 git -C "$LOCAL" remote set-head origin main
@@ -675,7 +684,10 @@ git init -q -b main "$SEED"
 git -C "$SEED" config user.email test@example.test
 git -C "$SEED" config user.name Test
 git -C "$SEED" config commit.gpgsign false
-git -C "$SEED" commit -q --allow-empty -m seed
+mkdir -p "$SEED/spec"
+echo "# a test" >"$SEED/spec/seed_spec.rb"
+git -C "$SEED" add spec
+git -C "$SEED" commit -q -m seed
 cd "$SEED"
 gate_rc 0 "off GitHub, a push by path to a local repository passes on clean local runs" git push -q "$BARE" main
 gate_rc 0 "and so does one to a file:// URL" git push -q "file://$BARE" main
@@ -788,3 +800,160 @@ assert_eq "$rc" 1 "and an ack under a HOME the script set"
 rm -f "$XDG_STATE_HOME/claude-test/acks/acme__widgets__95.json"
 green "$LMAIN"
 gate_rc 0 "with the check green again, the push passes" git push origin main
+
+section "repositories with no tests or CI"
+
+# A failing test stops its repository; one with no tests and no CI has none
+# to fail. The gate asked such a repository (notes, documents, a site of plain
+# pages) for CI checks or a full-suite pass it could never have, so it couldn't
+# push (2026-12-14). Its git push to its own remotes and its git merge now
+# skip the gate. A sign of tests or CI on any branch, tag or remote-tracking
+# branch, or a claude-test record, puts it back under. The stub gh knows
+# nothing of acme/notes, so any step that reaches the gate there is refused.
+NOTES="$TEST_TMP/notes"
+git init -q -b main "$NOTES"
+git -C "$NOTES" config user.email test@example.test
+git -C "$NOTES" config user.name Test
+git -C "$NOTES" config commit.gpgsign false
+git -C "$NOTES" config tag.gpgsign false
+mkdir -p "$NOTES/docs" "$NOTES/specs" "$NOTES/assets" "$NOTES/tests"
+# Files that look like tests by name but aren't code, and build files that
+# name no test task.
+echo "# Notes" >"$NOTES/README.md"
+echo "# What to try" >"$NOTES/docs/test-plan.md"
+echo "openapi: 3.1.0" >"$NOTES/specs/openapi.yaml"
+echo "png" >"$NOTES/assets/test.png"
+echo "# How we would test it" >"$NOTES/tests/README.md"
+cat >"$NOTES/package.json" <<'JSON'
+{"name": "notes", "scripts": {"test": "echo \"Error: no test specified\" && exit 1", "build": "eleventy"}}
+JSON
+printf 'build:\n\techo build\n' >"$NOTES/Makefile"
+echo "print('latest')" >"$NOTES/latest.py"
+git -C "$NOTES" add -A
+git -C "$NOTES" commit -q -m notes
+git -C "$NOTES" remote add origin https://github.com/acme/notes.git
+git -C "$NOTES" update-ref refs/remotes/origin/main HEAD
+git -C "$NOTES" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+git -C "$NOTES" commit -q --allow-empty -m more
+git -C "$NOTES" branch topic
+cd "$NOTES"
+
+: >"$GH_LOG"
+allowed forward "git push origin main" "a push to main goes through" "$NOTES"
+allowed forward "git push" "so does a bare git push on main" "$NOTES"
+allowed forward "git push --force origin HEAD:main" "and a force push" "$NOTES"
+allowed forward "git push --tags" "and a push of tags" "$NOTES"
+allowed forward "git merge topic" "a merge into main goes through" "$NOTES"
+allowed forward "bash -c 'git push origin main'" "inside bash -c too" "$NOTES"
+allowed forward "echo main | xargs git push origin" "and a push run by xargs to a remote the line names" "$NOTES"
+assert_eq "$(cat "$GH_LOG")" "" "without asking GitHub anything"
+gate_rc 0 "the gate for scripts lets the push through" git push origin main
+gate_rc 0 "and the merge" git merge topic
+out=$("$CT" status)
+assert_contains "$out" "No tests or CI in this repository" "status says the gate skips it"
+
+denied forward "echo origin | xargs git push" "a push whose remote only stdin knows still meets the gate" "$NOTES"
+denied forward "git push https://github.com/acme/widgets.git main" "so does a push to a URL, whose tests its branches don't show" "$NOTES"
+denied forward "git push --repo=https://github.com/acme/widgets.git" "or one through --repo" "$NOTES"
+denied forward "gh release create v1" "a release still meets the gate" "$NOTES"
+denied forward "gh pr merge 1" "and so does a pull request merge" "$NOTES"
+denied forward "npm publish" "and a publish" "$NOTES"
+denied forward "GIT_DIR=$REPO/.git git push origin main" "a push naming another repository is still refused" "$NOTES"
+assert_contains "$LAST" "use git -C" "for that reason"
+
+"$CT" sh -c 'exit 3' 2>/dev/null || true
+denied forward "git push origin main" "a failed claude-test run here puts it under the gate" "$NOTES"
+assert_contains "$LAST" "local test run failed" "naming the run"
+rm -rf "$(git rev-parse --git-common-dir)/claude-test"
+allowed forward "git push origin main" "with the record gone it goes through again" "$NOTES"
+
+# One file on a branch that isn't checked out is enough.
+probe() { # path content: commit it on branch probe, off main
+    git switch -q -c probe main
+    mkdir -p "$(dirname "$1")"
+    printf '%s\n' "$2" >"$1"
+    git add -A
+    git commit -q -m probe
+    git switch -q main
+}
+while IFS='|' read -r path content; do
+    probe "$path" "$(printf '%b' "$content")"
+    denied forward "git push origin main" "$path on another branch puts it under the gate" "$NOTES"
+    git branch -q -D probe
+done <<'MARKERS'
+.github/workflows/ci.yml|on: push
+.gitlab-ci.yml|test: {}
+.circleci/config.yml|version: 2.1
+tests/run|#!/bin/sh
+spec/notes_spec.rb|# a test
+src/notes.test.ts|// a test
+src/__tests__/notes.js|// a test
+test_notes.py|# a test
+notes_test.go|package notes
+NotesTests/NotesTests.swift|// a test
+src/NotesTest.java|// a test
+tests/notes.bats|@test "x" {}
+t/basic.t|# a test
+Cargo.toml|[package]
+build.zig|// zig
+pytest.ini|[pytest]
+conftest.py|# fixtures
+jest.config.js|module.exports = {}
+.rspec|--require spec_helper
+package.json|{"scripts": {"test": "vitest run"}}
+site/package.json|{"devDependencies": {"jest": "^29.0.0"}}
+package.json|{"scripts": {"test:unit": "node --test"}}
+package.json|{ this is not json
+Makefile|test:\n\t./run-tests
+Makefile|check: build\n\t./run-checks
+justfile|test:\n    ./run-tests
+pyproject.toml|[tool.pytest.ini_options]
+requirements-dev.txt|pytest==8.0
+Gemfile|gem "rspec"
+CMakeLists.txt|enable_testing()
+Package.swift|.testTarget(name: "NotesTests")
+MARKERS
+# The same probe with a file that isn't a sign goes through, so the denials
+# above come from the file and not from the branch.
+while IFS='|' read -r path content; do
+    probe "$path" "$(printf '%b' "$content")"
+    allowed forward "git push origin main" "$path on another branch leaves it outside the gate" "$NOTES"
+    git branch -q -D probe
+done <<'PLAIN'
+docs/spec.md|# The spec
+specs/api.json|{}
+contest.py|print('contest')
+src/attest.go|package src
+Makefile|build:\n\techo build\ninstall: build
+pyproject.toml|[project]\nname = "notes"
+package.json|{"scripts": {"build": "eleventy"}, "devDependencies": {"@11ty/eleventy": "^3.0.0"}}
+PLAIN
+
+probe spec/notes_spec.rb "# a test"
+out=$("$CT" status)
+assert_contains "$out" "covers this repository (tests: spec/notes_spec.rb)" "status names what put it under the gate"
+git tag -a -m "old tests" old-tests probe
+git branch -q -D probe
+denied forward "git push origin main" "tests behind an annotated tag put it under the gate" "$NOTES"
+git update-ref refs/remotes/origin/old "old-tests^{commit}"
+git tag -d old-tests >/dev/null
+denied forward "git push origin main" "and so do tests on a remote-tracking branch" "$NOTES"
+git update-ref -d refs/remotes/origin/old
+allowed forward "git push origin main" "with the tests gone from every ref it goes through again" "$NOTES"
+
+# Off GitHub the gate used to fail closed on any push from such a repository:
+# it couldn't tell which GitHub repository was moving.
+PLAIN="$TEST_TMP/plain"
+git init -q -b main "$PLAIN"
+git -C "$PLAIN" config user.email test@example.test
+git -C "$PLAIN" config user.name Test
+git -C "$PLAIN" config commit.gpgsign false
+echo "# Plain" >"$PLAIN/README.md"
+git -C "$PLAIN" add README.md
+git -C "$PLAIN" commit -q -m plain
+git -C "$PLAIN" remote add origin ssh://git@git.example.test/me/plain.git
+allowed forward "git push origin main" "a push to a remote off GitHub goes through" "$PLAIN"
+allowed forward "git push -u origin main" "a first push with -u too" "$PLAIN"
+cd "$PLAIN"
+gate_rc 0 "and the gate agrees" git push origin main
+cd "$REPO"

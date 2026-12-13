@@ -37,6 +37,12 @@ so only the person at the keyboard can accept a red check or clear a record
 by hand. Claude Code's docs don't say whether `!` shell-mode commands pass
 through PreToolUse hooks, so run it in your own terminal.
 
+A repository with no tests and no CI has no test to fail: in one, a git push
+to its own remotes and a git merge skip the forward gate. One sign of tests
+or CI in any branch, tag or remote-tracking branch (a test file or folder, a
+CI config, a test task in a build file) or any claude-test record puts it
+back under the gate; `claude-test status` says which it is and why.
+
 A session started in a temp directory (a test harness's scratch session) may
 run tests without claude-test: their records would be thrown away with it.
 The forward gate and the protection of the records and acknowledgements
@@ -646,6 +652,202 @@ def prune_passes(directory, command):
             pass
 
 
+# ── Which repositories the forward gate covers ───────────────────────────────
+#
+# A failing test stops its repository. One with no tests and no CI (notes,
+# documents, a website of plain pages) has no test to fail and nothing for the
+# gate to read, yet the gate asked it for CI checks or a recorded full-suite
+# pass it could never have, so it couldn't push (2026-12-14). Its git push and
+# git merge now go through; a release, publish, deploy, dispatch or pull
+# request merge still meets the gate wherever it runs.
+#
+# The test errs toward the gate. One sign of tests or CI in the tree of any
+# branch, tag or remote-tracking branch puts the repository under it, and so
+# do a claude-test record and anything the test can't read. Names alone decide
+# most paths; a build file (package.json, a Makefile, pyproject.toml, ...)
+# counts when its contents name a test task or a test framework.
+
+CI_FILES = {
+    ".gitlab-ci.yml", ".travis.yml", "Jenkinsfile", "azure-pipelines.yml", "bitbucket-pipelines.yml",
+    ".drone.yml", ".woodpecker.yml", ".woodpecker.yaml", "appveyor.yml", ".appveyor.yml", ".cirrus.yml",
+    "bitrise.yml", "codemagic.yaml", "cloudbuild.yaml", "cloudbuild.yml", "buildspec.yml",
+}
+CI_DIRS = (".github/workflows/", ".circleci/", ".buildkite/", ".woodpecker/", ".forgejo/workflows/",
+           ".gitea/workflows/", ".semaphore/")
+TEST_CONFIG_FILES = {
+    "pytest.ini", "tox.ini", "noxfile.py", "conftest.py", ".rspec", "phpunit.xml", "phpunit.xml.dist",
+    "cypress.json", ".bats", "Cargo.toml", "build.zig",  # Rust and Zig keep unit tests inside the source
+}
+TEST_CONFIG_PREFIX = re.compile(
+    r"^(jest|vitest|vitest\.workspace|karma\.conf|playwright(-ct)?\.config|cypress\.config|ava\.config"
+    r"|\.mocharc|wdio\.conf|nightwatch\.conf)\.", re.I)
+TEST_EXTENSIONS = {".bats", ".t", ".xctestplan"}
+# A file named or filed like a test counts unless it is prose, media or data:
+# a notes repository's test-plan.md or specs/openapi.yaml is not a test.
+NOT_CODE = {
+    ".md", ".markdown", ".mdx", ".txt", ".text", ".rst", ".adoc", ".asciidoc", ".org", ".tex", ".rtf",
+    ".pdf", ".doc", ".docx", ".odt", ".pages", ".key", ".ppt", ".pptx", ".xls", ".xlsx", ".numbers",
+    ".html", ".htm", ".css", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".heic", ".bmp", ".ico",
+    ".tif", ".tiff", ".mp3", ".mp4", ".m4a", ".mov", ".wav", ".json", ".yaml", ".yml", ".toml", ".csv",
+    ".tsv", ".xml", ".lock", ".log",
+}
+TEST_DIR = re.compile(r"^(__tests__|e2e|testing|(.+[_.-])?(tests?|specs?))$", re.I)
+TEST_STEM = re.compile(r"^(tests?|specs?)([_.-].*)?$|^.+[_.-](tests?|specs?)$", re.I)
+# FooTest.java, BarTests.swift, BazSpec.scala, and Xcode's AppTests/ folders.
+TEST_CAMEL = re.compile(r"[a-z0-9](Tests?|Specs?)$")
+TEST_TASKS = (
+    (re.compile(r"^(GNU)?[Mm]akefile$|\.mk$"), re.compile(r"^(test|tests|check|spec)[\w.-]*\s*::?(?!=)", re.M)),
+    (re.compile(r"^\.?[Jj]ustfile$"), re.compile(r"^@?(test|tests|check|spec)\b", re.M)),
+    (re.compile(r"^Taskfile(\.dist)?\.ya?ml$"), re.compile(r"^\s+(test|tests|check|spec)[\w:-]*:", re.M)),
+    (re.compile(r"^Rakefile$|\.rake$"), re.compile(r"RakeTask|TestTask|\btask\W+(test|spec)\b")),
+    (re.compile(r"^(pyproject\.toml|setup\.cfg|setup\.py|Pipfile|requirements[\w.-]*\.txt)$"),
+     re.compile(r"pytest|unittest|\bnose2?\b|\btox\b|\bnox\b|hypothesis|test_suite|tests_require", re.I)),
+    (re.compile(r"^Gemfile$|\.gemspec$"), re.compile(r"\b(rspec|minitest|test-unit|cucumber|capybara)\b")),
+    (re.compile(r"^composer\.json$"), re.compile(r"phpunit|pestphp|codeception", re.I)),
+    (re.compile(r"^deno\.jsonc?$"), re.compile(r'"test[^"]*"\s*:')),
+    (re.compile(r"^CMakeLists\.txt$|\.cmake$"), re.compile(r"enable_testing|add_test|gtest|catch2|doctest", re.I)),
+    (re.compile(r"^meson\.build$"), re.compile(r"^\s*test\s*\(", re.M)),
+    (re.compile(r"\.cabal$"), re.compile(r"^test-suite\b", re.M | re.I)),
+    (re.compile(r"^Package\.swift$"), re.compile(r"testTarget")),
+    (re.compile(r"^(pom\.xml|build\.gradle(\.kts)?|build\.sbt)$"),
+     re.compile(r"junit|testng|spock|kotest|scalatest|munit|testImplementation", re.I)),
+    (re.compile(r"\.(cs|fs|vb)proj$"), re.compile(r"xunit|nunit|mstest|Microsoft\.NET\.Test\.Sdk", re.I)),
+)
+JS_TEST_SCRIPT = re.compile(r"^(test|tests|spec|e2e)([:_-].*)?$")
+JS_TEST_DEPS = re.compile(r"^(jest|vitest|mocha|ava|jasmine|karma|tap|uvu|cypress|supertest|chai"
+                          r"|@playwright/test|@testing-library/.+)$")
+# More distinct trees than this to read and the gate covers the repository
+# rather than spend seconds on every push.
+MAX_TREES = 300
+
+
+def _git_text(args, cwd):
+    """git's output whatever bytes a path holds; None when git fails."""
+    try:
+        out = subprocess.run(["git"] + args, cwd=cwd, capture_output=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return out.stdout.decode("utf-8", "surrogateescape") if out.returncode == 0 else None
+
+
+def _path_sign(path):
+    """"ci" or "tests" when a tracked path alone shows CI or tests, "build"
+    when its contents decide, else None."""
+    if path in CI_FILES or path.startswith(CI_DIRS):
+        return "ci"
+    parts = path.split("/")
+    name = parts[-1]
+    if name in TEST_CONFIG_FILES or TEST_CONFIG_PREFIX.match(name):
+        return "tests"
+    stem, ext = os.path.splitext(name)
+    ext = ext.lower()
+    if ext in TEST_EXTENSIONS:
+        return "tests"
+    if ext not in NOT_CODE and (
+        TEST_STEM.match(stem) or TEST_CAMEL.search(stem)
+        or any(TEST_DIR.match(d) or TEST_CAMEL.search(d) for d in parts[:-1])
+    ):
+        return "tests"
+    if name == "package.json" or any(p.search(name) for p, _ in TEST_TASKS):
+        return "build"
+    return None
+
+
+def _build_file_tests(name, text):
+    if name == "package.json":
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return True
+        if not isinstance(data, dict):
+            return True
+        scripts = data.get("scripts") or {}
+        if isinstance(scripts, dict) and any(
+            JS_TEST_SCRIPT.match(k) and "no test specified" not in str(v) for k, v in scripts.items()
+        ):
+            return True
+        for field in ("dependencies", "devDependencies"):
+            deps = data.get(field) or {}
+            if isinstance(deps, dict) and any(JS_TEST_DEPS.match(d) for d in deps):
+                return True
+        return False
+    for pattern, content in TEST_TASKS:
+        if pattern.search(name) and content.search(text):
+            return True
+    return False
+
+
+def test_marker(cwd):
+    """Why the forward gate covers the repository at cwd, as a short phrase
+    (a path that shows tests or CI, a claude-test record, or what couldn't be
+    read), or None when no branch, tag or remote-tracking branch has tests or
+    CI in it."""
+    records = records_dir(cwd)
+    if not records:
+        return "not a git repository the gate can read"
+    if load_records(records):
+        return "claude-test has recorded test runs here"
+    refs = _git_text(["for-each-ref", "--format=%(objectname) %(objecttype) %(*objectname) %(*objecttype)",
+                      "refs/heads", "refs/tags", "refs/remotes"], cwd)
+    if refs is None:
+        return "its branches and tags can't be read"
+    commits, trees = [], []
+    head = git(["rev-parse", "-q", "--verify", "HEAD^{commit}"], cwd)
+    if head:
+        commits.append(head)
+    for line in refs.splitlines():
+        fields = (line.split(" ") + ["", "", "", ""])[:4]
+        oid, kind = (fields[2], fields[3]) if fields[1] == "tag" else (fields[0], fields[1])
+        if kind == "commit" and oid not in commits:
+            commits.append(oid)
+        elif kind == "tree" and oid not in trees:
+            trees.append(oid)
+    if len(commits) + len(trees) > MAX_TREES:
+        return "more than %d branches and tags to read" % MAX_TREES
+    if commits:
+        resolved = git(["rev-parse"] + [c + "^{tree}" for c in commits], cwd)
+        if resolved is None:
+            return "a commit's tree can't be read"
+        # HEAD's tree first: in a repository with tests, it usually settles it.
+        trees = resolved.split() + trees
+    seen_trees, seen_blobs = set(), set()
+    for tree in trees:
+        if tree in seen_trees:
+            continue
+        seen_trees.add(tree)
+        listing = _git_text(["ls-tree", "-r", "-z", "--full-tree", tree], cwd)
+        if listing is None:
+            return "a tree can't be read"
+        builds = []
+        for entry in listing.split("\0"):
+            meta, _, path = entry.partition("\t")
+            meta = meta.split(" ")
+            if len(meta) < 3 or meta[1] != "blob":
+                continue
+            sign = _path_sign(path)
+            if sign == "ci":
+                return "CI: %s" % path
+            if sign == "tests":
+                return "tests: %s" % path
+            if sign == "build" and meta[2] not in seen_blobs:
+                seen_blobs.add(meta[2])
+                builds.append((meta[2], path))
+        for blob, path in builds:
+            text = _git_text(["cat-file", "blob", blob], cwd)
+            if text is None or _build_file_tests(os.path.basename(path), text):
+                return "a test task or framework: %s" % path
+    return None
+
+
+_MARKERS = {}
+
+
+def gate_covers(cwd):
+    if cwd not in _MARKERS:
+        _MARKERS[cwd] = test_marker(cwd)
+    return _MARKERS[cwd] is not None
+
+
 # ── claude-test <command> ────────────────────────────────────────────────────
 
 def run_command(argv):
@@ -728,6 +930,11 @@ def show_status():
     if not directory:
         print("claude-test: not in a git repository")
         return 1
+    marker = test_marker(os.getcwd())
+    if marker:
+        print("The forward gate covers this repository (%s)." % marker)
+    else:
+        print("No tests or CI in this repository: git push to its remotes and git merge skip the forward gate.")
     records = load_records(directory)
     if not records:
         print("No test runs recorded for this repository.")
@@ -1274,6 +1481,34 @@ def git_push_targets(words, k, cwd):
     return bool(srcs), srcs, why
 
 
+def _pushes_to_own_remote(words, k, cwd, from_stdin):
+    """Whether `git push ...` (subcommand at index k) goes to a remote this
+    repository has configured by name. A URL, a path or --repo names a
+    repository whose tests its branches don't show, and under xargs a push
+    with no remote on the line may get one from stdin."""
+    positionals = []
+    i = k + 1
+    while i < len(words):
+        w = words[i]
+        if w == "--repo" or w.startswith("--repo="):
+            return False
+        if w in PUSH_VALUE_OPTS:
+            i += 1
+        elif not w.startswith("-"):
+            positionals.append(w)
+        i += 1
+    if positionals:
+        remotes = positionals[:1]
+    elif from_stdin:
+        return False
+    else:
+        branch = _current_branch(cwd)
+        remotes = [r for r in (git(["config", "branch.%s.pushRemote" % branch], cwd),
+                               git(["config", "remote.pushDefault"], cwd),
+                               git(["config", "branch.%s.remote" % branch], cwd)) if r] or ["origin"]
+    return all(git(["config", "--get", "remote.%s.url" % r], cwd) for r in remotes)
+
+
 API_FORWARD = (
     (re.compile(r"^/?repos/([^/]+)/([^/]+)/pulls/(\d+)/merge$"), {"PUT"}, "pr-merge"),
     (re.compile(r"^/?repos/([^/]+)/([^/]+)/actions/workflows/[^/]+/dispatches$"), {"POST"}, "dispatch"),
@@ -1440,6 +1675,11 @@ def find_forward_actions(command, cwd, depth=0, from_stdin=False, git_env=False)
                 # repository, which it would not check.
                 raise GateError("git %s with --git-dir, --work-tree, GIT_DIR or GIT_WORK_TREE: the gate "
                                 "can't tell which repository moves; use git -C <dir> instead" % w[sub])
+            if w[sub] in ("push", "merge") and (
+                w[sub] == "merge" or _pushes_to_own_remote(w, sub, run_in, via_xargs)
+            ) and not gate_covers(run_in):
+                # No tests and no CI anywhere in this repository: no test can fail here.
+                continue
             if w[sub] == "push" and via_xargs:
                 if not any(a in ("-d", "--delete") for a in w[sub + 1:]):
                     # Checked as a push to the default branch, of HEAD or of that branch.
