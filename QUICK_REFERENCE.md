@@ -27,7 +27,7 @@ dotfiles theme bg next   # Desktop background for the theme: next | pick | set <
 dotfiles font set <family>   # Monospace font for every terminal and editor: current | list | set | reset
 dotfiles menu         # fzf menu over every verb (Ctrl+Shift+Space opens it in Ghostty)
 dotfiles reminder 15 "Tea"   # macOS notification in 15 minutes; `show` lists pending, `clear` cancels all
-dotfiles aerospace off   # Switch the window manager off on this machine: quits it with every window back on screen, not opened at login (on | off | status)
+dotfiles aerospace off   # Switch the window manager off on this machine: quits it with every window back on screen, not opened at login (on | off | status | install | uninstall)
 dotfiles restart <aerospace|sketchybar|borders|mempalace-hub>   # Restart a component now (--later defers it to the next update)
 dotfiles mempalace setup   # Opt-in: install MemPalace, connect it to Claude Code, run one shared hub so every session can write
 dotfiles add-theme x  # Scaffold a new theme directory

@@ -8,6 +8,7 @@
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$DOTFILES_DIR/scripts/package-utils.sh"
 source "$DOTFILES_DIR/scripts/aerospace.sh"
 
 wanted=false installed=false running=false
@@ -30,6 +31,10 @@ elif [[ "$wanted" == true ]]; then
     printf '  %-10s %s\n' installed "no, though switched on (dotfiles aerospace install, or dotfiles aerospace off to do without it)"
 else
     printf '  %-10s %s\n' installed "no (dotfiles aerospace install)"
+fi
+
+if package_left_out "$DOTFILES_DIR/Brewfile" aerospace; then
+    printf '  %-10s %s\n' packages "left out of this machine's ($PACKAGES_STATE_FILE), so dotfiles update does not install it"
 fi
 
 if [[ "$running" == true && "$wanted" == false ]]; then

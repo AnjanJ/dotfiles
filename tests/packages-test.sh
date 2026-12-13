@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Packages — Brewfile group parsing, filtering, saved selections, tap trust (one `brew trust` call, a tap that cannot be trusted named, Homebrew without `brew trust`, `/bin/bash` 3.2)
+# doc: Packages — Brewfile group parsing, filtering, saved selections, one package left out or brought back (the other groups kept, a machine without a state file given every group, a package in a group not chosen named, `/bin/bash` 3.2), tap trust (one `brew trust` call, a tap that cannot be trusted named, Homebrew without `brew trust`, `/bin/bash` 3.2)
 
 # ============================================
 # PACKAGE GROUP SELECTION TEST SUITE
@@ -386,6 +386,64 @@ test_idempotency() {
     teardown_test_env
 }
 
+# ── Tests: one package in or out ─────────────
+
+test_leave_out_one_package() {
+    echo ""
+    echo "One package in or out"
+    echo "─────────────────────────────────────"
+
+    setup_test_env
+    local bf="$TEST_DOTFILES/Brewfile" filtered rc
+
+    assert_eq "$(brewfile_group_of "$bf" zed)" "editors" "brewfile_group_of finds a package's group"
+    rc=0; brewfile_group_of "$bf" nope >/dev/null || rc=$?
+    assert_eq "$rc" "1" "brewfile_group_of fails for a package the Brewfile does not list"
+
+    rc=0; package_left_out "$bf" zed || rc=$?
+    assert_eq "$rc" "1" "without a state file nothing is left out"
+
+    package_leave_out "$bf" zed
+    assert_file_contains "$PACKAGES_STATE_FILE" "^-editors:zed$" "leaving a package out records its exclusion"
+    for g in editors work databases fonts; do
+        assert_file_contains "$PACKAGES_STATE_FILE" "^+$g$" "and, with no state file before, keeps group $g chosen"
+    done
+    filtered=$(generate_filtered_brewfile "$bf" "$(get_saved_groups)")
+    assert_file_not_contains "$filtered" '"zed"' "the filtered Brewfile drops the package"
+    assert_file_contains "$filtered" '"ghostty"' "and keeps the rest of its group"
+    assert_file_contains "$filtered" '"slack"' "and the other groups"
+    rm -f "$filtered"
+    rc=0; package_left_out "$bf" zed || rc=$?
+    assert_eq "$rc" "0" "package_left_out reports it"
+
+    package_leave_out "$bf" zed
+    assert_count "$PACKAGES_STATE_FILE" "^-editors:zed$" "1" "leaving it out twice records it once"
+
+    rc=0; package_bring_back "$bf" zed || rc=$?
+    assert_eq "$rc" "0" "bringing it back succeeds"
+    assert_file_not_contains "$PACKAGES_STATE_FILE" "zed" "and drops the exclusion"
+    assert_file_contains "$PACKAGES_STATE_FILE" "^+work$" "and keeps the other groups"
+
+    save_selected_groups "$(printf '+work\n-editors')"
+    rc=0; package_left_out "$bf" zed || rc=$?
+    assert_eq "$rc" "0" "a package in a group not chosen is left out"
+    package_leave_out "$bf" zed
+    assert_file_not_contains "$PACKAGES_STATE_FILE" "zed" "leaving out a package whose group is not chosen adds nothing"
+    rc=0; package_bring_back "$bf" zed || rc=$?
+    assert_eq "$rc" "2" "bringing back a package whose group is not chosen says so"
+
+    save_selected_groups "+work"
+    package_leave_out "$bf" slack
+    assert_eq "$(get_saved_groups | paste -sd, -)" "+work,-work:slack" "a state file from --groups keeps its groups and gains the exclusion"
+
+    rm -f "$PACKAGES_STATE_FILE"
+    /bin/bash -c 'source "$1/scripts/_helpers.sh"; source "$1/scripts/package-utils.sh"; package_leave_out "$1/Brewfile" zed' _ "$TEST_DOTFILES"
+    assert_file_contains "$PACKAGES_STATE_FILE" "^-editors:zed$" "/bin/bash 3.2: leaving a package out records its exclusion"
+    assert_file_contains "$PACKAGES_STATE_FILE" "^+fonts$" "/bin/bash 3.2: with every group on its own line"
+
+    teardown_test_env
+}
+
 # ── Tests: tap trust ─────────────────────────
 
 test_trust_brewfile_taps() {
@@ -510,4 +568,5 @@ test_state_persistence
 test_state_no_file
 test_idempotency
 test_real_brewfile_groups
+test_leave_out_one_package
 test_trust_brewfile_taps

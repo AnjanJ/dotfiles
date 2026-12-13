@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: AeroSpace switch — the com.dotfiles.aerospace login agent (written by the library with its label, this checkout's `dotfiles-aerospace-login` and a run at login in the GUI session only, left alone when current, rewritten for a moved checkout, written by the migration, which marks a running AeroSpace for a config reload and an idle one for nothing) and `dotfiles-aerospace-login` under `/bin/bash` 3.2 against a fake `open` and `pgrep`: AeroSpace is opened at login only while the `aerospace` flag is on, the app is installed and it is not running yet, and the log says why when it is not; `dotfiles aerospace off` turns the flag off, asks AeroSpace to `enable off` (its windows back on screen) before quitting it, then quits JankyBorders and reloads a running sketchybar, leaves an AeroSpace that does not answer running and one that does not quit named, and says so for one not installed; `dotfiles aerospace on` refuses without the app, turns the flag on, opens AeroSpace with a timed marker that skips the boot session once (taken back when the open fails), resumes one already running and reloads sketchybar; `dotfiles aerospace status` reads on, off or not installed and names the command for running, login and a missing agent; aerospace.toml leaves start-at-login off
+# doc: AeroSpace switch — the com.dotfiles.aerospace login agent (written by the library with its label, this checkout's `dotfiles-aerospace-login` and a run at login in the GUI session only, left alone when current, rewritten for a moved checkout, written by the migration, which marks a running AeroSpace for a config reload and an idle one for nothing) and `dotfiles-aerospace-login` under `/bin/bash` 3.2 against a fake `open` and `pgrep`: AeroSpace is opened at login only while the `aerospace` flag is on, the app is installed and it is not running yet, and the log says why when it is not; `dotfiles aerospace off` turns the flag off, asks AeroSpace to `enable off` (its windows back on screen) before quitting it, then quits JankyBorders and reloads a running sketchybar, leaves an AeroSpace that does not answer running and one that does not quit named, and says so for one not installed; `dotfiles aerospace on` refuses without the app, turns the flag on, opens AeroSpace with a timed marker that skips the boot session once (taken back when the open fails), resumes one already running and reloads sketchybar; `dotfiles aerospace status` reads on, off or not installed and names the command for running, login, a missing agent and a package left out; `dotfiles aerospace uninstall` changes nothing without `--yes` or a yes, switches AeroSpace off (windows first) before `brew uninstall --cask aerospace`, leaves it out of `~/.dotfiles-packages` with every group still chosen, records that once, and uninstalls nothing while AeroSpace will not quit; `dotfiles aerospace install` takes the exclusion back, installs the Brewfile's cask with its taps trusted, switches it on, installs nothing when it is in place, names a window-mgmt group this machine does not install and opens nothing after a failed install; aerospace.toml leaves start-at-login off
 
 # ============================================
 # AEROSPACE SWITCH TEST SUITE
@@ -270,3 +270,101 @@ assert_contains "$out" "no, though switched on" "switched on without the app say
 rm -f "$PLIST"
 run_cmd status
 assert_contains "$out" "the login agent is missing or out of date" "a missing login agent is named"
+
+section "dotfiles aerospace uninstall"
+# brew: `uninstall --cask aerospace` removes the app, `bundle install`
+# logs the one-entry Brewfile it was given and puts the app in place,
+# `trust` succeeds. $FAKE_BREW_FAIL fails both.
+cat > "$STUB/brew" <<'F'
+#!/bin/bash
+echo "brew $*" >> "$CALLS"
+[[ -n "${FAKE_BREW_FAIL:-}" && "$1" != "trust" ]] && exit 1
+case "$1" in
+    uninstall) rm -rf "$DOTFILES_AEROSPACE_APP" ;;
+    bundle)
+        for arg in "$@"; do
+            [[ "$arg" == --file=* ]] && cat "${arg#--file=}" >> "$CALLS"
+        done
+        mkdir -p "$DOTFILES_AEROSPACE_APP"
+        ;;
+esac
+exit 0
+F
+chmod +x "$STUB/brew"
+PACKAGES="$HOME/.dotfiles-packages"
+
+# run_verb <verb> [args] — like run_cmd, with arguments and no terminal
+run_verb() {
+    local verb="$1"
+    shift
+    reset_calls
+    set +e
+    out=$(PATH="$SANDBOX_PATH" /bin/bash "$ROOT/bin/dotfiles-aerospace-$verb" "$@" 2>&1 </dev/null)
+    rc=$?
+    set -e
+}
+
+installed
+flag on
+touch "$RUNNING"
+rm -f "$PACKAGES"
+run_verb uninstall
+assert_eq "$rc" "1" "uninstall without --yes and no answer changes nothing"
+assert_dir_exists "$DOTFILES_AEROSPACE_APP" "AeroSpace is still installed"
+assert_file_not_contains "$CALLS" "^brew" "and brew was not called"
+
+run_verb uninstall --yes
+assert_eq "$rc" "0" "uninstall --yes exits 0"
+assert_eq "$(calls_matching '^(aerospace|pkill|brew)')" "aerospace enable off|pkill -x AeroSpace|pkill -x borders|brew uninstall --cask aerospace" \
+    "AeroSpace is switched off, windows first, before brew uninstalls it"
+assert_file_exists "$STATE/toggles/aerospace.off" "the flag is off"
+assert_file_contains "$PACKAGES" "^-window-mgmt:aerospace$" "the package is left out of this machine's selection"
+assert_file_contains "$PACKAGES" "^+window-mgmt$" "with every group still chosen"
+assert_file_contains "$PACKAGES" "^+editors$" "the editors group included"
+assert_contains "$out" "dotfiles aerospace install brings it back" "and it says how to bring it back"
+
+run_cmd status
+assert_contains "$out" "AeroSpace: not installed" "status reads not installed"
+assert_contains "$out" "left out of this machine's" "and says the update leaves it out"
+
+run_verb uninstall --yes
+assert_eq "$rc" "0" "uninstalling again exits 0"
+assert_file_not_contains "$CALLS" "^brew" "without calling brew"
+assert_count "$PACKAGES" "aerospace" "1" "and records the exclusion once"
+
+installed
+touch "$RUNNING"
+FAKE_NO_ANSWER=1 run_verb uninstall --yes
+assert_eq "$rc" "1" "an AeroSpace that does not quit is not uninstalled"
+assert_file_not_contains "$CALLS" "^brew" "brew is not called"
+rm -f "$RUNNING"
+
+section "dotfiles aerospace install"
+not_installed
+run_verb install
+assert_eq "$rc" "0" "install exits 0"
+assert_file_contains "$CALLS" '^tap "nikitabobko/tap"$' "the Brewfile's taps go with the cask"
+assert_file_contains "$CALLS" '^cask "aerospace"$' "the cask the Brewfile lists is installed"
+assert_file_contains "$CALLS" "^brew trust" "the taps are trusted first"
+assert_file_not_contains "$PACKAGES" "aerospace" "the exclusion is gone"
+assert_file_not_exists "$STATE/toggles/aerospace.off" "the flag is on"
+assert_file_contains "$CALLS" "^open -a $DOTFILES_AEROSPACE_APP$" "AeroSpace is opened"
+assert_contains "$out" "Accessibility" "and it says macOS asks for Accessibility once"
+rm -f "$RUNNING"
+
+run_verb install
+assert_eq "$rc" "0" "install with AeroSpace in place exits 0"
+assert_file_not_contains "$CALLS" "^brew" "and installs nothing"
+rm -f "$RUNNING"
+
+not_installed
+printf '+editors\n-window-mgmt\n' > "$PACKAGES"
+run_verb install
+assert_eq "$rc" "0" "install on a machine without the window-mgmt group exits 0"
+assert_contains "$out" "does not install the window-mgmt group" "and says the update will not reinstall it"
+rm -f "$RUNNING"
+
+not_installed
+FAKE_BREW_FAIL=1 run_verb install
+assert_eq "$rc" "1" "a failed brew install fails install"
+assert_file_not_contains "$CALLS" "^open" "and nothing is opened"

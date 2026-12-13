@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# dotfiles:summary=Install AeroSpace and switch it on (undoes dotfiles aerospace uninstall, or a machine set up without it)
+#
+# Takes AeroSpace's exclusion out of ~/.dotfiles-packages, installs the
+# cask the Brewfile lists (its tap trusted first, as Homebrew 7 wants),
+# then runs `dotfiles aerospace on`. On its first launch macOS asks once
+# to let AeroSpace control the computer (System Settings → Privacy &
+# Security → Accessibility), and AeroSpace waits until that is allowed.
+
+set -euo pipefail
+
+DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$DOTFILES_DIR/scripts/_helpers.sh"
+source "$DOTFILES_DIR/scripts/package-utils.sh"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
+
+BREWFILE="$DOTFILES_DIR/Brewfile"
+
+rc=0
+package_bring_back "$BREWFILE" aerospace || rc=$?
+if [[ $rc -eq 2 ]]; then
+    group=$(brewfile_group_of "$BREWFILE" aerospace || echo "its group")
+    print_warning "This machine does not install the $group group ($PACKAGES_STATE_FILE), so dotfiles update will not reinstall AeroSpace if it goes"
+fi
+
+if aerospace_installed; then
+    print_success "AeroSpace is already installed"
+else
+    # One cask, through brew bundle with the Brewfile's taps, as install.sh
+    # does for a single package: the cask comes from a third-party tap.
+    one=$(mktemp "${TMPDIR:-/tmp}/Brewfile.aerospace.XXXXXX")
+    trap 'rm -f "$one"' EXIT
+    { grep -E '^tap "' "$BREWFILE" || true; grep -E '^cask "aerospace"' "$BREWFILE"; } > "$one"
+    if ! untrusted=$(trust_brewfile_taps "$one"); then
+        print_warning "Could not trust these taps: $untrusted"
+    fi
+    if ! brew bundle install --no-upgrade --file="$one"; then
+        print_error "Could not install AeroSpace (brew bundle install failed above)"
+        exit 1
+    fi
+    print_success "AeroSpace installed"
+    echo "  On its first launch macOS asks to let AeroSpace control the computer"
+    echo "  (System Settings → Privacy & Security → Accessibility); it waits for that."
+fi
+
+exec bash "$DOTFILES_DIR/bin/dotfiles-aerospace-on"

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# dotfiles:summary=Uninstall AeroSpace and keep dotfiles update from installing it again (its config stays)
+# dotfiles:args=[--yes]
+#
+# Switches AeroSpace off first (`dotfiles aerospace off`: its windows
+# come back on screen, then it quits), then `brew uninstall --cask
+# aerospace`. The cask has no quit step, so uninstalling a running
+# AeroSpace would leave the deleted app running. The package is then left
+# out of this machine's selection in ~/.dotfiles-packages, so `dotfiles
+# update` does not install it again. aerospace.toml stays in the repo
+# and linked; `dotfiles aerospace install` brings AeroSpace back.
+
+set -euo pipefail
+
+DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$DOTFILES_DIR/scripts/_helpers.sh"
+source "$DOTFILES_DIR/scripts/package-utils.sh"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
+
+YES=false
+case "${1:-}" in
+    --yes|-y) YES=true ;;
+    "") ;;
+    *) echo "Usage: dotfiles aerospace uninstall [--yes]" >&2; exit 1 ;;
+esac
+
+if aerospace_installed && [[ "$YES" != true ]]; then
+    echo "This quits AeroSpace (every window comes back on screen), uninstalls it, and keeps"
+    echo "dotfiles update from installing it again. Its keybindings stop working."
+    REPLY=""
+    read -r -p "Uninstall AeroSpace? (y/n) " -n 1 || true
+    echo
+    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        echo "Nothing changed."
+        exit 1
+    fi
+fi
+
+aerospace_set_flag off
+rc=0
+aerospace_stop || rc=$?
+aerospace_bar_reload
+if [[ $rc -ne 0 ]]; then
+    print_error "AeroSpace did not quit, so it was not uninstalled. Quit it from its menu-bar icon (Quit AeroSpace), then run this again."
+    exit 1
+fi
+
+if aerospace_installed; then
+    if ! brew uninstall --cask aerospace; then
+        print_error "brew uninstall --cask aerospace failed; AeroSpace is switched off and stays installed"
+        exit 1
+    fi
+    print_success "AeroSpace uninstalled"
+else
+    print_success "AeroSpace is not installed"
+fi
+
+if package_leave_out "$DOTFILES_DIR/Brewfile" aerospace; then
+    print_success "Left out of this machine's packages ($PACKAGES_STATE_FILE), so dotfiles update does not install it again"
+else
+    print_warning "Could not record AeroSpace in $PACKAGES_STATE_FILE; dotfiles update may install it again"
+fi
+echo "  Its config stays in the repo. dotfiles aerospace install brings it back."

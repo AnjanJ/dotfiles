@@ -370,6 +370,81 @@ generate_filtered_brewfile() {
     echo "$tmp_brewfile"
 }
 
+# ── One package in or out ────────────────────
+# `dotfiles aerospace uninstall` leaves one package out of this machine's
+# selection, so the next `dotfiles update` does not install it again, and
+# `dotfiles aerospace install` takes that back. The rest of the selection
+# must survive: generate_filtered_brewfile keeps only the groups marked
+# `+`, so a state file holding nothing but an exclusion line would drop
+# every optional group on the next update.
+
+# brewfile_group_of <brewfile> <package> — the @group a package is listed
+# under (a tap-qualified name matches its last part); exit 1 when absent
+brewfile_group_of() {
+    local brewfile="$1" pkg="$2" group="" line name
+    local group_re='^# @group ([^ ]+)' entry_re='^(brew|cask|mas|vscode) "([^"]+)"'
+    while IFS= read -r line; do
+        if [[ "$line" =~ $group_re ]]; then
+            group="${BASH_REMATCH[1]}"
+        elif [[ "$line" =~ $entry_re ]]; then
+            name="${BASH_REMATCH[2]}"
+            if [[ "$name" == "$pkg" || "${name##*/}" == "$pkg" ]]; then
+                printf '%s\n' "$group"
+                return 0
+            fi
+        fi
+    done < "$brewfile"
+    return 1
+}
+
+# package_left_out <brewfile> <package> — 0 when this machine's saved
+# selection leaves the package out: its group is not chosen, or the
+# package is excluded. Without a state file everything is installed.
+package_left_out() {
+    local brewfile="$1" pkg="$2" group selections nl=$'\n'
+    [[ -f "$PACKAGES_STATE_FILE" ]] || return 1
+    group=$(brewfile_group_of "$brewfile" "$pkg") || return 1
+    selections="$nl$(get_saved_groups)$nl"
+    [[ "$selections" == *"$nl-$group:$pkg$nl"* ]] && return 0
+    _is_required_group "$group" && return 1
+    [[ "$selections" != *"$nl+$group$nl"* ]]
+}
+
+# package_leave_out <brewfile> <package> — record the package as excluded.
+# A machine with no state file gets one listing every group, as the full
+# Brewfile it installed from, plus the exclusion.
+package_leave_out() {
+    local brewfile="$1" pkg="$2" group selections="" g nl=$'\n'
+    group=$(brewfile_group_of "$brewfile" "$pkg") || return 1
+    package_left_out "$brewfile" "$pkg" && return 0
+    if [[ -f "$PACKAGES_STATE_FILE" ]]; then
+        selections="$(get_saved_groups)"
+    else
+        while IFS= read -r g; do
+            [[ -n "$g" ]] || continue
+            _is_required_group "$g" && continue
+            selections="${selections:+$selections$nl}+$g"
+        done <<< "$(_parse_brewfile_groups "$brewfile")"
+    fi
+    save_selected_groups "${selections:+$selections$nl}-$group:$pkg"
+}
+
+# package_bring_back <brewfile> <package> — drop the package's exclusion.
+# Returns 2 when its group is still not chosen on this machine: then the
+# update neither installs nor removes it, and the caller says so.
+package_bring_back() {
+    local brewfile="$1" pkg="$2" group kept="" line nl=$'\n'
+    [[ -f "$PACKAGES_STATE_FILE" ]] || return 0
+    group=$(brewfile_group_of "$brewfile" "$pkg") || return 1
+    while IFS= read -r line; do
+        [[ "$line" == "-$group:$pkg" ]] && continue
+        kept="${kept:+$kept$nl}$line"
+    done <<< "$(get_saved_groups)"
+    save_selected_groups "$kept"
+    package_left_out "$brewfile" "$pkg" && return 2
+    return 0
+}
+
 # ── Tap trust ────────────────────────────────
 
 # brewfile_taps <brewfile> — the tap names a Brewfile declares, one per
