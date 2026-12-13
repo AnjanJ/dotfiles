@@ -313,10 +313,12 @@ todays_order() {
 
 # catch_up <today's picture> — put it on the screens the first run missed.
 # Only screens showing an older picture of the day or macOS's default (what
-# a Space that was never set shows) count as missed.
+# a Space that was never set shows) count as missed. Returns 1 when a missed
+# screen could not be set, having said which: a silent failure reads in the
+# log exactly like a screen that was already up to date.
 MACOS_DEFAULT_PICTURE="/System/Library/CoreServices/DefaultDesktop.heic"
 catch_up() {
-    local today="$1" shown index=0 picture
+    local today="$1" shown index=0 picture failed=0
     [[ "$(theme_background_current)" == "$today" ]] || return 0
     shown="$(theme_background_shown)"
     [[ -n "$shown" ]] || return 0
@@ -325,12 +327,16 @@ catch_up() {
             && { theme_background_is_daily "$picture" || [[ "$picture" == "$MACOS_DEFAULT_PICTURE" ]]; }; then
             if theme_background_apply "$today" "$index"; then
                 note "screen $index was still on ${picture##*/}: brought up to date"
+            else
+                note "screen $index is still on ${picture##*/}: today's picture could not be set on it" >&2
+                failed=1
             fi
         fi
         index=$((index + 1))
     done <<EOF_SHOWN
 $shown
 EOF_SHOWN
+    return "$failed"
 }
 
 # prune — keep the newest $KEEP pictures, and whichever one is the desktop
@@ -399,7 +405,7 @@ fetch_and_set() {
     esac
     if [[ "$FORCE" != true ]] && row=$(todays_row); then
         note "today's picture is already in: $(printf '%s\n' "$row" | cut -f4)"
-        catch_up "$(printf '%s\n' "$row" | cut -f4)"
+        catch_up "$(printf '%s\n' "$row" | cut -f4)" || return 1
         return 0
     fi
     try_sources || rc=$?

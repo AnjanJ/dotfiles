@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from NOIRLab's Image of the Week takes every other day (never the same twice, only its 4K desktop crop taken and only from NOIRLab's own file host, a picture without one remembered and skipped, each source standing in when the other fails, never contacted with `daily-space` off); `--skip` puts up a fresh picture (the next space picture not shown yet, else Bing's), then deletes and remembers the one it replaced, which not even `--force` brings back, and changes nothing when there is nothing fresh or the desktop shows your own picture; no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date and leaves a screen given another picture alone; in the job's log, away from a terminal, each line starts with the date and time; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
+# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from NOIRLab's Image of the Week takes every other day (never the same twice, only its 4K desktop crop taken and only from NOIRLab's own file host, a picture without one remembered and skipped, each source standing in when the other fails, never contacted with `daily-space` off); `--skip` puts up a fresh picture (the next space picture not shown yet, else Bing's), then deletes and remembers the one it replaced, which not even `--force` brings back, and changes nothing when there is nothing fresh or the desktop shows your own picture; no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date, says which and exits 1 when one cannot be set, and leaves a screen given another picture alone; in the job's log, away from a terminal, each line starts with the date and time; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
 
 # ============================================
 # DAILY BACKGROUND TEST SUITE
@@ -107,10 +107,12 @@ esac
 F
 # desktoppr with arguments sets a picture (logged); without any it prints
 # what each screen shows, one path per line, here from $SHOWN.
+# FAKE_SET_FAIL: setting a picture fails.
 export SHOWN="$TEST_TMP/shown.txt"
 : > "$SHOWN"
 make_desktoppr() {
-    printf '#!/bin/bash\nif [[ $# -eq 0 ]]; then cat "%s"; else echo "desktoppr $*" >> "%s"; fi\n' "$SHOWN" "$SETTER_LOG" > "$STUB/desktoppr"
+    # shellcheck disable=SC2016  # the stand-in's own code, expanded when it runs
+    printf '#!/bin/bash\nif [[ $# -eq 0 ]]; then cat "%s"; else [[ -z "${FAKE_SET_FAIL:-}" ]] || exit 1; echo "desktoppr $*" >> "%s"; fi\n' "$SHOWN" "$SETTER_LOG" > "$STUB/desktoppr"
     chmod +x "$STUB/desktoppr"
 }
 make_desktoppr
@@ -385,6 +387,11 @@ assert_contains "$out" "screen 0 was still on DefaultDesktop.heic: brought up to
 shows "$TODAYS" "$DAILY/2026-12-10-bing.jpg"
 run_on 2026-12-13
 assert_eq "$(cat "$SETTER_LOG")" "desktoppr 1 $TODAYS" "a screen on an older picture of the day is given today's"
+
+FAKE_SET_FAIL=1 run_on 2026-12-13
+assert_eq "$rc" "1" "when a missed screen cannot be set, the run exits 1"
+assert_contains "$out" "screen 1 is still on 2026-12-10-bing.jpg: today's picture could not be set on it" "and says which screen and what it still shows"
+assert_not_contains "$out" "brought up to date" "without claiming it was"
 
 shows "$HOME/Pictures/my own.jpg" "$TODAYS"
 run_on 2026-12-13
