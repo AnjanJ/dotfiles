@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dotfiles:summary=Turn a feature on or off with a flag file (startup-apps, borders, auto-commit, appearance, background, background-all-spaces, daily-space, update-notice, agent-usage, update-item, auto-install, tap-auto-update)
+# dotfiles:summary=Turn a feature on or off with a flag file (aerospace, startup-apps, borders, auto-commit, appearance, background, background-all-spaces, daily-space, update-notice, agent-usage, update-item, auto-install, tap-auto-update)
 # dotfiles:args=<flag> [on|off|toggle|status] [--custom] | --list | --enabled <flag>
 #
 # Toggle features without editing a config file — can be run from anywhere
@@ -11,6 +11,7 @@
 # so a fresh machine has everything enabled and the state survives
 # updates. Scripts consult it with `dotfiles-toggle --enabled <flag>`:
 #
+#   aerospace      AeroSpace opening at login, from the com.dotfiles.aerospace agent (`dotfiles aerospace on|off` also opens or quits it now)
 #   startup-apps   .config/aerospace/scripts/startup-apps.sh session restore
 #   borders        JankyBorders launch from aerospace after-startup-command
 #   auto-commit    update.sh committing and pushing "snapshot: system state" (Brewfile, mise config and homebrew-tap/ only)
@@ -33,7 +34,7 @@
 set -euo pipefail
 
 TOGGLES_DIR="${DOTFILES_STATE_DIR:-$HOME/.local/state/dotfiles}/toggles"
-KNOWN_FLAGS=(startup-apps borders auto-commit appearance background background-all-spaces daily-space update-notice agent-usage update-item auto-install tap-auto-update)
+KNOWN_FLAGS=(aerospace startup-apps borders auto-commit appearance background background-all-spaces daily-space update-notice agent-usage update-item auto-install tap-auto-update)
 
 usage() {
     echo "Usage: dotfiles toggle <flag> [on|off|toggle|status] [--custom]"

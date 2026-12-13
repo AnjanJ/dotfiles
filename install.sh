@@ -714,6 +714,16 @@ print_success "All symlinks processed"
 # until renamed without .sample (see hooks/README.md)
 bash "$DOTFILES_DIR/bin/dotfiles-hook" --seed
 
+# AeroSpace opens at login from a dotfiles agent, which every machine
+# gets whether it uses AeroSpace or not: the agent reads the `aerospace`
+# flag each time (scripts/aerospace.sh says why).
+source "$DOTFILES_DIR/scripts/aerospace.sh"
+if aerospace_agent_write >/dev/null; then
+    print_success "AeroSpace login agent in place"
+else
+    print_warning "Could not write $AEROSPACE_AGENT_PLIST (dotfiles aerospace on writes it)"
+fi
+
 # ============================================
 # 5. APPLY SELECTED THEME
 # ============================================

@@ -28,8 +28,12 @@ after-startup-command = [
     'exec-and-forget ~/.config/aerospace/scripts/startup-apps.sh',
 ]
 
-# Start AeroSpace at login
-start-at-login = true
+# Off on purpose: whether AeroSpace starts at login is each machine's
+# choice (`dotfiles aerospace on|off`), and this file is shared. The
+# com.dotfiles.aerospace login agent opens it where it is on (see
+# scripts/aerospace.sh). With this true, AeroSpace would register itself
+# as a login item every time it read this file, and only it can undo that.
+start-at-login = false
 
 # Normalizations. See: https://nikitabobko.github.io/AeroSpace/guide#normalization
 enable-normalization-flatten-containers = true

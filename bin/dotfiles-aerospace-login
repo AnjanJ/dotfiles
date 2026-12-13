@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# dotfiles:summary=Open AeroSpace at login when it is switched on (run by the com.dotfiles.aerospace agent)
+# dotfiles:hidden=true
+#
+# launchd runs this at every login (scripts/aerospace.sh writes the
+# agent). It opens AeroSpace only while `dotfiles aerospace` has it on
+# and the app is installed; otherwise it says why in the agent's log
+# (~/.local/state/dotfiles/aerospace-login.log) and does nothing.
+# AeroSpace's own start-at-login is off in aerospace.toml, because that
+# setting is shared by every machine and this choice is per machine.
+
+set -euo pipefail
+
+DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
+
+stamp() { date '+%Y-%m-%d %H:%M:%S'; }
+
+if ! aerospace_wanted; then
+    echo "$(stamp) AeroSpace is switched off (dotfiles aerospace on); not opened"
+    exit 0
+fi
+if ! aerospace_installed; then
+    echo "$(stamp) AeroSpace is not installed at $AEROSPACE_APP (dotfiles aerospace install); not opened"
+    exit 0
+fi
+if aerospace_running; then
+    exit 0
+fi
+if open -a "$AEROSPACE_APP"; then
+    echo "$(stamp) AeroSpace opened"
+else
+    echo "$(stamp) could not open $AEROSPACE_APP" >&2
+    exit 1
+fi
