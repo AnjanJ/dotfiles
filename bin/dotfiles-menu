@@ -25,19 +25,39 @@ set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 source "$DOTFILES_DIR/scripts/theme-utils.sh"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
 
 SUB="▸"
 
 # ── Rows: label<TAB>command, one per line ─────────────────────
 # A command of "menu:<route>" descends.
 
+# AeroSpace's row says what choosing it does on this machine, and the
+# cheatsheet's says when its bindings do nothing (scripts/aerospace.sh)
+rows_aerospace() {
+    if ! aerospace_installed; then
+        printf '%s\t%s\n' \
+            "AeroSpace: install and switch on" "dotfiles aerospace install" \
+            "Keybinding cheatsheet (inactive: AeroSpace is not installed)" "dotfiles keys"
+    elif aerospace_wanted; then
+        printf '%s\t%s\n' \
+            "AeroSpace: switch off (windows back on screen, not opened at login)" "dotfiles aerospace off" \
+            "Keybinding cheatsheet" "dotfiles keys"
+    else
+        printf '%s\t%s\n' \
+            "AeroSpace: switch on" "dotfiles aerospace on" \
+            "Keybinding cheatsheet (inactive: AeroSpace is off)" "dotfiles keys"
+    fi
+}
+
 rows_root() {
     printf '%s\t%s\n' \
         "Theme $SUB" "menu:theme" \
         "Toggles $SUB" "menu:toggle" \
         "Launchers $SUB" "menu:launchers" \
-        "Reminder $SUB" "menu:reminder" \
-        "Keybinding cheatsheet" "dotfiles keys" \
+        "Reminder $SUB" "menu:reminder"
+    rows_aerospace
+    printf '%s\t%s\n' \
         "Health check" "dotfiles health" \
         "Doctor (auto-fix)" "dotfiles doctor" \
         "Sync (pull, relink, migrate, re-theme)" "dotfiles sync" \
@@ -68,10 +88,17 @@ rows_theme() {
 }
 
 rows_toggle() {
-    local flag state
+    local flag state cmd
     while read -r flag state; do
         [[ -n "$flag" ]] || continue
-        printf '%s\t%s\n' "$flag: $state" "dotfiles toggle $flag toggle"
+        cmd="dotfiles toggle $flag toggle"
+        # The aerospace flag alone takes effect at the next login; these
+        # open or quit AeroSpace now as well
+        if [[ "$flag" == aerospace ]]; then
+            cmd="dotfiles aerospace on"
+            [[ "$state" == on ]] && cmd="dotfiles aerospace off"
+        fi
+        printf '%s\t%s\n' "$flag: $state" "$cmd"
     done < <("$DOTFILES_DIR/bin/dotfiles-toggle" --list)
 }
 

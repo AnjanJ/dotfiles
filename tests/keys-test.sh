@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Keys — aerospace.toml parsing, `# desc:` overrides, markdown, `--update`/`--check`, `--lint` (duplicate chords across modifier order, undescribed bindings, missing scripts) and the real config lints clean
+# doc: Keys — aerospace.toml parsing, `# desc:` overrides, markdown, `--update`/`--check`, `--lint` (duplicate chords across modifier order, undescribed bindings, missing scripts) and the real config lints clean; the list says on stderr when AeroSpace is switched off or not installed, so its bindings do nothing, and `--markdown` is unchanged
 
 # ============================================
 # KEYBINDING CHEATSHEET TEST SUITE
@@ -176,3 +176,21 @@ real_count=$("$K" --tsv | wc -l | tr -d ' ')
 if [[ "$real_count" -gt 50 ]]; then pass "real config parses ($real_count bindings)"; else fail "real config parsed only $real_count bindings"; fi
 set +e; /bin/bash "$K" --tsv >/dev/null; rc=$?; set -e
 assert_eq "$rc" "0" "runs under /bin/bash 3.2"
+echo ""
+
+section "Test 6: The list says when AeroSpace is not running its bindings"
+export DOTFILES_AEROSPACE_APP="$TEST_TMP/Applications/AeroSpace.app"
+mkdir -p "$DOTFILES_AEROSPACE_APP"
+note=$("$K" --config "$WORK/aerospace.toml" 2>&1 >/dev/null)
+assert_eq "$note" "" "AeroSpace on and installed: no note"
+"$REAL_DOTFILES_DIR/bin/dotfiles-toggle" aerospace off >/dev/null
+note=$("$K" --config "$WORK/aerospace.toml" 2>&1 >/dev/null)
+assert_contains "$note" "AeroSpace is switched off, so these bindings do nothing (dotfiles aerospace on)" "switched off: the list says its bindings do nothing"
+rows=$("$K" --config "$WORK/aerospace.toml" 2>/dev/null)
+assert_contains "$rows" "Ctrl+Shift+W" "and still lists them"
+assert_not_contains "$("$K" --config "$WORK/aerospace.toml" --markdown 2>&1)" "do nothing" "--markdown is unchanged"
+rm -rf "$DOTFILES_AEROSPACE_APP"
+note=$("$K" --config "$WORK/aerospace.toml" 2>&1 >/dev/null)
+assert_contains "$note" "AeroSpace is not installed, so these bindings do nothing (dotfiles aerospace install)" "not installed: the list says so"
+"$REAL_DOTFILES_DIR/bin/dotfiles-toggle" aerospace on >/dev/null
+unset DOTFILES_AEROSPACE_APP

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Menu — `dotfiles menu`: rows per route, active theme and toggle state, launcher rows from installed bundles, user rows from `menu.d/*.tsv` (root rows, nested submenus, overrides, malformed lines), the commands route, `--run`, prompt rows, the numbered fallback picker
+# doc: Menu — `dotfiles menu`: rows per route, active theme and toggle state, an AeroSpace row that switches it off, on or installs it as this machine needs (the aerospace toggle row acting at once) and a cheatsheet row that says when its bindings do nothing, launcher rows from installed bundles, user rows from `menu.d/*.tsv` (root rows, nested submenus, overrides, malformed lines), the commands route, `--run`, prompt rows, the numbered fallback picker
 
 # ============================================
 # MENU TEST SUITE
@@ -43,6 +43,25 @@ assert_contains "$root_rows" "Reminder ▸	menu:reminder" "Reminder submenu row"
 assert_contains "$root_rows" "Health check	dotfiles health" "health row is a shell command"
 assert_contains "$root_rows" "All commands ▸	menu:commands" "commands submenu row"
 assert_eq "$("$M" root --list)" "$root_rows" "root can be named"
+
+# AeroSpace's row and the cheatsheet's label follow this machine's state
+export DOTFILES_AEROSPACE_APP="$TEST_TMP/Applications/AeroSpace.app"
+mkdir -p "$DOTFILES_AEROSPACE_APP"
+root_rows="$("$M" --list)"
+assert_contains "$root_rows" "AeroSpace: switch off (windows back on screen, not opened at login)	dotfiles aerospace off" "AeroSpace on: the row switches it off"
+assert_contains "$root_rows" "Keybinding cheatsheet	dotfiles keys" "and the cheatsheet row is plain"
+"$ROOT/bin/dotfiles-toggle" aerospace off >/dev/null
+root_rows="$("$M" --list)"
+assert_contains "$root_rows" "AeroSpace: switch on	dotfiles aerospace on" "AeroSpace off: the row switches it on"
+assert_contains "$root_rows" "Keybinding cheatsheet (inactive: AeroSpace is off)	dotfiles keys" "and the cheatsheet row says its bindings do nothing"
+assert_contains "$("$M" toggle --list)" "aerospace: off	dotfiles aerospace on" "the aerospace toggle row switches it on now, not at the next login"
+"$ROOT/bin/dotfiles-toggle" aerospace on >/dev/null
+assert_contains "$("$M" toggle --list)" "aerospace: on	dotfiles aerospace off" "and off now"
+rm -rf "$DOTFILES_AEROSPACE_APP"
+root_rows="$("$M" --list)"
+assert_contains "$root_rows" "AeroSpace: install and switch on	dotfiles aerospace install" "AeroSpace not installed: the row installs it"
+assert_contains "$root_rows" "Keybinding cheatsheet (inactive: AeroSpace is not installed)	dotfiles keys" "and the cheatsheet row says so"
+unset DOTFILES_AEROSPACE_APP
 echo ""
 
 section "Test 2: Theme rows mark the active theme and its mode"
@@ -86,6 +105,7 @@ echo ""
 section "Test 5b: User rows from menu.d"
 MENU_D="$HOME/.config/dotfiles/menu.d"
 mkdir -p "$MENU_D"
+builtin_pos="$("$M" --list | grep -n '^Health check' | cut -d: -f1)"
 printf '# my rows\nOpen notes\tzed ~/notes\nPersonal/Journal\tzed ~/journal\nPersonal/Weekly review\topen https://example.com/review\nWork Tools/VPN\tvpn up\nHealth check\tdotfiles health --fast\nno tab here\n\tno label\n' > "$MENU_D/10-mine.tsv"
 root_rows="$("$M" --list)"
 assert_contains "$root_rows" $'Open notes\tzed ~/notes' "an un-nested user row lands on the root menu"
@@ -94,7 +114,7 @@ assert_eq "$(grep -c 'Personal ▸' <<<"$root_rows")" "1" "one submenu row for s
 assert_contains "$root_rows" $'Work Tools ▸\tmenu:work-tools' "submenu route is the lowercased, dashed prefix"
 assert_contains "$root_rows" $'Health check\tdotfiles health --fast' "a label matching a built-in row overrides its command"
 assert_eq "$(grep -c '^Health check' <<<"$root_rows")" "1" "without duplicating the row"
-assert_eq "$(head -6 <<<"$root_rows" | grep -c 'Health check')" "1" "and keeps its position"
+assert_eq "$(grep -n '^Health check' <<<"$root_rows" | cut -d: -f1)" "$builtin_pos" "and keeps its position"
 assert_not_contains "$root_rows" "no tab here" "a line without a tab is ignored"
 assert_not_contains "$root_rows" "no label" "a line without a label is ignored"
 sub="$("$M" personal --list)"

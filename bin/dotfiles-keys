@@ -43,6 +43,19 @@ done
 
 [[ -f "$CONFIG" ]] || { echo "Config not found: $CONFIG" >&2; exit 1; }
 
+# inactive_note — why the bindings do nothing on this machine, or nothing
+inactive_note() {
+    [[ -f "$DOTFILES_DIR/scripts/aerospace.sh" ]] || return 0
+    (
+        source "$DOTFILES_DIR/scripts/aerospace.sh"
+        if ! aerospace_installed; then
+            echo "AeroSpace is not installed, so these bindings do nothing (dotfiles aerospace install)"
+        elif ! aerospace_wanted; then
+            echo "AeroSpace is switched off, so these bindings do nothing (dotfiles aerospace on)"
+        fi
+    )
+}
+
 # ── Parse: mode<TAB>key<TAB>description<TAB>command ──
 # shellcheck disable=SC2016  # awk program
 parse_bindings() {
@@ -267,10 +280,14 @@ case "$MODE" in
         echo "$count bindings: no duplicate chords, every binding described, every script present"
         ;;
     list)
+        # The bindings work only while AeroSpace runs them; say so when this
+        # machine has it switched off or not installed (scripts/aerospace.sh)
+        inactive=$(inactive_note)
         if command -v fzf &>/dev/null && [[ -t 1 ]]; then
             parse_bindings | awk -F'\t' '{ printf "%-8s %-22s %-45s %s\n", "[" $1 "]", $2, $3, $4 }' \
-                | fzf --header="AeroSpace keybindings — Esc to close" --no-sort --layout=reverse
+                | fzf --header="${inactive:-AeroSpace keybindings} — Esc to close" --no-sort --layout=reverse
         else
+            [[ -z "$inactive" ]] || echo "$inactive" >&2
             parse_bindings | awk -F'\t' '{ printf "%-8s %-22s %s\n", "[" $1 "]", $2, $3 }'
         fi
         ;;
