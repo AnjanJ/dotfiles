@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Theme system — render, overrides, atomic swap, render lock, palette preview, glow's style and config (valid JSON from the palette, the config naming it by full path at width 88, read by the real `glow` where installed), failure leaves previous theme, editor settings generated from `settings.base.json` by a three-way merge (in-app edits adopted, a pulled base not undone by a stale live file, both sides changing, a VS Code conflict set aside) and the migration that seeds its comparison copies, scaffolding, light-theme mode outputs and the macOS appearance switch
+# doc: Theme system — render, overrides, atomic swap, render lock, palette preview, Ghostty's title-bar include written beside its theme, glow's style and config (valid JSON from the palette, the config naming it by full path at width 88, read by the real `glow` where installed), failure leaves previous theme, editor settings generated from `settings.base.json` by a three-way merge (in-app edits adopted, a pulled base not undone by a stale live file, both sides changing, a VS Code conflict set aside) and the migration that seeds its comparison copies, scaffolding, light-theme mode outputs and the macOS appearance switch
 
 # ============================================
 # THEME SYSTEM TEST SUITE
@@ -38,6 +38,7 @@ setup_theme_sandbox() {
     cp "$REAL_DOTFILES_DIR/scripts/theme-render.sh" "$MOCK_DOTFILES/scripts/"
     cp "$REAL_DOTFILES_DIR/scripts/theme-background.sh" "$MOCK_DOTFILES/scripts/"
     cp "$REAL_DOTFILES_DIR/scripts/apply-theme.sh" "$MOCK_DOTFILES/scripts/"
+    cp "$REAL_DOTFILES_DIR/scripts/aerospace.sh" "$MOCK_DOTFILES/scripts/"
     cp "$REAL_DOTFILES_DIR/scripts/_helpers.sh" "$MOCK_DOTFILES/scripts/"
     cp "$REAL_DOTFILES_DIR/bin/dotfiles-hook" "$MOCK_DOTFILES/bin/"
     cp "$REAL_DOTFILES_DIR/bin/dotfiles-toggle" "$MOCK_DOTFILES/bin/"
@@ -157,6 +158,10 @@ printf '#!/bin/bash\n' > "$STUB/glow" && chmod +x "$STUB/glow"
 set +e; apply_theme "tokyo-night" "true" >/dev/null 2>&1; set -e
 
 assert_file_exists "$MOCK_DOTFILES/.config/ghostty/theme.generated" "Ghostty theme.generated installed"
+# The title bar include goes next to it (base-test.sh points it elsewhere
+# for every other suite); this sandbox has no AeroSpace.
+set +e; DOTFILES_GHOSTTY_WINDOW_FILE="" apply_theme "tokyo-night" "true" >/dev/null 2>&1; set -e
+assert_file_contains "$MOCK_DOTFILES/.config/ghostty/window.generated" "^macos-titlebar-style = transparent$" "Ghostty window.generated gives the title bar back where AeroSpace is not installed"
 assert_file_contains "$TEST_HOME/Library/Preferences/glow/glow.yml" "^style: \"$RENDERED/glow.json\"$" "glow's config is written where glow reads it, naming the rendered style"
 assert_file_exists "$MOCK_DOTFILES/.config/zellij/themes/dotfiles.kdl" "Zellij themes/dotfiles.kdl installed"
 assert_file_exists "$MOCK_DOTFILES/.config/sketchybar/colors.sh" "sketchybar colors.sh installed"

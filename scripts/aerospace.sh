@@ -35,9 +35,14 @@ AEROSPACE_SKIP_SESSION="$AEROSPACE_STATE_DIR/aerospace-skip-session"
 
 # ── State ─────────────────────────────────────
 
-# aerospace_wanted — 0 when the `aerospace` flag is on
+# aerospace_wanted — 0 when the `aerospace` flag is on. A checkout without
+# the toggle command (a test's mock) reads the flag file it would.
 aerospace_wanted() {
-    bash "$DOTFILES_DIR/bin/dotfiles-toggle" --enabled aerospace
+    if [[ -f "$DOTFILES_DIR/bin/dotfiles-toggle" ]]; then
+        bash "$DOTFILES_DIR/bin/dotfiles-toggle" --enabled aerospace
+    else
+        [[ ! -f "$AEROSPACE_STATE_DIR/toggles/aerospace.off" ]]
+    fi
 }
 
 # aerospace_set_flag on|off
@@ -167,6 +172,37 @@ aerospace_stop() {
 aerospace_bar_reload() {
     pgrep -x sketchybar >/dev/null 2>&1 || return 0
     sketchybar --reload >/dev/null 2>&1 || true
+}
+
+# ── Ghostty's title bar ───────────────────────
+
+# aerospace_ghostty_write — Ghostty's config hides its title bar because
+# AeroSpace places the windows, and Ghostty's own docs say the top of a
+# window can then no longer drag it. Unless AeroSpace is on and installed,
+# the include written here (window.generated, gitignored, read after the
+# main config, so its value wins) gives the title bar back. Ghostty
+# applies it to new windows. Prints "written" or "current", nothing when
+# the checkout has no Ghostty config. DOTFILES_GHOSTTY_WINDOW_FILE moves
+# it (tests: the real one is the live config).
+aerospace_ghostty_write() {
+    local file="${DOTFILES_GHOSTTY_WINDOW_FILE:-$DOTFILES_DIR/.config/ghostty/window.generated}" body
+    [[ -d "$(dirname "$file")" ]] || return 0
+    body="# Written by scripts/aerospace.sh from the aerospace flag; do not edit."
+    if aerospace_wanted && aerospace_installed; then
+        body="$body
+# AeroSpace places the windows, so the title bar stays hidden."
+    else
+        body="$body
+# AeroSpace is off on this machine, so windows are moved by hand, by the
+# title bar.
+macos-titlebar-style = transparent"
+    fi
+    if [[ -f "$file" ]] && [[ "$(cat "$file")" == "$body" ]]; then
+        echo "current"
+        return 0
+    fi
+    printf '%s\n' "$body" > "$file" || return 1
+    echo "written"
 }
 
 # ── The install's choice ──────────────────────

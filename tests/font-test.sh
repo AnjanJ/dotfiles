@@ -13,7 +13,7 @@ MOCK="$TEST_TMP/dotfiles"
 STUB="$TEST_TMP/stub"
 mkdir -p "$MOCK/scripts" "$MOCK/bin" "$STUB" "$MOCK/.config/ghostty" "$MOCK/.config/zed" "$MOCK/.config/vscode"
 cp -R "$ROOT/themes" "$MOCK/themes"
-for f in theme-utils.sh theme-render.sh theme-background.sh apply-theme.sh _helpers.sh; do
+for f in theme-utils.sh theme-render.sh theme-background.sh apply-theme.sh aerospace.sh _helpers.sh; do
     cp "$ROOT/scripts/$f" "$MOCK/scripts/"
 done
 for b in dotfiles-font dotfiles-hook dotfiles-toggle; do

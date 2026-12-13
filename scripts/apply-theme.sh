@@ -33,6 +33,7 @@ DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$DOTFILES_DIR/scripts/theme-utils.sh"
 source "$DOTFILES_DIR/scripts/theme-render.sh"
 source "$DOTFILES_DIR/scripts/theme-background.sh"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
 
 # Rendered-theme state root. Tests point HOME at a sandbox, so derive
 # from HOME rather than hard-coding the user's path.
@@ -597,6 +598,11 @@ _apply_theme_locked() {
         && _theme_success "Ghostty font.generated installed"
     _install_rendered ghostty "$DOTFILES_DIR/.config/ghostty/theme.generated" \
         && _theme_success "Ghostty → .config/ghostty/theme.generated"
+    # Not a colour, but rewritten here so a flag flipped with `dotfiles
+    # toggle aerospace` reaches Ghostty on the next sync or update
+    if [[ "$(aerospace_ghostty_write)" == written ]]; then
+        _theme_success "Ghostty → .config/ghostty/window.generated (title bar follows AeroSpace)"
+    fi
     _install_rendered zellij.kdl "$DOTFILES_DIR/.config/zellij/themes/dotfiles.kdl" \
         && _theme_success "Zellij → .config/zellij/themes/dotfiles.kdl"
     _install_rendered sketchybar-colors.sh "$DOTFILES_DIR/.config/sketchybar/colors.sh" \

@@ -55,6 +55,10 @@ else
     print_success "AeroSpace is not installed"
 fi
 
+if [[ "$(aerospace_ghostty_write)" == written ]]; then
+    echo "  Ghostty: new windows have a title bar to drag them by"
+fi
+
 if package_leave_out "$DOTFILES_DIR/Brewfile" aerospace; then
     print_success "Left out of this machine's packages ($PACKAGES_STATE_FILE), so dotfiles update does not install it again"
 else

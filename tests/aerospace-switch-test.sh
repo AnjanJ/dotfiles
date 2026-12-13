@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: AeroSpace switch — the com.dotfiles.aerospace login agent (written by the library with its label, this checkout's `dotfiles-aerospace-login` and a run at login in the GUI session only, left alone when current, rewritten for a moved checkout, written by the migration, which marks a running AeroSpace for a config reload and an idle one for nothing) and `dotfiles-aerospace-login` under `/bin/bash` 3.2 against a fake `open` and `pgrep`: AeroSpace is opened at login only while the `aerospace` flag is on, the app is installed and it is not running yet, and the log says why when it is not; `dotfiles aerospace off` turns the flag off, asks AeroSpace to `enable off` (its windows back on screen) before quitting it, then quits JankyBorders and reloads a running sketchybar, leaves an AeroSpace that does not answer running and one that does not quit named, and says so for one not installed; `dotfiles aerospace on` refuses without the app, turns the flag on, opens AeroSpace with a timed marker that skips the boot session once (taken back when the open fails), resumes one already running and reloads sketchybar; `dotfiles aerospace status` reads on, off or not installed and names the command for running, login, a missing agent and a package left out; `dotfiles aerospace uninstall` changes nothing without `--yes` or a yes, switches AeroSpace off (windows first) before `brew uninstall --cask aerospace`, leaves it out of `~/.dotfiles-packages` with every group still chosen, records that once, and uninstalls nothing while AeroSpace will not quit; `dotfiles aerospace install` takes the exclusion back, installs the Brewfile's cask with its taps trusted, switches it on, installs nothing when it is in place, names a window-mgmt group this machine does not install and opens nothing after a failed install; install.sh's choice (aerospace_apply_choice against the real Brewfile): no choice and no selection keeps it in and writes nothing, `--no-aerospace` leaves it out of the selection with window-mgmt still chosen and the flag off, a re-run keeps that, a yes takes it back, a selection without window-mgmt leaves it out and names a yes it cannot honour; install.sh wires `--no-aerospace`, `DOTFILES_AEROSPACE` and `--help` to it; aerospace.toml leaves start-at-login off
+# doc: AeroSpace switch — the com.dotfiles.aerospace login agent (written by the library with its label, this checkout's `dotfiles-aerospace-login` and a run at login in the GUI session only, left alone when current, rewritten for a moved checkout, written by the migration, which marks a running AeroSpace for a config reload and an idle one for nothing) and `dotfiles-aerospace-login` under `/bin/bash` 3.2 against a fake `open` and `pgrep`: AeroSpace is opened at login only while the `aerospace` flag is on, the app is installed and it is not running yet, and the log says why when it is not; `dotfiles aerospace off` turns the flag off, asks AeroSpace to `enable off` (its windows back on screen) before quitting it, then quits JankyBorders and reloads a running sketchybar, leaves an AeroSpace that does not answer running and one that does not quit named, and says so for one not installed; `dotfiles aerospace on` refuses without the app, turns the flag on, opens AeroSpace with a timed marker that skips the boot session once (taken back when the open fails), resumes one already running and reloads sketchybar; `dotfiles aerospace status` reads on, off or not installed and names the command for running, login, a missing agent and a package left out; `dotfiles aerospace uninstall` changes nothing without `--yes` or a yes, switches AeroSpace off (windows first) before `brew uninstall --cask aerospace`, leaves it out of `~/.dotfiles-packages` with every group still chosen, records that once, and uninstalls nothing while AeroSpace will not quit; `dotfiles aerospace install` takes the exclusion back, installs the Brewfile's cask with its taps trusted, switches it on, installs nothing when it is in place, names a window-mgmt group this machine does not install and opens nothing after a failed install; install.sh's choice (aerospace_apply_choice against the real Brewfile): no choice and no selection keeps it in and writes nothing, `--no-aerospace` leaves it out of the selection with window-mgmt still chosen and the flag off, a re-run keeps that, a yes takes it back, a selection without window-mgmt leaves it out and names a yes it cannot honour; install.sh wires `--no-aerospace`, `DOTFILES_AEROSPACE` and `--help` to it; Ghostty's title bar comes back through window.generated (written by off, rewritten only when it changes, taken back by on, and given back when AeroSpace is not installed; included by Ghostty's config and gitignored); aerospace.toml leaves start-at-login off
 
 # ============================================
 # AEROSPACE SWITCH TEST SUITE
@@ -419,3 +419,26 @@ INSTALL="$ROOT/install.sh"
 help=$(/bin/bash "$INSTALL" --help 2>&1 || true)
 assert_contains "$help" "--no-aerospace" "install.sh --help lists --no-aerospace"
 assert_contains "$help" "DOTFILES_AEROSPACE=on|off" "and DOTFILES_AEROSPACE"
+
+section "Ghostty's title bar"
+GHOSTTY_WINDOW="$DOTFILES_GHOSTTY_WINDOW_FILE"
+mkdir -p "$(dirname "$GHOSTTY_WINDOW")"
+rm -f "$PACKAGES"
+installed
+flag on
+touch "$RUNNING"
+run_cmd off
+assert_file_contains "$GHOSTTY_WINDOW" "^macos-titlebar-style = transparent$" "off: Ghostty's include gives the title bar back"
+assert_contains "$out" "Ghostty: new windows have a title bar" "and off says so"
+run_cmd off
+assert_not_contains "$out" "Ghostty:" "off again leaves a current include alone, quietly"
+run_cmd on
+assert_file_not_contains "$GHOSTTY_WINDOW" "macos-titlebar-style" "on: the include leaves the main config's hidden title bar"
+assert_contains "$out" "Ghostty: new windows hide the title bar again" "and on says so"
+rm -f "$RUNNING"
+not_installed
+out=$(DOTFILES_DIR="$ROOT" /bin/bash -c 'source "$DOTFILES_DIR/scripts/aerospace.sh"; aerospace_ghostty_write')
+assert_eq "$out" "written" "switched on but not installed: the include is rewritten"
+assert_file_contains "$GHOSTTY_WINDOW" "^macos-titlebar-style = transparent$" "with the title bar, since nothing places the windows"
+assert_file_contains "$ROOT/.config/ghostty/config" "^config-file = ?window.generated$" "Ghostty's config includes it"
+assert_file_contains "$ROOT/.gitignore" "^.config/ghostty/window.generated$" "and git ignores it"

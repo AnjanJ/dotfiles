@@ -8,7 +8,8 @@
 # AeroSpace stays installed and its config linked; `dotfiles aerospace
 # on` switches it back on. While it is off, the keybindings in
 # aerospace.toml (the app launchers, ctrl-shift-space for the menu) do
-# nothing. See scripts/aerospace.sh.
+# nothing, and new Ghostty windows get their title bar back, since a
+# window without one cannot be dragged. See scripts/aerospace.sh.
 
 set -euo pipefail
 
@@ -22,6 +23,9 @@ aerospace_agent_write >/dev/null || true
 rc=0
 aerospace_stop || rc=$?
 aerospace_bar_reload
+if [[ "$(aerospace_ghostty_write)" == written ]]; then
+    echo "  Ghostty: new windows have a title bar to drag them by"
+fi
 
 case $rc in
     0)

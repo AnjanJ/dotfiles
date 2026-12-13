@@ -72,7 +72,12 @@ background-blur = 20
 
 # Hide the title bar chrome. AeroSpace manages window position and the
 # sketchybar shows workspace state, so the macOS titlebar is dead space.
+# With AeroSpace off on this machine, window.generated (written by
+# `dotfiles aerospace on|off` and every theme render, gitignored) brings
+# it back, since a hidden title bar cannot drag the window. Includes load
+# after this file, so its value wins wherever this line sits.
 macos-titlebar-style = hidden
+config-file = ?window.generated
 
 # Dim the inactive pane so the focused one is obvious at a glance.
 unfocused-split-opacity = 0.85

@@ -56,6 +56,12 @@ export SUBLIME_APP="$TEST_TMP/not-installed/Sublime Text.app"
 # pulled lockfile) starts Neovim to download some sixty plugins. No suite
 # should, so it is told not to; the suite that tests it stubs nvim.
 export DOTFILES_NO_NVIM_PLUGINS=1
+# AeroSpace is looked for at this path (scripts/aerospace.sh), so every
+# suite sees a Mac without it, here as on CI; the suites that test it
+# make the folder. Its Ghostty include would otherwise be written into
+# the checkout, which on a working Mac is Ghostty's live config.
+export DOTFILES_AEROSPACE_APP="$TEST_TMP/not-installed/AeroSpace.app"
+export DOTFILES_GHOSTTY_WINDOW_FILE="$TEST_TMP/ghostty/window.generated"
 mkdir -p "$HOME"
 
 _TEST_PASSED=0
