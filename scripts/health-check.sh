@@ -170,23 +170,48 @@ check_brew_package ghostty "Ghostty"
 # ============================================
 print_header "3. Window Management"
 
-check_brew_package aerospace "Aerospace"
-check_file ~/.config/aerospace/aerospace.toml "Aerospace config"
-
-# Check if Aerospace is running. pgrep -x is case-sensitive and the process
-# is named AeroSpace, with a capital S.
-if pgrep -x "AeroSpace" > /dev/null; then
-    echo -e "${GREEN}✓${NC} Aerospace: ${GREEN}running${NC}"
+# AeroSpace is optional per machine (scripts/aerospace.sh): switched off,
+# or not installed by choice, is a state to report, not a fault.
+source "$DOTFILES_DIR/scripts/package-utils.sh"
+source "$DOTFILES_DIR/scripts/aerospace.sh"
+if ! aerospace_wanted; then
+    if aerospace_installed; then
+        echo -e "${GREEN}✓${NC} Aerospace: ${GREEN}installed, switched off${NC} (dotfiles aerospace on)"
+    else
+        echo -e "${GREEN}✓${NC} Aerospace: ${GREEN}not installed, by choice${NC} (dotfiles aerospace install)"
+    fi
     PASSED=$((PASSED + 1))
-    # After an upgrade the app keeps running the old build until it is quit
-    # and opened again (see aerospace_stale_app in _helpers.sh).
-    if aerospace_builds=$(aerospace_stale_app); then
-        { read -r aerospace_running; read -r aerospace_installed; } <<< "$aerospace_builds"
-        echo -e "${YELLOW}⚠${NC} Aerospace: ${YELLOW}$aerospace_running running, $aerospace_installed installed${NC} (quit AeroSpace from its menu-bar icon and open it again)"
+    if aerospace_running; then
+        echo -e "${YELLOW}⚠${NC} Aerospace: ${YELLOW}running though switched off${NC} (dotfiles aerospace off quits it)"
+        WARNINGS=$((WARNINGS + 1))
+    elif ! aerospace_installed && ! package_left_out "$DOTFILES_DIR/Brewfile" aerospace; then
+        echo -e "${YELLOW}⚠${NC} Aerospace: ${YELLOW}dotfiles update will install it again${NC} (dotfiles aerospace uninstall keeps it out)"
         WARNINGS=$((WARNINGS + 1))
     fi
 else
-    echo -e "${YELLOW}⚠${NC} Aerospace: ${YELLOW}not running${NC}"
+    check_brew_package aerospace "Aerospace"
+    # pgrep -x is case-sensitive and the process is named AeroSpace
+    if aerospace_running; then
+        echo -e "${GREEN}✓${NC} Aerospace: ${GREEN}running${NC}"
+        PASSED=$((PASSED + 1))
+        # After an upgrade the app keeps running the old build until it is
+        # quit and opened again (see aerospace_stale_app in _helpers.sh).
+        if aerospace_builds=$(aerospace_stale_app); then
+            { read -r _as_running; read -r _as_installed; } <<< "$aerospace_builds"
+            echo -e "${YELLOW}⚠${NC} Aerospace: ${YELLOW}$_as_running running, $_as_installed installed${NC} (quit AeroSpace from its menu-bar icon and open it again)"
+            WARNINGS=$((WARNINGS + 1))
+        fi
+    else
+        echo -e "${YELLOW}⚠${NC} Aerospace: ${YELLOW}not running${NC} (dotfiles aerospace on opens it)"
+        WARNINGS=$((WARNINGS + 1))
+    fi
+fi
+check_file ~/.config/aerospace/aerospace.toml "Aerospace config"
+if aerospace_agent_current; then
+    echo -e "${GREEN}✓${NC} AeroSpace login agent: ${GREEN}in place${NC}"
+    PASSED=$((PASSED + 1))
+else
+    echo -e "${YELLOW}⚠${NC} AeroSpace login agent: ${YELLOW}missing or out of date${NC} (dotfiles aerospace on, or off, writes it)"
     WARNINGS=$((WARNINGS + 1))
 fi
 
