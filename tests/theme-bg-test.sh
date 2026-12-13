@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, `set --screen` by number or name and `screens` (desktoppr or AppKit), `pick` through a fake fzf (the labelled list, the screen list, Esc, no fzf) and its `preview` (Kitty protocol in Ghostty, blocks elsewhere, size only without chafa), the desktoppr, AppKit and System Events setters in that order, the toggle, set-on-switch-only from apply-theme, and pictures of the day as candidates that a theme switch keeps while the daily background is on
+# doc: Theme backgrounds — generated palette gradient, candidate order and cycling (theme images, the user's folder for the theme, the user's folder shared by every theme, the gradient), `dotfiles theme bg` verbs, `set --screen` by number or name and `screens` (desktoppr or AppKit), `pick` through a fake fzf (the labelled list, the screen list, Esc, no fzf) and its `preview` (Kitty protocol in Ghostty, blocks elsewhere, size only without chafa), a picture for every screen written into macOS's wallpaper store as its one entry for every Space and screen (that entry's shape, the per-Space and per-screen entries cleared, the backup, an accented name, a restart that does not take and a store of another shape each put back and handed to the public call, the toggle, one screen and the background toggle leaving the store alone), the desktoppr, AppKit and System Events setters in that order, the toggle, set-on-switch-only from apply-theme, and pictures of the day as candidates that a theme switch keeps while the daily background is on
 
 # ============================================
 # THEME BACKGROUND TEST SUITE
@@ -427,9 +427,116 @@ rm -f "$DOTFILES_LAUNCH_AGENTS_DIR/com.dotfiles.daily-background.plist"
 rm -rf "$DAILY"
 echo ""
 
-section "Test 12: Runs under /bin/bash 3.2"
+section "Test 12: Every Space at once, through macOS's wallpaper store"
+# macOS keeps a picture per Space and screen; the public call reaches only
+# the Space in front. The store's AllSpacesAndDisplays entry, as System
+# Settings' "Show on all Spaces" leaves it, covers every Space and screen.
+# The fixture is the store in its usual per-Space shape. killall stands in
+# for WallpaperAgent restarting: it reads the shared picture back from the
+# store and shows it on both screens, or does nothing with
+# FAKE_AGENT_IGNORES (a store it did not take).
+STORE="$HOME/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
+BACKUP="$DOTFILES_STATE_DIR/wallpaper-store.backup.plist"
+make_store() {
+    mkdir -p "$(dirname "$STORE")"
+    cat > "$STORE" <<'F'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>AllSpacesAndDisplays</key><dict><key>Type</key><string>idle</string><key>Idle</key><dict><key>Content</key><string>screen saver</string></dict></dict>
+<key>SystemDefault</key><dict><key>Type</key><string>individual</string><key>Desktop</key><dict><key>Content</key><string>old default</string></dict></dict>
+<key>Displays</key><dict><key>DISPLAY-A</key><dict><key>Type</key><string>individual</string></dict></dict>
+<key>Spaces</key><dict><key></key><dict><key>Default</key><dict/></dict><key>SPACE-2</key><dict/></dict>
+</dict></plist>
+F
+    plutil -convert binary1 "$STORE"
+}
+cat > "$STUB/killall" <<F
+#!/bin/bash
+echo "killall \$*" >> "$LOG"
+[[ -z "\${FAKE_AGENT_IGNORES:-}" ]] || exit 0
+[[ "\$(plutil -extract AllSpacesAndDisplays.Type raw "$STORE")" == "individual" ]] || exit 0
+url=\$(plutil -extract AllSpacesAndDisplays.Desktop.Content.Choices.0.Configuration raw "$STORE" | base64 -D | plutil -extract url.relative raw -)
+path=\$(printf '%b' "\$(printf '%s' "\${url#file://}" | sed 's/%/\\\\x/g')")
+printf '%s\n%s\n' "\$path" "\$path" > "$SHOWN"
+F
+chmod +x "$STUB/killall"
+store_url() { plutil -extract "$1.Desktop.Content.Choices.0.Configuration" raw "$STORE" | base64 -D | plutil -extract url.relative raw -; }
+
+make_store
+cp "$STORE" "$TEST_TMP/store-before.plist"
+: > "$LOG"
+set +e; out=$("$BG" set "$MINE" 2>&1); rc=$?; set -e
+assert_eq "$rc" "0" "set for every screen exits 0"
+assert_count "$LOG" "^killall WallpaperAgent$" "1" "WallpaperAgent is restarted once, to read the store"
+assert_count "$LOG" "^desktoppr " "0" "and the public call, which reaches only the Space in front, is not needed"
+assert_eq "$(plutil -extract AllSpacesAndDisplays.Type raw "$STORE")" "individual" "the store's entry for every Space and screen holds a desktop picture"
+assert_eq "$(store_url AllSpacesAndDisplays)" "file://$MINE" "it names the picture by its file URL"
+assert_eq "$(store_url SystemDefault)" "file://$MINE" "and so does macOS's default for Spaces made later"
+assert_eq "$(plutil -extract AllSpacesAndDisplays.Desktop.Content.Choices.0.Provider raw "$STORE")" "com.apple.wallpaper.choice.image" "as an image choice"
+assert_eq "$(plutil -extract AllSpacesAndDisplays.Desktop.Content.EncodedOptionValues raw "$STORE" | base64 -D | plutil -extract values.placement.picker._0.id raw -)" "Crop" "filling the screen, as System Settings sets it"
+assert_eq "$(plutil -type Spaces "$STORE")|$(plutil -extract Spaces raw "$STORE")" "dictionary|" "every per-Space entry is cleared, as \"Show on all Spaces\" clears them"
+assert_eq "$(plutil -type Displays "$STORE")|$(plutil -extract Displays raw "$STORE")" "dictionary|" "and every per-screen one"
+assert_eq "$(plutil -extract AllSpacesAndDisplays.Idle.Content raw "$STORE")" "screen saver" "the screen saver's entry is kept"
+assert_succeeds "the store is a valid property list" plutil -lint -s "$STORE"
+assert_succeeds "the store from before is kept as a backup" cmp -s "$BACKUP" "$TEST_TMP/store-before.plist"
+assert_eq "$(find "$(dirname "$STORE")" -name '.dotfiles-*' | wc -l | tr -d ' ')" "0" "no working copy is left beside the store"
+assert_eq "$(readlink "$LINK")" "$MINE" "the choice is recorded as before"
+
+ACCENTED="$USER_BG/café 1.jpg"
+cp "$MINE" "$ACCENTED"
+: > "$LOG"
+"$BG" set "$ACCENTED" >/dev/null
+assert_matches "$(store_url AllSpacesAndDisplays)" "/caf%C3%A9%201\.jpg$" "a name with a space and an accent is percent-encoded byte by byte"
+assert_count "$LOG" "^desktoppr " "0" "and the screens are found showing it"
+
+make_store
+cp "$STORE" "$TEST_TMP/store-before.plist"
+: > "$LOG"
+: > "$SHOWN"
+set +e; out=$(FAKE_AGENT_IGNORES=1 "$BG" set "$MINE" 2>&1); rc=$?; set -e
+assert_eq "$rc" "0" "when the screens do not show the picture after the restart, set still exits 0"
+assert_succeeds "the store is put back as it was" cmp -s "$STORE" "$TEST_TMP/store-before.plist"
+assert_count "$LOG" "^killall WallpaperAgent$" "2" "and WallpaperAgent restarted again to read it"
+assert_file_contains "$LOG" "^desktoppr $MINE$" "then the public call sets the picture"
+
+plutil -remove AllSpacesAndDisplays "$STORE"
+cp "$STORE" "$TEST_TMP/store-before.plist"
+: > "$LOG"
+"$BG" set "$MINE" >/dev/null
+assert_succeeds "a store not in the shape this was written for is left alone" cmp -s "$STORE" "$TEST_TMP/store-before.plist"
+assert_count "$LOG" "^killall" "0" "WallpaperAgent is not restarted"
+assert_file_contains "$LOG" "^desktoppr $MINE$" "and the public call is used"
+
+make_store
+cp "$STORE" "$TEST_TMP/store-before.plist"
+bash "$MOCK/bin/dotfiles-toggle" background-all-spaces off >/dev/null
+: > "$LOG"
+"$BG" set "$MINE" >/dev/null
+assert_succeeds "with background-all-spaces off the store is left alone" cmp -s "$STORE" "$TEST_TMP/store-before.plist"
+assert_file_contains "$LOG" "^desktoppr $MINE$" "and the public call is used"
+bash "$MOCK/bin/dotfiles-toggle" background-all-spaces on >/dev/null
+
+: > "$LOG"
+"$BG" set "$MINE" --screen 1 >/dev/null
+assert_succeeds "a picture for one screen leaves the store alone: the shared entry would win on every screen" cmp -s "$STORE" "$TEST_TMP/store-before.plist"
+assert_eq "$(cat "$LOG")" "desktoppr 1 $MINE" "it goes through the public call to that screen only"
+
+bash "$MOCK/bin/dotfiles-toggle" background off >/dev/null
+: > "$LOG"
+"$BG" set "$MINE" >/dev/null
+assert_count "$LOG" "." "0" "with the background toggle off nothing is touched"
+bash "$MOCK/bin/dotfiles-toggle" background on >/dev/null
+echo ""
+
+section "Test 13: Runs under /bin/bash 3.2"
 set +e; out=$(/bin/bash "$BG" current 2>&1); rc=$?; set -e
 assert_eq "$rc" "0" "current works under /bin/bash"
 set +e; /bin/bash "$BG" generate >/dev/null 2>&1; rc=$?; set -e
 assert_eq "$rc" "0" "generate works under /bin/bash"
+make_store
+: > "$LOG"
+set +e; /bin/bash "$BG" set "$ACCENTED" >/dev/null 2>&1; rc=$?; set -e
+assert_eq "$rc|$(store_url AllSpacesAndDisplays)" "0|file://$(dirname "$ACCENTED")/caf%C3%A9%201.jpg" "the store is written under /bin/bash, the accent encoded the same"
+assert_count "$LOG" "^desktoppr " "0" "and the screens are found showing it"
 echo ""

@@ -17,7 +17,7 @@
 | `dotfiles reminder <min> [msg]\|show\|clear` | macOS notification in N minutes via a self-removing launchd agent | yes |
 | `dotfiles font current\|list\|set <family>\|reset` | the monospace family shared by Ghostty, WezTerm, Zed and VS Code (default Fira Code); `set` verifies the family with fontconfig, re-renders the theme and fires `font-set` | `current`/`list` yes; `set`: when asked |
 | `dotfiles keys [--update\|--check\|--lint]` | keybinding cheatsheet; `--update` regenerates the doc; `--lint` fails on a chord bound twice in a mode, a binding with no readable description, or a script the repo does not ship (run it after editing aerospace.toml) | yes |
-| `dotfiles toggle <flag> [on\|off]` | flip `startup-apps`, `borders`, `auto-commit`, `appearance`, `background`, `daily-space`, `update-notice`, `agent-usage`, `update-item`, `auto-install`, `tap-auto-update` (or a name of your own, off with `--custom`) | yes, when asked |
+| `dotfiles toggle <flag> [on\|off]` | flip `startup-apps`, `borders`, `auto-commit`, `appearance`, `background`, `background-all-spaces`, `daily-space`, `update-notice`, `agent-usage`, `update-item`, `auto-install`, `tap-auto-update` (or a name of your own, off with `--custom`) | yes, when asked |
 | `dotfiles migrate [--pending]` | run one-off repairs shipped with the repo | yes |
 | `dotfiles backup [--list\|--restore <n> [--yes]]` | snapshot every managed file to `~/.dotfiles-backups` | creating: yes; restoring: ask |
 | `dotfiles update` | upgrade Homebrew, **install Brewfile packages the machine lacks** (`dotfiles toggle auto-install off` stops that), mise, relink, **commit and push** Brewfile changes to GitHub; after `brew update` it asks keep-or-remove for each package Homebrew deprecated or disabled (`dotfiles tap check`) and moves the personal tap's packages to new versions (`dotfiles tap update`) before `brew upgrade`; `--yes` never prompts, `--no-snapshot` skips the Time Machine local snapshot taken before `brew upgrade`; transcript in `~/.local/state/dotfiles/update.log` | **ask first** |
@@ -57,6 +57,7 @@ Flag files under `~/.local/state/dotfiles/toggles/<flag>.off`; everything is on 
 - `auto-commit` — update.sh committing and pushing "snapshot: system state" (Brewfile, mise config and homebrew-tap/ only)
 - `appearance` — `dotfiles theme` switching macOS light/dark to the theme's mode
 - `background` — `dotfiles theme` / `dotfiles theme bg` setting the desktop picture
+- `background-all-spaces` — a picture for every screen going on every Space at once, through macOS's wallpaper store (off: only the Space each screen has in front)
 - `daily-space` — `dotfiles theme bg daily` taking a space picture from NOIRLab every other day
 - `update-notice` — the one-line "updates waiting" notice .zshrc prints at login
 - `agent-usage` — the Claude usage item in sketchybarrc (restart sketchybar to apply)

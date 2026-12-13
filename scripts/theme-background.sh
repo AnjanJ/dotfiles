@@ -23,6 +23,15 @@
 #
 # ~/.local/state/dotfiles/current/background is a symlink to the one in
 # use. Setting the picture goes through, in this order:
+#   every Space    for every screen at once: macOS's wallpaper store gets
+#                  the picture as its one entry for every Space and screen,
+#                  as System Settings' "Show on all Spaces" leaves it, and
+#                  WallpaperAgent is restarted to read it (the screens
+#                  blink). This reaches the Spaces not in front, screens
+#                  not plugged in and Spaces made later; the calls below
+#                  reach only the Space each screen has in front, and
+#                  undo the shared entry. `dotfiles toggle
+#                  background-all-spaces off` skips it
 #   desktoppr      when it is installed (Brewfile; a pkg that wants sudo)
 #   AppKit         NSWorkspace's setDesktopImageURL, called from osascript's
 #                  JavaScript. It is what desktoppr calls. No application is
@@ -33,7 +42,9 @@
 # `dotfiles toggle background off` or DOTFILES_NO_BACKGROUND=1 keeps the
 # desktop alone; the link is still recorded so `next` keeps cycling.
 #
-# One screen can be given its own picture (desktoppr or AppKit). Screens are
+# One screen can be given its own picture (desktoppr or AppKit), on the
+# Space in front only: with "Show on all Spaces" the shared entry wins on
+# every screen, so a picture of its own ends the shared one. Screens are
 # numbered from 0 in AppKit's NSScreen.screens order: desktoppr indexes that
 # array, and AeroSpace's %{monitor-appkit-nsscreen-screens-id} is the same
 # order counted from 1, which is where the names come from. The link is the
@@ -50,6 +61,10 @@ THEME_BG_USER_DIR="${DOTFILES_BACKGROUNDS_DIR:-$HOME/.config/dotfiles/background
 # whose presence means it is switched on.
 THEME_BG_DAILY_DIR="$THEME_BG_STATE_DIR/daily"
 THEME_BG_DAILY_PLIST="${DOTFILES_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}/com.dotfiles.daily-background.plist"
+# macOS's wallpaper store, which WallpaperAgent reads when it starts, and
+# the copy of it kept from before the last write.
+THEME_BG_STORE="$HOME/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
+THEME_BG_STORE_BACKUP="$THEME_BG_STATE_DIR/wallpaper-store.backup.plist"
 
 # theme_background_generate <colors.toml> <out.png> [vars-file]
 # Four palette corners (background, an accent tint, the darker step and
@@ -262,14 +277,115 @@ theme_background_shown() {
     return 0
 }
 
+# theme_background_all_spaces_on — a picture for every screen goes into
+# the store's entry for every Space (the toggle background-all-spaces)
+theme_background_all_spaces_on() {
+    [[ ! -f "$DOTFILES_DIR/bin/dotfiles-toggle" ]] \
+        || bash "$DOTFILES_DIR/bin/dotfiles-toggle" --enabled background-all-spaces
+}
+
+# _theme_bg_file_url <path> — its file:// URL, percent-encoded byte by byte
+# as NSURL reads it. Byte by byte under LC_ALL=C, masked to 0-255 because
+# bash 3.2 gives a byte over 127 as a negative number.
+_theme_bg_file_url() {
+    local path="$1" out="" c i=0 LC_ALL=C
+    while [[ $i -lt ${#path} ]]; do
+        c="${path:$i:1}"
+        case "$c" in
+            [A-Za-z0-9/._~-]) out="$out$c" ;;
+            *) out="$out$(printf '%%%02X' "$(($(printf '%d' "'$c") & 255))")" ;;
+        esac
+        i=$((i + 1))
+    done
+    printf 'file://%s' "$out"
+}
+
+# _theme_bg_plist <xml body> — a whole XML property list around the body
+_theme_bg_plist() {
+    printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0">%s</plist>' "$1"
+}
+
+# _theme_bg_store_entry <image> — the store's desktop entry for a picture,
+# in the shape System Settings writes: an image choice whose configuration
+# is a binary property list naming the file, "Fill Screen" placement
+# (Crop), and the time it was set.
+_theme_bg_store_entry() {
+    local url config options now
+    url="$(_theme_bg_file_url "$1")"
+    config=$(_theme_bg_plist "<dict><key>type</key><string>imageFile</string><key>url</key><dict><key>relative</key><string>$url</string></dict></dict>" \
+        | plutil -convert binary1 -o - - | base64) || return 1
+    options=$(_theme_bg_plist '<dict><key>values</key><dict><key>placement</key><dict><key>picker</key><dict><key>_0</key><dict><key>id</key><string>Crop</string></dict></dict></dict></dict></dict>' \
+        | plutil -convert binary1 -o - - | base64) || return 1
+    now=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+    # shellcheck disable=SC2016  # $null is the store's own word, not a variable
+    _theme_bg_plist "$(printf '<dict><key>Content</key><dict><key>Choices</key><array><dict><key>Configuration</key><data>%s</data><key>Files</key><array/><key>Provider</key><string>com.apple.wallpaper.choice.image</string></dict></array><key>EncodedOptionValues</key><data>%s</data><key>Shuffle</key><string>$null</string></dict><key>LastSet</key><date>%s</date><key>LastUse</key><date>%s</date></dict>' "$config" "$options" "$now" "$now")"
+}
+
+# theme_background_share <image> — the picture on every Space of every
+# screen at once, plugged in or not, and on Spaces made later. There is no
+# public call for this: the picture is written into macOS's wallpaper
+# store as its one entry for every Space and screen, the shape System
+# Settings' "Show on all Spaces" leaves, every per-Space and per-screen
+# entry is cleared as that switch clears them, and WallpaperAgent is
+# restarted so it reads the store. Afterwards every screen must show the
+# picture (compared as files, since macOS may spell a name differently);
+# when one does not, or the store is not in the shape this was written
+# for, the store is put back as it was and 1 is returned.
+theme_background_share() {
+    local img="$1" store="$THEME_BG_STORE" tmp entry shown picture ok tries=0
+    command -v plutil >/dev/null 2>&1 || return 1
+    [[ -f "$store" && -f "$img" ]] || return 1
+    [[ "$(plutil -type AllSpacesAndDisplays "$store" 2>/dev/null)" == "dictionary" \
+        && "$(plutil -type SystemDefault "$store" 2>/dev/null)" == "dictionary" ]] || return 1
+    entry="$(_theme_bg_store_entry "$img")" || return 1
+    # Beside the store, so the swap below is a rename WallpaperAgent cannot
+    # catch half done.
+    tmp="$(dirname "$store")/.dotfiles-Index.plist.$$"
+    if ! { cp "$store" "$tmp" \
+        && plutil -replace AllSpacesAndDisplays.Type -string individual "$tmp" \
+        && plutil -replace AllSpacesAndDisplays.Desktop -xml "$entry" "$tmp" \
+        && plutil -replace SystemDefault.Desktop -xml "$entry" "$tmp" \
+        && plutil -replace Displays -dictionary "$tmp" \
+        && plutil -replace Spaces -dictionary "$tmp" \
+        && plutil -lint -s "$tmp"; } >/dev/null 2>&1; then
+        rm -f "$tmp"
+        return 1
+    fi
+    mkdir -p "$(dirname "$THEME_BG_STORE_BACKUP")"
+    cp "$store" "$THEME_BG_STORE_BACKUP"
+    mv -f "$tmp" "$store"
+    killall WallpaperAgent >/dev/null 2>&1 || true
+    while [[ $tries -lt 20 ]]; do
+        sleep 0.25
+        tries=$((tries + 1))
+        shown="$(theme_background_shown)"
+        [[ -n "$shown" ]] || continue
+        ok=true
+        while IFS= read -r picture; do
+            [[ "$picture" -ef "$img" ]] || ok=false
+        done <<EOF_SHOWN
+$shown
+EOF_SHOWN
+        [[ "$ok" == true ]] && return 0
+    done
+    cp "$THEME_BG_STORE_BACKUP" "$store"
+    killall WallpaperAgent >/dev/null 2>&1 || true
+    return 1
+}
+
 # theme_background_apply <image> [screen index] — put it on every desktop,
-# or on one screen (best effort). Returns 2 on the System Events timeout
+# or on one screen (best effort). Every screen goes through the store's
+# entry for every Space first, then the calls that reach only the Space in
+# front when that cannot be done. Returns 2 on the System Events timeout
 # and 3 when one screen is asked for and neither desktoppr nor AppKit set
 # it: System Events numbers its desktops its own way, so that fallback
 # could land on the wrong screen.
 theme_background_apply() {
     local img="$1" screen="${2:-}" esc pid i=0
     theme_background_enabled || return 0
+    if [[ -z "$screen" ]] && theme_background_all_spaces_on && theme_background_share "$img"; then
+        return 0
+    fi
     if command -v desktoppr >/dev/null 2>&1; then
         if [[ -n "$screen" ]]; then
             desktoppr "$screen" "$img" >/dev/null 2>&1 && return 0
