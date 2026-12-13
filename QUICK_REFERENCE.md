@@ -56,7 +56,7 @@ dotfiles dir          # Print dotfiles directory path
 ## ⌨️ Essential Keybindings
 
 ### Aerospace (Window Manager)
-**Note**: Uses `Ctrl+Shift` for international keyboards (DHH-inspired)
+**Note**: Uses `Ctrl+Shift` for international keyboards (DHH-inspired). These keys work only while AeroSpace runs; with it off (`dotfiles aerospace status`) they do nothing, and `dotfiles aerospace on` brings them back.
 
 | Key | Action |
 |-----|--------|
@@ -423,8 +423,8 @@ source ~/.zshrc
 # Zellij — kill + relaunch session (no live-reload yet)
 zellij kill-all-sessions && zellij
 
-# Aerospace
-aerospace reload
+# Aerospace (while it runs; dotfiles aerospace status)
+aerospace reload-config
 
 # Neovim
 :source ~/.config/nvim/init.lua

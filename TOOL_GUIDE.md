@@ -440,7 +440,7 @@ zc                # Close tab
 | `Ctrl+Shift+Space` | Dotfiles menu in a Ghostty window |
 | `Ctrl+Shift+;` | Service mode (reload, float, join, volume, cheatsheet) |
 
-**Tips**: Config at `.config/aerospace/aerospace.toml`. Mouse follows focus is enabled. Starts at login. `ws` lists what is open on which workspace, `ws-ids` adds bundle ids for new `aerospace.toml` rules.
+**Tips**: Config at `.config/aerospace/aerospace.toml`. Mouse follows focus is enabled. Opens at login through the `com.dotfiles.aerospace` agent while it is switched on (`dotfiles aerospace on|off|status`). `ws` lists what is open on which workspace, `ws-ids` adds bundle ids for new `aerospace.toml` rules.
 
 ### Borders (Window Borders)
 **What**: Visual window focus indicator — draws colored borders around the active window.

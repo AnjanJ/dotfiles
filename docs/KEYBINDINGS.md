@@ -4,6 +4,8 @@ All the muscle memory in one place. For a printable cheat sheet, see [QUICK_REFE
 
 ## Aerospace (window management)
 
+These keys exist only while AeroSpace runs. On a machine where it is switched off or not installed (`dotfiles aerospace status`), none of them do anything, `Ctrl+Shift+Space` for the menu included: run `dotfiles menu` in a terminal and open apps from the Dock or Spotlight, or bring the keys back with `dotfiles aerospace on`.
+
 Uses `Ctrl+Shift` for international keyboard compatibility (DHH-inspired). Each app lands on its home workspace via `[[on-window-detected]]` rules, so a launcher only launches. Workspaces 3 and 9 are free; 10-12 are overflow reached by cycling.
 
 The tables below are generated from `.config/aerospace/aerospace.toml` by `dotfiles keys --update` (CI fails if they drift). `dotfiles keys` shows the same list in fzf, and `Ctrl+Shift+;` then `K` opens it in a Ghostty window. The command's flags: `--update` rewrites the generated block here, `--check` exits 1 when it is stale (CI), `--lint` exits 1 on a chord bound twice in a mode, a binding without a description or a script the repo does not ship, `--markdown` and `--tsv` print the tables instead of the fzf list, and `--config <aerospace.toml>` / `--doc <KEYBINDINGS.md>` point at other files.

@@ -65,6 +65,8 @@ Around the whole run: a lock in `~/.local/state/dotfiles/update.lock` refuses a 
 
 **Restart markers.** `dotfiles restart <aerospace|sketchybar|borders>` restarts a component now. `dotfiles restart --later <component>` drops `~/.local/state/dotfiles/restart-<component>-required` for `dotfiles update` and `dotfiles sync` to consume at their end; a migration that edits a live config should do this rather than restart mid-run. `dotfiles restart --list` prints what is pending, exiting 0 when a marker exists and 1 when none does, and `dotfiles health` warns about it. Rolling back a bad upgrade: `tmutil listlocalsnapshots /` shows the snapshot the update took; mount it with `tmutil mount` or browse it in Time Machine.
 
+**AeroSpace on, off or not installed.** Each machine chooses. `dotfiles aerospace status` says which state it is in. `dotfiles aerospace off` turns the `aerospace` flag off and quits AeroSpace, first with `aerospace enable off`, which brings the windows parked on hidden workspaces back on screen (a release build of AeroSpace does that itself only when quit from its menu-bar icon, so a `pkill` would strand them in a corner), then JankyBorders; `dotfiles aerospace on` opens it again and skips the boot session that once. `dotfiles aerospace uninstall` adds `brew uninstall --cask aerospace` and an exclusion in `~/.dotfiles-packages`; `dotfiles aerospace install` undoes both. `install.sh --no-aerospace` (or `DOTFILES_AEROSPACE=off`, `"aerospace": false`, the `--interactive` question, or groups without `window-mgmt`) leaves it out from the start. Login start is per machine too: `aerospace.toml` says `start-at-login = false`, and the `com.dotfiles.aerospace` LaunchAgent, written on every machine by `install.sh` and a migration, opens AeroSpace at login only while the flag is on. Following the flag: the boot session and JankyBorders (both started by AeroSpace), sketchybar's workspace list, Ghostty's title bar (`.config/ghostty/window.generated`, rewritten by every theme render), the health check, and `dotfiles keys` and the menu, which say when the bindings do nothing. The config stays linked in every state.
+
 **Your Brewfile stays organized.** The Brewfile is organized into `@group` sections (core, editors, work, databases, etc.) and `dotfiles update` never overwrites it; it only removes the line of a package Homebrew dropped once you answer keep (the package moves to `homebrew-tap/`) or remove. A package the Brewfile lists and the machine lacks is installed by the update itself (see step 3 above); a machine that chose its groups at install time (`~/.dotfiles-packages`) is given only those groups, minus any package excluded there (`dotfiles aerospace uninstall` adds such an exclusion for AeroSpace, `dotfiles aerospace install` takes it back), and `dotfiles toggle auto-install off` switches the step off on one machine. The snapshot step shows you what's new or missing compared to your system, counting what `homebrew-tap/` holds as listed. When the snapshot commits a Brewfile change it also rebuilds `docs/PACKAGE_CATALOG.md` with `scripts/catalog/build-catalog.py --fetch`, which looks up descriptions for new packages; after editing the Brewfile by hand, run that yourself, because CI fails when the catalog lags.
 
 ## Brewfile recovery
@@ -260,10 +262,10 @@ nvim  # Will reinstall everything
 ### Aerospace not starting
 
 ```bash
-# Reload configuration
-aerospace reload
-
-# Or restart
-killall Aerospace
-open -a Aerospace
+dotfiles aerospace status                        # on, off or not installed, and whether it runs and opens at login
+dotfiles aerospace on                            # switch it on and open it
+cat ~/.local/state/dotfiles/aerospace-login.log  # what the login agent did at the last logins
+aerospace reload-config                          # re-read the config, once it runs
 ```
+
+To restart it, quit it from its menu-bar icon (Quit AeroSpace) and run `dotfiles aerospace on`. Do not `killall` it: windows on the workspaces out of view would stay parked in a screen corner.

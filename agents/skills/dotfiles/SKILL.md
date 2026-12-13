@@ -25,7 +25,7 @@ This machine is configured by the dotfiles repo at `~/code/dotfiles` (fall back 
 **If you are about to edit a config file in `~/.config/` or `~/.zshrc*`, read the matching guide first:**
 
 - [`theming.md`](theming.md) — how colours flow from `colors.toml` to every app; what never to edit
-- [`aerospace.md`](aerospace.md) — window manager bindings, workspaces, app rules, the generated cheatsheet
+- [`aerospace.md`](aerospace.md) — window manager bindings, workspaces, app rules, the generated cheatsheet, and switching it off or leaving it out per machine
 - [`commands.md`](commands.md) — the `dotfiles` CLI, toggles, hooks, migrations, health
 
 ## Critical rules

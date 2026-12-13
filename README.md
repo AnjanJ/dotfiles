@@ -35,7 +35,7 @@
 
 | Area | Choices |
 |------|---------|
-| **Window manager** | Aerospace — i3-style tiling, keyboard-first |
+| **Window manager** | Aerospace — i3-style tiling, keyboard-first; optional per machine (`install.sh --no-aerospace`, `dotfiles aerospace off`) |
 | **Terminal** | Ghostty (GPU-accelerated), Zellij multiplexer with Rails/Phoenix layouts |
 | **Editors** | Neovim (AstroNvim) + Zed, both with full LSP, format-on-save everywhere |
 | **Shell** | zsh (modular configs) + Starship prompt + fzf-tab, autosuggestions, syntax highlighting |
