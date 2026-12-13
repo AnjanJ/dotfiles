@@ -96,7 +96,14 @@ usage() {
     echo "Usage: dotfiles theme bg daily [--force] [--source <$(printf '%s' "$SOURCES" | tr ' ' '|')>] [--skip|--install|--remove|--status]" >&2
 }
 
-note() { echo "daily background: $*"; }
+# note — one line of output. Away from a terminal, which is where the job
+# writes its log, each line starts with the date and time: the log is the
+# only record of when a run happened and what each screen showed then.
+note() {
+    local stamp=""
+    [[ -t 1 ]] || stamp="$(date '+%F %T') "
+    echo "${stamp}daily background: $*"
+}
 
 # ── Fetching ──────────────────────────────────
 

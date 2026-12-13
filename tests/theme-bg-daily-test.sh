@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from NOIRLab's Image of the Week takes every other day (never the same twice, only its 4K desktop crop taken and only from NOIRLab's own file host, a picture without one remembered and skipped, each source standing in when the other fails, never contacted with `daily-space` off); `--skip` puts up a fresh picture (the next space picture not shown yet, else Bing's), then deletes and remembers the one it replaced, which not even `--force` brings back, and changes nothing when there is nothing fresh or the desktop shows your own picture; no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date and leaves a screen given another picture alone; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
+# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from NOIRLab's Image of the Week takes every other day (never the same twice, only its 4K desktop crop taken and only from NOIRLab's own file host, a picture without one remembered and skipped, each source standing in when the other fails, never contacted with `daily-space` off); `--skip` puts up a fresh picture (the next space picture not shown yet, else Bing's), then deletes and remembers the one it replaced, which not even `--force` brings back, and changes nothing when there is nothing fresh or the desktop shows your own picture; no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date and leaves a screen given another picture alone; in the job's log, away from a terminal, each line starts with the date and time; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
 
 # ============================================
 # DAILY BACKGROUND TEST SUITE
@@ -171,6 +171,15 @@ assert_file_contains "$CURL_LOG" "^dotfiles-daily-background https://www.bing.co
 assert_eq "$(requests)" "2" "two requests, no more"
 assert_contains "$out" "Life along the water (A beach (© Someone/Agency))" "the output gives the title and the credit"
 assert_file_not_exists "$DAILY/.incoming-bing" "no half-downloaded file is left"
+
+# The job's log is its output away from a terminal, and the only record of
+# when each run happened.
+STAMP='[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\} [0-9]\{2\}:[0-9]\{2\}:[0-9]\{2\} daily background: '
+assert_matches "$out" "^${STAMP}2026-12-06 → Life along the water" "away from a terminal, as in the job's log, a line starts with the date and time"
+assert_not_matches "$out" "^daily background:" "and no line goes without them"
+set +e; tty_out=$(DOTFILES_DAILY_TODAY=2026-12-06 script -q /dev/null /bin/bash "$T" < /dev/null 2>&1); set -e
+assert_contains "$tty_out" "daily background: today's picture is already in" "in a terminal the run still reports"
+assert_not_matches "$tty_out" "$STAMP" "but leaves the time out"
 
 section "through the dotfiles router"
 
