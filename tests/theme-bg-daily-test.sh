@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from NOIRLab's Image of the Week takes every other day (never the same twice, only its 4K desktop crop taken and only from NOIRLab's own file host, a picture without one remembered and skipped, each source standing in when the other fails, never contacted with `daily-space` off); `--skip` puts up a fresh picture (the next space picture not shown yet, else Bing's), then deletes and remembers the one it replaced, which not even `--force` brings back, and changes nothing when there is nothing fresh or the desktop shows your own picture; no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date, says which and exits 1 when one cannot be set, and leaves a screen given another picture alone; in the job's log, away from a terminal, each line starts with the date and time; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
+# doc: Daily background — `dotfiles theme bg daily` under `/bin/bash` 3.2 against a fake `curl`, `launchctl` and setter: Bing's picture of the day is fetched once per day, measured, and set; a space picture from NOIRLab's Image of the Week takes every other day (never the same twice, only its 4K desktop crop taken and only from NOIRLab's own file host, a picture without one remembered and skipped, each source standing in when the other fails, never contacted with `daily-space` off); `--skip` puts up a fresh picture (the next space picture not shown yet, else Bing's), then deletes and remembers the one it replaced, which not even `--force` brings back, and changes nothing when there is nothing fresh or the desktop shows your own picture; no other site is ever contacted; only 3840 x 2160 or larger is accepted (a smaller picture, a tall one and a file that is not an image are deleted and the desktop left alone); an unchanged picture waits for the next run; a reply in an unexpected shape is not followed; nothing is fetched with the background toggle off; the newest 30 are kept; a later run brings a screen still on an older picture of the day or macOS's default up to date (with one write for every Space through macOS's wallpaper store, or that screen alone through the public call when another screen shows a picture of your own or there is no store), says which and exits 1 when one cannot be set, and leaves a screen given another picture alone; a new day's picture goes on every Space in one write; in the job's log, away from a terminal, each line starts with the date and time; `--install`, `--remove` and `--status` manage the LaunchAgent; the background job never asks System Events
 
 # ============================================
 # DAILY BACKGROUND TEST SUITE
@@ -365,9 +365,10 @@ assert_file_not_contains "$CURL_ALL" "noirlab" "with daily-space off NOIRLab was
 
 section "screens the first run missed"
 
-# macOS sets a picture on the Space a screen has in front at that moment, so
-# a later run finds screens still on an older picture and brings them up to
-# date. 2026-12-13 gets a picture first.
+# A later run finds screens still on an older picture and brings them up to
+# date. Without macOS's wallpaper store, as until the end of this section,
+# each missed screen is set alone through the public call, which reaches
+# the Space it has in front. 2026-12-13 gets a picture first.
 bing_json "/th?id=OHR.CatchUp_EN-US0000000030"
 run_on 2026-12-13
 TODAYS="$DAILY/2026-12-13-bing.jpg"
@@ -409,6 +410,54 @@ bash "$MOCK/bin/dotfiles-toggle" background on >/dev/null
 : > "$SHOWN"
 run_on 2026-12-13
 assert_eq "$rc|$(cat "$SETTER_LOG")" "0|" "when what the screens show cannot be read, nothing is set and the run still exits 0"
+
+# With the store there, a picture goes on every Space at once (tests/theme-bg
+# covers the write itself). killall stands in for WallpaperAgent restarting:
+# it shows the store's shared picture on both screens.
+STORE="$HOME/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
+make_store() {
+    mkdir -p "$(dirname "$STORE")"
+    cat > "$STORE" <<'F'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>AllSpacesAndDisplays</key><dict><key>Type</key><string>idle</string></dict>
+<key>SystemDefault</key><dict><key>Type</key><string>individual</string></dict>
+<key>Displays</key><dict/>
+<key>Spaces</key><dict><key>SPACE-2</key><dict/></dict>
+</dict></plist>
+F
+    plutil -convert binary1 "$STORE"
+}
+cat > "$STUB/killall" <<F
+#!/bin/bash
+echo "killall \$*" >> "$SETTER_LOG"
+[[ "\$(plutil -extract AllSpacesAndDisplays.Type raw "$STORE")" == "individual" ]] || exit 0
+url=\$(plutil -extract AllSpacesAndDisplays.Desktop.Content.Choices.0.Configuration raw "$STORE" | base64 -D | plutil -extract url.relative raw -)
+printf '%s\n%s\n' "\${url#file://}" "\${url#file://}" > "$SHOWN"
+F
+chmod +x "$STUB/killall"
+store_url() { plutil -extract AllSpacesAndDisplays.Desktop.Content.Choices.0.Configuration raw "$STORE" | base64 -D | plutil -extract url.relative raw -; }
+
+make_store
+shows "$TODAYS" "$DAILY/2026-12-10-bing.jpg"
+run_on 2026-12-13
+assert_eq "$rc|$(cat "$SETTER_LOG")" "0|killall WallpaperAgent" "with the store there, a missed screen is brought up to date by one write for every Space, not by the public call to that screen alone"
+assert_contains "$out" "screen 1 was still on 2026-12-10-bing.jpg: brought up to date, with every Space" "and the output says so"
+assert_eq "$(store_url)" "file://$TODAYS" "the store's picture for every Space is today's"
+
+make_store
+shows "$HOME/Pictures/my own.jpg" "$DAILY/2026-12-10-bing.jpg"
+run_on 2026-12-13
+assert_eq "$(cat "$SETTER_LOG")" "desktoppr 1 $TODAYS" "with a screen on a picture of your own, only the missed screen is set, since a picture for every Space would cover yours"
+assert_eq "$(plutil -extract AllSpacesAndDisplays.Type raw "$STORE")" "idle" "and the store is left alone"
+
+make_store
+bing_json "/th?id=OHR.EverySpace_EN-US0000000031"
+run_on 2026-12-14
+assert_eq "$rc|$(cat "$SETTER_LOG")" "0|killall WallpaperAgent" "a new day's picture goes on every Space in one write"
+assert_eq "$(store_url)" "file://$DAILY/2026-12-14-bing.jpg" "the store names it"
+rm -rf "$HOME/Library/Application Support/com.apple.wallpaper"
 
 section "a space picture every other day"
 

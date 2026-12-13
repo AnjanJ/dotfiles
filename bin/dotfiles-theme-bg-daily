@@ -40,14 +40,17 @@
 # starfield, because the uploader had tagged it "space" too. No rule on
 # size, rating or category can see what a picture shows.
 #
-# One picture per day. A run that finds today's already in contacts nobody.
-# It does look at what each screen shows, because macOS sets a picture only
-# on the Space a screen has in front at that moment: a second desktop Space,
-# or the desktop beside a fullscreen app, is missed (seen: a run at night
-# reached one screen of two). A screen still on an older picture of the day,
-# or on macOS's default, is brought up to date; a screen you gave another
-# picture is left alone, and so is everything once you choose another
-# picture yourself. Bing's day turns over on its own clock, so a
+# One picture per day, put on every Space of every screen at once: desktops
+# not in front, fullscreen apps' Spaces, a screen unplugged during the run
+# and Spaces made later get it too (macOS's public call reaches only the
+# Space each screen has in front; see scripts/theme-background.sh). A run
+# that finds today's already in contacts nobody. It does look at what each
+# screen shows, since a picture set later through the public call, by
+# another app or with background-all-spaces off, splits the shared one. A
+# screen still on an older picture of the day, or on macOS's default, is
+# brought up to date, every Space with it unless a screen shows a picture
+# of your own; that screen is left alone, and so is everything once you
+# choose another picture yourself. Bing's day turns over on its own clock, so a
 # run early in your day can find yesterday's picture still up: that is
 # "nothing new yet", the desktop stays, and the next run tries again.
 #
@@ -311,31 +314,56 @@ todays_order() {
     fi
 }
 
-# catch_up <today's picture> — put it on the screens the first run missed.
-# Only screens showing an older picture of the day or macOS's default (what
-# a Space that was never set shows) count as missed. Returns 1 when a missed
-# screen could not be set, having said which: a silent failure reads in the
-# log exactly like a screen that was already up to date.
+# catch_up <today's picture> — put it on the screens that are not showing
+# it. Only screens showing an older picture of the day or macOS's default
+# (what a Space that was never set shows) count as missed. Today's picture
+# went on every Space at once, so a missed screen means a picture was set
+# since through macOS's public call, which reaches only the Space in front
+# and splits the shared picture per Space again, or that the shared write
+# was refused. With no screen on a picture of your own, one more shared
+# write brings back every Space; a screen on yours would be covered by it,
+# so then each missed screen is set alone. Returns 1 when a missed screen
+# could not be set, having said which: a silent failure reads in the log
+# exactly like a screen that was already up to date.
 MACOS_DEFAULT_PICTURE="/System/Library/CoreServices/DefaultDesktop.heic"
 catch_up() {
-    local today="$1" shown index=0 picture failed=0
+    local today="$1" shown index=0 picture failed=0 yours=false i
+    local missed=() missed_on=()
     [[ "$(theme_background_current)" == "$today" ]] || return 0
     shown="$(theme_background_shown)"
     [[ -n "$shown" ]] || return 0
     while IFS= read -r picture; do
-        if [[ "$picture" != "$today" ]] \
-            && { theme_background_is_daily "$picture" || [[ "$picture" == "$MACOS_DEFAULT_PICTURE" ]]; }; then
-            if theme_background_apply "$today" "$index"; then
-                note "screen $index was still on ${picture##*/}: brought up to date"
+        if [[ "$picture" != "$today" ]]; then
+            if theme_background_is_daily "$picture" || [[ "$picture" == "$MACOS_DEFAULT_PICTURE" ]]; then
+                missed+=("$index")
+                missed_on+=("${picture##*/}")
             else
-                note "screen $index is still on ${picture##*/}: today's picture could not be set on it" >&2
-                failed=1
+                yours=true
             fi
         fi
         index=$((index + 1))
     done <<EOF_SHOWN
 $shown
 EOF_SHOWN
+    [[ ${#missed[@]} -gt 0 ]] || return 0
+    if [[ "$yours" == false ]] && theme_background_all_spaces_on && theme_background_share "$today"; then
+        i=0
+        while [[ $i -lt ${#missed[@]} ]]; do
+            note "screen ${missed[$i]} was still on ${missed_on[$i]}: brought up to date, with every Space"
+            i=$((i + 1))
+        done
+        return 0
+    fi
+    i=0
+    while [[ $i -lt ${#missed[@]} ]]; do
+        if theme_background_apply "$today" "${missed[$i]}"; then
+            note "screen ${missed[$i]} was still on ${missed_on[$i]}: brought up to date"
+        else
+            note "screen ${missed[$i]} is still on ${missed_on[$i]}: today's picture could not be set on it" >&2
+            failed=1
+        fi
+        i=$((i + 1))
+    done
     return "$failed"
 }
 
