@@ -213,6 +213,7 @@ cdd ~/exact/path  # builtin cd, bypassing any alias
 **Usage**:
 ```bash
 Ctrl+R          # Search shell history — atuin, not fzf (its DB-backed search is bound last and wins)
+↑               # Previous command, zsh's own (atuin's bind_up_arrow is off, so it never opens its search)
 Ctrl+T          # Find files in current directory
 Alt+C           # cd into subdirectory
 Tab             # Any completion menu opens as an fzf picker (fzf-tab)

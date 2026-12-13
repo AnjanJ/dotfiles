@@ -176,6 +176,7 @@ Your shell replaces standard commands with modern alternatives:
 | `lg` | `lazygit` | Full Git TUI |
 | `tree` | `eza --tree` | Tree view with icons |
 | `Ctrl+R` | atuin | History search backed by atuin's database (fzf keeps `Ctrl+T` files and `Alt+C` cd) |
+| `↑` | zsh | The previous command, one press at a time; atuin is kept off this key (its search is `Ctrl+R`) |
 | `Tab` | fzf-tab | Every completion menu is an fzf picker |
 
 **Original commands**: `cdd`, `lss`, `catt`, `grepp`, `findd`

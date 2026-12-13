@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doc: Shell helpers — the zsh functions in `.zshrc-terminal-enhancements` run under zsh: `gwa`/`gwr` worktrees against a temp repo with a mise stub, `compress`/`decompress` round trip, `fip`/`dip`/`lip` against ssh/pkill/pgrep stubs, usage errors, and `cat` on a single `.csv` or `.tsv` at a terminal (under `script`) printing the `csvlens` hint first while piped output, other files and a missing `csvlens` get none
+# doc: Shell helpers — the zsh functions in `.zshrc-terminal-enhancements` run under zsh: `gwa`/`gwr` worktrees against a temp repo with a mise stub, `compress`/`decompress` round trip, `fip`/`dip`/`lip` against ssh/pkill/pgrep stubs, usage errors, and `cat` on a single `.csv` or `.tsv` at a terminal (under `script`) printing the `csvlens` hint first while piped output, other files and a missing `csvlens` get none; section 11's atuin block, against a fake `atuin`, leaves the up arrow (both cursor-key modes) on zsh's previous command and gives Ctrl+R to atuin's search
 # ============================================
 # SHELL SUITE — the zsh helper functions
 # ============================================
@@ -122,3 +122,28 @@ printf '#!/bin/bash\nexit 0\n' > "$CATSTUB/csvlens"
 chmod +x "$CATSTUB/csvlens"
 out=$(cd "$D" && PATH="$CATSTUB:/usr/bin:/bin" zsh -c "alias cat='bat --style=auto'; source '$CATFN'; cat notes.md" 2>&1)
 assert_eq "$out" "bat --style=auto notes.md" "a shell that still has the old cat alias takes the function without an error"
+
+section "the up arrow recalls the last command; Ctrl+R is atuin's"
+# Section 11's atuin block against a fake atuin that, like the real one,
+# prints a Ctrl+R binding and binds the up arrow to its search screen unless
+# its bind_up_arrow setting (ATUIN_BIND_UP_ARROW) says false.
+ATUINFN="$TEST_TMP/atuin.zsh"
+awk '/^if command -v atuin/{p=1} p{print} p && /^fi$/{exit}' "$ROOT/.zshrc-terminal-enhancements" > "$ATUINFN"
+[[ -s "$ATUINFN" ]] || fail "the atuin block extracted from .zshrc-terminal-enhancements"
+ATUINSTUB="$TEST_TMP/atuinstub"
+mkdir -p "$ATUINSTUB"
+cat > "$ATUINSTUB/atuin" <<'F'
+#!/bin/bash
+[[ "$1 $2" == "init zsh" ]] || exit 1
+echo "bindkey '^R' atuin-search"
+if [[ "${ATUIN_BIND_UP_ARROW:-true}" != false ]]; then
+    echo "bindkey '^[[A' atuin-up-search"
+    echo "bindkey '^[OA' atuin-up-search"
+fi
+F
+chmod +x "$ATUINSTUB/atuin"
+out=$(PATH="$ATUINSTUB:/usr/bin:/bin" zsh -c "source '$ATUINFN'; bindkey '^[[A'; bindkey '^[OA'; bindkey '^R'" 2>&1)
+assert_contains "$out" '"^[[A" up-line-or-history' "the up arrow stays zsh's previous command"
+assert_contains "$out" '"^[OA" up-line-or-history' "in the terminal's other cursor-key mode too"
+assert_not_contains "$out" "atuin-up-search" "atuin's search screen is not on the up arrow"
+assert_contains "$out" '"^R" atuin-search' "Ctrl+R opens atuin's search"

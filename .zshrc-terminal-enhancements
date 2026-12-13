@@ -227,8 +227,16 @@ if [[ -f /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; the
     ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 fi
 
+# atuin keeps the history database and owns Ctrl+R. The up arrow stays
+# zsh's own previous command: by default atuin binds it to its full search
+# screen, so one press filled the terminal with history instead of
+# recalling the last command (Warp's own input editor took the key first,
+# which is why it only worked there). bind_up_arrow is atuin's setting for
+# that; it goes in through the environment, and inside $(...), because
+# the bindings are printed by `atuin init` and a prefix on eval would
+# arrive after it ran.
 if command -v atuin > /dev/null; then
-    eval "$(atuin init zsh)"
+    eval "$(ATUIN_BIND_UP_ARROW=false atuin init zsh)"
 fi
 
 # ============================================
