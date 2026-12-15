@@ -35,7 +35,8 @@ Homes: 1 terminals, 2 Firefox, 3 other browsers, 4 editors, 5 dev tools and AI (
 | Keys | Action |
 |---|---|
 | Alt+Shift+H / L / M | Focus previous / next / next screen |
-| Ctrl+Shift+Cmd+H / L | Send the window to the left / right screen |
+| Ctrl+Shift+Cmd+K / J | Send the window to the screen above / below |
+| Ctrl+Shift+Cmd+H / L | Send the window to the screen left / right (when screens sit side by side) |
 
 ## Apps
 

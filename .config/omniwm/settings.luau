@@ -1198,11 +1198,11 @@ local settings: OmniWMSettings = {
             id = "moveWindowToMonitor.right",
         },
         {
-            binding = "Unassigned",
+            binding = "Control+Shift+Command+K",
             id = "moveWindowToMonitor.up",
         },
         {
-            binding = "Unassigned",
+            binding = "Control+Shift+Command+J",
             id = "moveWindowToMonitor.down",
         },
         {
