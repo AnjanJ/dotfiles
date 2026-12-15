@@ -1449,8 +1449,26 @@ local settings: OmniWMSettings = {
         widthPercent = 50,
     },
     routing = {
-        arrangements = {},
-        mode = "macOS",
+        arrangements = {
+            {
+                id = "31FA4800-08E7-437A-B45A-267863BDDA42",
+                monitors = {
+                    {
+                        gridColumn = 0,
+                        gridRow = 0,
+                        monitorDisplayUUID = "CE80948F-7A5F-4720-A74A-F4CB86B2ED8A",
+                        monitorName = "BenQ GW3290QT",
+                    },
+                    {
+                        gridColumn = 0,
+                        gridRow = 1,
+                        monitorDisplayUUID = "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+                        monitorName = "Built-in Retina Display",
+                    },
+                },
+            },
+        },
+        mode = "custom",
     },
     scratchpads = {
         labels = {},
