@@ -86,3 +86,14 @@ key("Control+Shift+N", cycle("com.google.Chrome", 1), { reads = { "windows" } })
 key("Control+Shift+B", cycle("com.google.Chrome", -1), { reads = { "windows" } })
 key("Option+Shift+N", cycle("org.mozilla.firefox", 1), { reads = { "windows" } })
 key("Option+Shift+B", cycle("org.mozilla.firefox", -1), { reads = { "windows" } })
+
+-- ── App session at login ─────────────────────────────────────
+-- AeroSpace opened the session from after-startup-command; OmniWM has no
+-- startup event, and this file runs again on every config reload, so
+-- login-session.sh opens it only once per login. Ctrl+Shift+R still runs
+-- the session by hand. omniwm.launch is refused while this file loads,
+-- so a one-shot timer runs it just after. Backgrounded: the session
+-- takes ~15 seconds.
+omniwm.timer({ afterSeconds = 1 }, function()
+    omniwm.launch({ "/bin/sh", "-c", "\"$HOME/.config/omniwm/login-session.sh\" </dev/null >/dev/null 2>&1 &" })
+end)

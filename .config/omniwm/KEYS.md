@@ -38,7 +38,7 @@ Homes: 1 terminal, 2 Firefox, 3 other browsers, 4 editors, 5 dev tools and AI, 6
 
 ## Apps
 
-Ctrl+Shift+ W Warp (1), X Firefox (2), C Chrome (3), Z Zed (4), V VS Code (4), A Claude (5), T ChatGPT (5), O Obsidian (6), S Slack (7), M Proton Mail (7), P 1Password (8; its unlock and Quick Access pop-ups float where you are), E Ente Auth (8), Return Finder, Space dotfiles menu, R restore the session.
+Ctrl+Shift+ W Warp (1), X Firefox (2), C Chrome (3), Z Zed (4), V VS Code (4), A Claude (5), T ChatGPT (5), O Obsidian (6), S Slack (7), M Proton Mail (7), P 1Password (8; its unlock and Quick Access pop-ups float where you are), E Ente Auth (8), Return Finder, Space dotfiles menu, R restore the session (it also opens once at login).
 
 ## OmniWM
 
