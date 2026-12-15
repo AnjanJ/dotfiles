@@ -80,18 +80,3 @@ key("Control+Shift+N", cycle("com.google.Chrome", 1), { reads = { "windows" } })
 key("Control+Shift+B", cycle("com.google.Chrome", -1), { reads = { "windows" } })
 key("Option+Shift+N", cycle("org.mozilla.firefox", 1), { reads = { "windows" } })
 key("Option+Shift+B", cycle("org.mozilla.firefox", -1), { reads = { "windows" } })
-
--- ── SketchyBar's workspace list ──────────────────────────────
--- Repaint on anything that changes which workspaces are active, on screen
--- or holding windows. The script adds the bar item itself (trial only).
-local paintBar = { "/bin/sh", "-c", "\"$HOME/.config/omniwm/sketchybar-workspaces.sh\"" }
-local function repaint()
-    omniwm.launch(paintBar)
-end
-omniwm.on("workspace.active", repaint)
-omniwm.on("window.open", repaint)
-omniwm.on("window.close", repaint)
-omniwm.on("window.move_to_workspace", repaint)
-omniwm.on("workspace.move_to_monitor", repaint)
-omniwm.on("system.wake", repaint)
-omniwm.timer({ afterSeconds = 1 }, repaint)
