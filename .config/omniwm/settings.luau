@@ -242,7 +242,7 @@ local settings: OmniWMSettings = {
             layout = "float",
         },
         {
-            bundleId = "com.apple.appstore",
+            bundleId = "com.apple.AppStore",
             layout = "float",
         },
         {
@@ -254,7 +254,7 @@ local settings: OmniWMSettings = {
             layout = "float",
         },
         {
-            bundleId = "com.apple.Photo-Booth",
+            bundleId = "com.apple.PhotoBooth",
             layout = "float",
         },
         {
