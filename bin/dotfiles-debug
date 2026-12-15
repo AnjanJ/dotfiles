@@ -51,7 +51,9 @@ link_state() {
     # callback for dotfiles_for_each_link
     local src="$1" dst="$2" name="$3" state
     if [[ -L "$dst" ]]; then
-        if [[ "$(readlink "$dst")" == "$src" ]]; then
+        # -ef also accepts a link written through a symlinked folder
+        # (/tmp is /private/tmp on macOS) that reaches the same file
+        if [[ "$(readlink "$dst")" == "$src" || "$dst" -ef "$src" ]]; then
             state="ok"
         elif [[ ! -e "$dst" ]]; then
             state="DANGLING -> $(readlink "$dst")"
