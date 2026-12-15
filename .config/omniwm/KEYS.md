@@ -2,6 +2,8 @@
 
 Workspaces 1–9 live on the built-in screen, 10–14 on the external one. With no external screen, 10–14 open on the built-in one.
 
+Homes: 1 terminal, 2 Firefox, 3 other browsers, 4 editors, 5 dev tools and AI, 6 notes, 7 chat and mail, 8 passwords. 9 and 10–14 stay free.
+
 ## Workspaces
 
 | Keys | Action |
@@ -36,7 +38,7 @@ Workspaces 1–9 live on the built-in screen, 10–14 on the external one. With 
 
 ## Apps
 
-Ctrl+Shift+ W Warp (1), X Firefox (2), Z Zed (4), V VS Code (4), M Proton Mail (5), O Obsidian (6), S Slack (6), E Ente Auth (6), A Claude (7), T ChatGPT (7), C Chrome (8), P 1Password (floats here), Return Finder, Space dotfiles menu, R restore the session.
+Ctrl+Shift+ W Warp (1), X Firefox (2), C Chrome (3), Z Zed (4), V VS Code (4), A Claude (5), T ChatGPT (5), O Obsidian (6), S Slack (7), M Proton Mail (7), P 1Password (8; its unlock and Quick Access pop-ups float where you are), E Ente Auth (8), Return Finder, Space dotfiles menu, R restore the session.
 
 ## OmniWM
 

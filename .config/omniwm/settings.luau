@@ -88,6 +88,46 @@ local settings: OmniWMSettings = {
             assignToWorkspace = "2",
         },
         {
+            bundleId = "com.google.Chrome",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "com.apple.Safari",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "app.zen-browser.zen",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "net.imput.helium",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "net.librewolf.librewolf",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "com.duckduckgo.macos.browser",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "com.ardia.browser",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "at.studio.AsideBrowser",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "com.phibrowser.Mac",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "company.thebrowser.dia",
+            assignToWorkspace = "3",
+        },
+        {
             bundleId = "dev.zed.Zed",
             assignToWorkspace = "4",
         },
@@ -96,41 +136,94 @@ local settings: OmniWMSettings = {
             assignToWorkspace = "4",
         },
         {
-            bundleId = "ch.protonmail.desktop",
+            bundleId = "com.apple.dt.Xcode",
+            assignToWorkspace = "4",
+        },
+        {
+            bundleId = "com.superlogical.rex",
             assignToWorkspace = "5",
         },
         {
-            bundleId = "com.1password.1password",
+            bundleId = "com.docker.docker",
+            assignToWorkspace = "5",
+        },
+        {
+            bundleId = "com.electron.ollama",
+            assignToWorkspace = "5",
+        },
+        {
+            bundleId = "com.anthropic.claudefordesktop",
+            assignToWorkspace = "5",
             layout = "float",
-            titleSubstring = "1Password",
+        },
+        {
+            bundleId = "com.openai.codex",
+            assignToWorkspace = "5",
+            layout = "float",
         },
         {
             bundleId = "md.obsidian",
             assignToWorkspace = "6",
         },
         {
-            bundleId = "com.tinyspeck.slackmacgap",
+            bundleId = "notion.id",
             assignToWorkspace = "6",
+        },
+        {
+            bundleId = "com.iconfactory.Tot",
+            assignToWorkspace = "6",
+        },
+        {
+            bundleId = "com.tinyspeck.slackmacgap",
+            assignToWorkspace = "7",
             layout = "float",
+        },
+        {
+            bundleId = "ch.protonmail.desktop",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "com.microsoft.Outlook",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "com.hnc.Discord",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "ru.keepcoder.Telegram",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "net.whatsapp.WhatsApp",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "org.whispersystems.signal-desktop",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "com.apple.MobileSMS",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "us.zoom.xos",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "com.1password.1password",
+            assignToWorkspace = "8",
+            layout = "float",
+            titleSubstring = "1Password",
+        },
+        {
+            bundleId = "com.dashlane.dashlanephonefinal",
+            assignToWorkspace = "8",
         },
         {
             bundleId = "io.ente.auth.mac",
-            assignToWorkspace = "6",
-            layout = "float",
-        },
-        {
-            bundleId = "com.anthropic.claudefordesktop",
-            assignToWorkspace = "7",
-            layout = "float",
-        },
-        {
-            bundleId = "com.openai.codex",
-            assignToWorkspace = "7",
-            layout = "float",
-        },
-        {
-            bundleId = "com.google.Chrome",
             assignToWorkspace = "8",
+            layout = "float",
         },
         {
             bundleId = "com.apple.systempreferences",
