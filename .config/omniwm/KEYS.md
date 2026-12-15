@@ -1,17 +1,18 @@
 # OmniWM keys
 
-Workspaces 1–9 and 0 live on the built-in screen, 10–14 on the external one. With no external screen, 10–14 open on the built-in one.
+Workspaces 1–9, a and b live on the built-in screen; 10–15, x, y and z on the external one. With no external screen, the external ones open on the built-in one.
 
-Homes: 1 terminals, 2 Firefox, 3 other browsers, 4 editors, 5 dev tools and AI (all float), 6 notes and documents, 7 chat, mail and calendar, 8 passwords. 9, 0 and 10–14 stay free. Reading, media and small utilities have no home: they float on the workspace you open them from.
+Homes: 1 terminals, 2 Firefox, 3 other browsers, 4 editors, 5 dev tools and AI (all float), 6 notes and documents, 7 chat, mail and calendar, 8 passwords. 9, a, b and the external screen's workspaces stay free. Reading, media and small utilities have no home: they float on the workspace you open them from.
 
 ## Workspaces
 
 | Keys | Action |
 |---|---|
-| Ctrl+Shift+1…9, 0 | Go to workspace 1–9, 0 |
-| Ctrl+Shift+Cmd+1…5 | Go to workspace 10–14 |
-| Ctrl+Alt+1…9, 0 | Send the window to 1–9, 0 |
-| Ctrl+Alt+Cmd+1…5 | Send the window to 10–14 |
+| Ctrl+Shift+1…9 | Go to workspace 1–9 |
+| Ctrl+Shift+Cmd+A / B | Go to workspace a / b |
+| Ctrl+Shift+Cmd+1…6 | Go to workspace 10–15 (external) |
+| Ctrl+Shift+Cmd+X / Y / Z | Go to workspace x / y / z (external) |
+| Ctrl+Alt+… the same keys | Send the window there |
 | Ctrl+Shift+Tab | Previous workspace |
 
 ## Windows

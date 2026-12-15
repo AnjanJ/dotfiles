@@ -8,19 +8,24 @@ local key = omniwm.keymap.set
 local cmd = omniwm.cmd
 local act = omniwm.act
 
--- ── Workspaces 10-14: the external screen ────────────────────
+-- ── Workspaces 10-15: the external screen ────────────────────
 -- Cmd added to the 1-9 chords. macOS's own Ctrl+Shift+Cmd+3/4 (screenshot
 -- to the clipboard) are switched off for this.
-for n = 1, 5 do
+for n = 1, 6 do
     key("Control+Shift+Command+" .. n, cmd.switchWorkspace(9 + n))
     key("Control+Option+Command+" .. n, cmd.moveToWorkspace(9 + n))
 end
 
--- ── Workspace "0": the tenth on the built-in screen ──────────
--- OmniWM numbers workspaces from 1, so it is workspace 15 with the
--- display name "0" (settings.luau); the bar and these keys say 0.
-key("Control+Shift+0", cmd.switchWorkspace(15))
-key("Control+Option+0", cmd.moveToWorkspace(15))
+-- ── Lettered workspaces: a, b on the built-in screen; x, y, z on the external one
+-- Each is a workspace number with a letter as its display name
+-- (settings.luau). The bar sorts a screen's workspaces by number, so
+-- 16-17 show after 9 and 18-20 after 15. Ctrl+Shift+letter mostly opens
+-- apps, so these add Cmd like the external screen's number keys.
+local lettered = { A = 16, B = 17, X = 18, Y = 19, Z = 20 }
+for letter, number in lettered do
+    key("Control+Shift+Command+" .. letter, cmd.switchWorkspace(number))
+    key("Control+Option+Command+" .. letter, cmd.moveToWorkspace(number))
+end
 
 -- settings.luau has focusMonitorNext on Option+Shift+L already, and an id
 -- can be bound only once there.

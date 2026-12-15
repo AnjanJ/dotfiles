@@ -2064,13 +2064,57 @@ local settings: OmniWMSettings = {
             name = "14",
         },
         {
-            displayName = "0",
             id = "7618D133-723B-4528-84AE-5A465D5C1DD0",
+            layoutType = "default",
+            monitorAssignment = {
+                type = "secondary",
+            },
+            name = "15",
+        },
+        {
+            displayName = "a",
+            id = "C474DDDF-DAE9-46B1-968A-71253B7C435A",
             layoutType = "default",
             monitorAssignment = {
                 type = "main",
             },
-            name = "15",
+            name = "16",
+        },
+        {
+            displayName = "b",
+            id = "11A8651F-8F95-478F-BFB6-9F0A44D83A78",
+            layoutType = "default",
+            monitorAssignment = {
+                type = "main",
+            },
+            name = "17",
+        },
+        {
+            displayName = "x",
+            id = "BD56C000-E6C7-44CF-8B6D-971EA956C844",
+            layoutType = "default",
+            monitorAssignment = {
+                type = "secondary",
+            },
+            name = "18",
+        },
+        {
+            displayName = "y",
+            id = "F4122C78-6897-401D-92D9-0674113E7750",
+            layoutType = "default",
+            monitorAssignment = {
+                type = "secondary",
+            },
+            name = "19",
+        },
+        {
+            displayName = "z",
+            id = "5BA69B8D-C88B-445F-94A6-B5EE3A2EB94A",
+            layoutType = "default",
+            monitorAssignment = {
+                type = "secondary",
+            },
+            name = "20",
         },
     },
 }
