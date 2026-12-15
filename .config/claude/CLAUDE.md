@@ -28,7 +28,7 @@ Search first when a task touches an earlier decision, a past bug, or anything al
 
 ## Turned off
 
-- Browser tools exist only in a session started with `claude --chrome`.
+- Browser tools exist only in a session started with `claude --chrome`. Chrome is still the fallback for any blocked page: when WebFetch, search or a headless agent can't read one (403, Cloudflare, login wall, paywall preview), open it in Chrome in this session's own tab before calling anything unverified, and never stop because headless access failed. Subagents can't use Chrome, so they hand the URLs back. In a session without `--chrome`, say so and ask me to restart with it.
 - These skills start only when I type them, so ask me to: `/claude-api`, `/code-review`, `/dataviz`, `/init`, `/loop`, `/run`, `/schedule`, `/security-review`, `/simplify`.
 - Claude API or Anthropic SDK work: ask me to run `/claude-api` first. Don't state model ids, prices or parameters from recollection.
 - Bodhikit is on only in my learning folder. Elsewhere it needs `/plugin`, then `/reload-plugins`.
