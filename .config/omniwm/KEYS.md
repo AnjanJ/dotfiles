@@ -2,7 +2,7 @@
 
 Workspaces 1–9, a and b live on the built-in screen; 10–15, x, y and z on the external one. With no external screen, the external ones open on the built-in one.
 
-Homes: 1 terminals, 2 Firefox, 3 other browsers, 4 editors, 5 dev tools and AI (all float), 6 notes and documents, 7 chat, mail and calendar, 8 passwords. 9, a, b and the external screen's workspaces stay free. Reading, media and small utilities have no home: they float on the workspace you open them from.
+Homes: 1 terminals, 2 Firefox, 3 other browsers, 4 editors, 5 dev tools and AI (all float), 6 notes and documents, 7 chat, mail and calendar, 8 passwords, b reading (Books, Kindle, Thorium, calibre, Preview, News; they float). 9, a and the external screen's workspaces stay free. Media and small utilities have no home: they float on the workspace you open them from.
 
 ## Workspaces
 

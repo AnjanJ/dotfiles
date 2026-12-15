@@ -415,26 +415,32 @@ local settings: OmniWMSettings = {
         },
         {
             bundleId = "com.apple.iBooksX",
+            assignToWorkspace = "17",
             layout = "float",
         },
         {
             bundleId = "com.amazon.Lassen",
+            assignToWorkspace = "17",
             layout = "float",
         },
         {
             bundleId = "io.github.edrlab.thorium",
+            assignToWorkspace = "17",
             layout = "float",
         },
         {
             bundleId = "net.kovidgoyal.calibre",
+            assignToWorkspace = "17",
             layout = "float",
         },
         {
             bundleId = "com.apple.Preview",
+            assignToWorkspace = "17",
             layout = "float",
         },
         {
             bundleId = "com.apple.news",
+            assignToWorkspace = "17",
             layout = "float",
         },
         {
