@@ -16,6 +16,12 @@ for n = 1, 5 do
     key("Control+Option+Command+" .. n, cmd.moveToWorkspace(9 + n))
 end
 
+-- ── Workspace "0": the tenth on the built-in screen ──────────
+-- OmniWM numbers workspaces from 1, so it is workspace 15 with the
+-- display name "0" (settings.luau); the bar and these keys say 0.
+key("Control+Shift+0", cmd.switchWorkspace(15))
+key("Control+Option+0", cmd.moveToWorkspace(15))
+
 -- settings.luau has focusMonitorNext on Option+Shift+L already, and an id
 -- can be bound only once there.
 key("Option+Shift+M", cmd.focusMonitor("next"))

@@ -1747,6 +1747,15 @@ local settings: OmniWMSettings = {
             },
             name = "14",
         },
+        {
+            displayName = "0",
+            id = "7618D133-723B-4528-84AE-5A465D5C1DD0",
+            layoutType = "default",
+            monitorAssignment = {
+                type = "main",
+            },
+            name = "15",
+        },
     },
 }
 return settings
