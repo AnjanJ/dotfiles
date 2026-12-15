@@ -142,14 +142,17 @@ local settings: OmniWMSettings = {
         {
             bundleId = "com.superlogical.rex",
             assignToWorkspace = "5",
+            layout = "float",
         },
         {
             bundleId = "com.docker.docker",
             assignToWorkspace = "5",
+            layout = "float",
         },
         {
             bundleId = "com.electron.ollama",
             assignToWorkspace = "5",
+            layout = "float",
         },
         {
             bundleId = "com.anthropic.claudefordesktop",
@@ -307,6 +310,319 @@ local settings: OmniWMSettings = {
         },
         {
             bundleId = "com.apple.finder",
+            layout = "float",
+        },
+        {
+            bundleId = "com.github.wez.wezterm",
+            assignToWorkspace = "1",
+        },
+        {
+            bundleId = "com.apple.Terminal",
+            assignToWorkspace = "1",
+        },
+        {
+            bundleId = "com.pauldavis.crest",
+            assignToWorkspace = "3",
+        },
+        {
+            bundleId = "com.sublimetext.4",
+            assignToWorkspace = "4",
+        },
+        {
+            bundleId = "com.anthropic.aibo.macOS",
+            assignToWorkspace = "5",
+            layout = "float",
+        },
+        {
+            bundleId = "io.beekeeperstudio.desktop",
+            assignToWorkspace = "5",
+            layout = "float",
+        },
+        {
+            bundleId = "at.eggerapps.Postico",
+            assignToWorkspace = "5",
+            layout = "float",
+        },
+        {
+            bundleId = "org.RedisLabs.RedisInsight-V2",
+            assignToWorkspace = "5",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Console",
+            assignToWorkspace = "5",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Notes",
+            assignToWorkspace = "6",
+        },
+        {
+            bundleId = "com.apple.journal",
+            assignToWorkspace = "6",
+        },
+        {
+            bundleId = "com.apple.freeform",
+            assignToWorkspace = "6",
+        },
+        {
+            bundleId = "com.apple.Numbers",
+            assignToWorkspace = "6",
+        },
+        {
+            bundleId = "org.libreoffice.script",
+            assignToWorkspace = "6",
+        },
+        {
+            bundleId = "com.apple.mail",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "de.tutao.tutanota",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "com.apple.iCal",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "com.apple.AddressBook",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "com.apple.mobilephone",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "com.apple.FaceTime",
+            assignToWorkspace = "7",
+        },
+        {
+            bundleId = "me.proton.pass.electron",
+            assignToWorkspace = "8",
+        },
+        {
+            bundleId = "com.apple.Passwords",
+            assignToWorkspace = "8",
+        },
+        {
+            bundleId = "com.twofas.org.browser",
+            assignToWorkspace = "8",
+        },
+        {
+            bundleId = "me.proton.authenticator",
+            assignToWorkspace = "8",
+        },
+        {
+            bundleId = "com.apple.iBooksX",
+            layout = "float",
+        },
+        {
+            bundleId = "com.amazon.Lassen",
+            layout = "float",
+        },
+        {
+            bundleId = "io.github.edrlab.thorium",
+            layout = "float",
+        },
+        {
+            bundleId = "net.kovidgoyal.calibre",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Preview",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.news",
+            layout = "float",
+        },
+        {
+            bundleId = "org.videolan.vlc",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.QuickTimePlayerX",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.TV",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.podcasts",
+            layout = "float",
+        },
+        {
+            bundleId = "com.westbridge.stremio5-mac",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Photos",
+            layout = "float",
+        },
+        {
+            bundleId = "au.id.haroldchu.mac.Bandwidth",
+            layout = "float",
+        },
+        {
+            bundleId = "com.sindresorhus.Gifski",
+            layout = "float",
+        },
+        {
+            bundleId = "com.fasthatchapps.gifgrabberosx",
+            layout = "float",
+        },
+        {
+            bundleId = "com.valerijs.boguckis.store.TextSniper",
+            layout = "float",
+        },
+        {
+            bundleId = "io.balena.etcher",
+            layout = "float",
+        },
+        {
+            bundleId = "com.raspberrypi.rpi-imager",
+            layout = "float",
+        },
+        {
+            bundleId = "org.qbittorrent.qBittorrent",
+            layout = "float",
+        },
+        {
+            bundleId = "io.tailscale.ipn.macos",
+            layout = "float",
+        },
+        {
+            bundleId = "ch.protonvpn.mac",
+            layout = "float",
+        },
+        {
+            bundleId = "com.getdropbox.dropbox",
+            layout = "float",
+        },
+        {
+            bundleId = "ch.protonmail.drive",
+            layout = "float",
+        },
+        {
+            bundleId = "com.ysoft.safeqclient",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.TestFlight",
+            layout = "float",
+        },
+        {
+            bundleId = "developer.apple.wwdc-Release",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Dictionary",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.clock",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.weather",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.stocks",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.findmy",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Home",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.ScreenContinuity",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Stickies",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.reminders",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.TextEdit",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.DigitalColorMeter",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Magnifier",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.SystemProfiler",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.printcenter",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.audio.AudioMIDISetup",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.BluetoothFileExchange",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.airport.airportutility",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.MigrateAssistant",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.ScriptEditor2",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Automator",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.shortcuts",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.grapher",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Chess",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.games",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.GenerativePlaygroundApp",
+            layout = "float",
+        },
+        {
+            bundleId = "com.hughhowey.neo",
+            layout = "float",
+        },
+        {
+            bundleId = "com.index0.app",
             layout = "float",
         },
     },

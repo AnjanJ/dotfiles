@@ -2,7 +2,7 @@
 
 Workspaces 1–9 and 0 live on the built-in screen, 10–14 on the external one. With no external screen, 10–14 open on the built-in one.
 
-Homes: 1 terminal, 2 Firefox, 3 other browsers, 4 editors, 5 dev tools and AI, 6 notes, 7 chat and mail, 8 passwords. 9, 0 and 10–14 stay free.
+Homes: 1 terminals, 2 Firefox, 3 other browsers, 4 editors, 5 dev tools and AI (all float), 6 notes and documents, 7 chat, mail and calendar, 8 passwords. 9, 0 and 10–14 stay free. Reading, media and small utilities have no home: they float on the workspace you open them from.
 
 ## Workspaces
 
