@@ -1,0 +1,51 @@
+# OmniWM keys
+
+Workspaces 1–9 live on the built-in screen, 10–14 on the external one. With no external screen, 10–14 open on the built-in one.
+
+## Workspaces
+
+| Keys | Action |
+|---|---|
+| Ctrl+Shift+1…9 | Go to workspace 1–9 |
+| Ctrl+Shift+Cmd+1…5 | Go to workspace 10–14 |
+| Ctrl+Alt+1…9 | Send the window to 1–9 |
+| Ctrl+Alt+Cmd+1…5 | Send the window to 10–14 |
+| Ctrl+Shift+Tab | Previous workspace |
+
+## Windows
+
+| Keys | Action |
+|---|---|
+| Ctrl+Shift+H/J/K/L | Focus left/down/up/right |
+| Ctrl+Alt+H/J/K/L | Move the window left/down/up/right |
+| Ctrl+Shift+− / = | Shrink / grow |
+| Ctrl+Shift+F | Fullscreen (OmniWM's, not macOS's) |
+| Ctrl+Shift+D | Float / tile |
+| Ctrl+Shift+/ | Layout: scrolling ↔ split |
+| Ctrl+Shift+, | Column width ⅓ → ½ → ⅔ |
+| Ctrl+Shift+U | Rescue off-screen windows |
+| Ctrl+Shift+N / B | Next / previous Chrome window |
+| Alt+Shift+N / B | Next / previous Firefox window |
+
+## Screens
+
+| Keys | Action |
+|---|---|
+| Alt+Shift+H / L / M | Focus previous / next / next screen |
+| Ctrl+Shift+Cmd+H / L | Send the window to the left / right screen |
+
+## Apps
+
+Ctrl+Shift+ W Warp (1), X Firefox (2), Z Zed (4), V VS Code (4), M Proton Mail (5), O Obsidian (6), S Slack (6), E Ente Auth (6), A Claude (7), T ChatGPT (7), C Chrome (8), P 1Password (floats here), Return Finder, Space dotfiles menu, R restore the session.
+
+## OmniWM
+
+| Keys | Action |
+|---|---|
+| Ctrl+Shift+G | Overview of every window |
+| Ctrl+Option+Space | Command palette |
+| Ctrl+Shift+` | Drop-down Ghostty terminal |
+| Ctrl+Option+M | The focused app's menus, anywhere |
+| Ctrl+Shift+; | This sheet |
+
+In the scrolling layout a window half off the screen edge is normal: focus it and the strip slides it into view.
