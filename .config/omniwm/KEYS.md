@@ -52,4 +52,6 @@ Ctrl+Shift+ W Warp (1), X Firefox (2), C Chrome (3), Z Zed (4), V VS Code (4), A
 | Ctrl+Option+M | The focused app's menus, anywhere |
 | Ctrl+Shift+; | This sheet |
 
+In the bar, the bell opens macOS's Notification Center (iPhone texts, widgets); right-click it for OmniWM's own list. The clock opens OmniWM's calendar.
+
 In the scrolling layout a window half off the screen edge is normal: focus it and the strip slides it into view.
