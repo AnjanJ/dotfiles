@@ -1742,7 +1742,7 @@ local settings: OmniWMSettings = {
             id = "toggleInactiveDimming",
         },
         {
-            binding = "Unassigned",
+            binding = "Control+Shift+Y",
             id = "toggleWorkspaceBarVisibility",
         },
         {
